@@ -1,8 +1,8 @@
 // Opens the address packs on the phone: each downloaded district pack (N3), else the
 // Geelong and Bellarine test area's pack carried inside the app.
-import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
+import { builtIn } from './builtIn.ts';
 import type { Match } from './address.ts';
 import { AddressPack } from './addressPack.ts';
 import type { Row } from './addressPack.ts';
@@ -17,23 +17,9 @@ async function openAt(file: File): Promise<AddressPack> {
   return new AddressPack((sql, params) => db.getAllAsync(sql, params)).init();
 }
 
-async function builtIn(): Promise<File> {
-  const dest = new File(Paths.document, 'addresses.sqlite');
-  const asset = await Asset.fromModule(require('../assets/map/addresses.sqlite')).downloadAsync();
-  const src = new File(asset.localUri!);
-  if (!dest.exists || dest.size !== src.size) {
-    const tmp = new File(Paths.document, 'addresses.sqlite.tmp');
-    if (tmp.exists) tmp.delete();
-    await src.copy(tmp);
-    if (dest.exists) dest.delete();
-    tmp.moveSync(dest);
-  }
-  return dest;
-}
-
 async function open(): Promise<Opened[]> {
   const packs = await installed();
-  if (!packs.length) return [{ district: null, pack: await openAt(await builtIn()), source: 'Geelong and Bellarine test area, carried in the app' }];
+  if (!packs.length) return [{ district: null, pack: await openAt(await builtIn('addresses.sqlite', require('../assets/map/addresses.sqlite'))), source: 'Geelong and Bellarine test area, carried in the app' }];
   return Promise.all(packs.map(async (p) => ({ district: p.district, pack: await openAt(fileOf(p, 'addresses.sqlite')), source: `District ${Number(p.district)} pack, ${p.built}` })));
 }
 

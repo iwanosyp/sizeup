@@ -1,6 +1,6 @@
 // "Offline maps" (roadmap N3): download, update and remove district packs.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { districts } from './basemap.ts';
 import { builtAt, bytes, label, type Manifest, mb, OLD_MS } from './packs.ts';
 import { fetchManifest, hostOf, install, type Installed, installed, loadState, onWifi, type Progress, remove, saveState } from './packStore.ts';
@@ -123,6 +123,7 @@ export function OfflineMaps({ suggest, now, onBack }: Props) {
       <Text style={ui.h1}>Offline maps</Text>
       <Text style={ui.body}>The map, addresses, water points and roads for a CFA district, kept on this phone so the card works with no signal. Most districts are 15 to 60 MB. Get the district your brigade is in, and the next one if you often cross the border.</Text>
       {packs === null ? <ActivityIndicator color={c.ink} /> : packs.length === 0 && <Text style={ui.small}>No district on the phone yet: the map and addresses cover the Geelong and Bellarine test area only.</Text>}
+      {inTab() && <Warning>In a browser tab, the maps can be cleared after about a week unused. Add Sizeup to your Home Screen (in Safari: Share, then Add to Home Screen) and open it from there to keep them.</Warning>}
       {!host && <Warning>No pack host is set up yet, so districts cannot be downloaded. Set one under Pack host below.</Warning>}
       {message && <Text style={ui.name}>{message}</Text>}
 
@@ -148,6 +149,12 @@ export function OfflineMaps({ suggest, now, onBack }: Props) {
       <Text style={ui.small}>Maps: Protomaps, © OpenStreetMap contributors. Addresses and districts: Vicmap, © State of Victoria (CC BY 4.0).</Text>
     </ScrollView>
   );
+}
+
+/** The browser version, opened in a tab rather than from the home screen (S28). */
+function inTab() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  return !window.matchMedia?.('(display-mode: standalone)').matches && !(navigator as { standalone?: boolean }).standalone;
 }
 
 const styles = themed((c) => StyleSheet.create({

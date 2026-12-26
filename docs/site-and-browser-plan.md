@@ -4,6 +4,8 @@ Plan, 26 Dec 2026. The steps, in order, are in `docs/go-live.md` (not in the pub
 
 ## Order
 
+**Changed 26 Dec 2026 (D43, Alex):** S28 and L9 come first; the Play part of N20 waits. S28 no longer waits on N20.
+
 | Step | What | Done when | Waits on |
 | --- | --- | --- | --- |
 | 1. N20 Play and the site | Play internal testing, and `sizeup.au` with its pages | The privacy policy is live and a tester has installed Sizeup from Play | `support@` and `privacy@sizeup.au`, the upload key, the Play account, the N7 gates before anyone but Alex |
@@ -40,7 +42,7 @@ S28 asks, on a real iPhone, with made-up jobs:
 
 | Question | Pass |
 | --- | --- |
-| Does routing run in the browser? | A route and hydrant distances from a district pack, close to the app's time |
+| Does routing run in the browser? (26 Dec 2026: yes in Chromium, directions and hydrants by road from the built-in area and district 7; an iPhone still to run) | A route and hydrant distances from a district pack, close to the app's time |
 | Does it work with no signal? | Opens and does a whole job in flight mode |
 | Do the maps stay? | Still there after two weeks unused, from the home screen. Safari can clear a site's storage after about 7 days unused if it isn't on the home screen |
 | Is it quick enough? | Never slower to directions than what members do now |
@@ -51,8 +53,8 @@ If routing fails, the choice is a smaller version (map, water, wind and roads, w
 Rules it keeps:
 
 - **Whole districts only.** Reading the map piece by piece would show our host roughly where the job is (G5).
-- **CFA's feed** can't be read by a browser on another site (checked 26 Dec 2026: no cross-site permission). The Worker would pass on the statewide file through `live.sizeup.au`.
-- **The gates still apply.** A web address open to anyone is a release. Until its gates are met it sits behind a sign-in for invited testers.
+- **CFA's feed** can't be read by a browser on another site (checked 26 Dec 2026: no cross-site permission). The Worker passes on the statewide file as `live.sizeup.au/incidents.json`, every 2 minutes, since 26 Dec 2026 (Alex).
+- **The gates still apply.** A web address open to anyone is a release. It sits behind a sign-in for invited testers until one real iPhone passes S28, then opens to everyone (D45).
 
 ## Waiting on Alex
 

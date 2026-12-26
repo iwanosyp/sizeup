@@ -167,6 +167,9 @@ test('the map for a point comes from the pack whose district holds it', async ()
   // Nothing downloaded: the Bellarine test map, which does not reach Ballarat.
   expect(await mapSource(DRYSDALE)).toMatchObject({ key: 'built-in', missing: null });
   expect(await mapSource(BALLARAT)).toMatchObject({ key: 'built-in', missing: '15' });
+  // In the box, but in districts 15 and 8, which the files carried in the app may not cover.
+  expect(await mapSource({ lat: -38.05, lon: 144.22 })).toMatchObject({ key: 'built-in', missing: '15' });
+  expect(await mapSource({ lat: -38.335, lon: 144.74 })).toMatchObject({ key: 'built-in', missing: '08' });
 
   await saveState({ lastCheck: 0, host: HOST });
   const { install } = jest.requireActual('../../src/packStore.ts');

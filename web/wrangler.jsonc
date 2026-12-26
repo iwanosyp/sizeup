@@ -1,0 +1,10 @@
+{
+  // app.sizeup.au (S28, D44): the browser build, served from R2. Sizeup's own account only.
+  // Deploy from this folder: npx --prefix ../worker wrangler deploy. Files: bash upload.sh DIR
+  "name": "sizeup-app",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "r2_buckets": [{ "binding": "APP", "bucket_name": "sizeup-app" }],
+  "routes": [{ "pattern": "app.sizeup.au", "custom_domain": true }]
+}

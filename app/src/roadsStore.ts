@@ -5,7 +5,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BUILT_IN, districts, inBox } from './basemap.ts';
+import { districts, inBuiltIn } from './basemap.ts';
 import type { Point } from './location.ts';
 import type { Route } from './nav/route.ts';
 import { type Block, blocksOn } from './nav/way.ts';
@@ -32,7 +32,7 @@ function openDb(file: File): Promise<RoadQuery> {
 async function roadsFile(p: Point): Promise<{ file: File; source: string } | null> {
   const pack = packFor(await installed(), districts, p, null);
   if (pack && pack.files['roads.sqlite']) return { file: fileOf(pack, 'roads.sqlite'), source: `District ${Number(pack.district)} pack, ${pack.built}` };
-  if (inBox(p, BUILT_IN)) return { file: await builtIn('roads.sqlite', require('../assets/map/roads.sqlite')), source: 'Geelong and Bellarine test area, carried in the app' };
+  if (inBuiltIn(p)) return { file: await builtIn('roads.sqlite', require('../assets/map/roads.sqlite')), source: 'Geelong and Bellarine test area, carried in the app' };
   return null;
 }
 

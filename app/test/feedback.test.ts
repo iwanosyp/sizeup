@@ -29,3 +29,9 @@ test('the Android build number is a whole number Play will take', async () => {
   const code = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8')).expo.android.versionCode;
   assert.ok(Number.isInteger(code) && code >= 2 && code <= 2_100_000_000, `versionCode ${code}`);
 });
+
+test('permissions the app template and libraries ask for, and Sizeup does not need, are kept out', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const blocked = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8')).expo.android.blockedPermissions;
+  for (const p of ['ACCESS_BACKGROUND_LOCATION', 'SYSTEM_ALERT_WINDOW', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']) assert.ok(blocked.includes(`android.permission.${p}`), p);
+});

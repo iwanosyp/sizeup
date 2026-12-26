@@ -64,6 +64,16 @@ test('reading the feed asks for the whole state and nothing else; no signal give
   assert.equal(await fetchIncidents(down, 1000), null);
 });
 
+test('the relayed feed (browser version) keeps the time the Worker read it', async () => {
+  const body = { results: [{ incidentNo: 9, latitude: -38.2, longitude: 144.5, category1: 'Fire', incidentType: 'GRASS', incidentStatus: 'Going' }], sizeupFetched: T - 90_000 };
+  const asked: string[] = [];
+  const relay = (async (u: string) => { asked.push(u); return new Response(JSON.stringify(body)); }) as unknown as typeof fetch;
+  const got = await fetchIncidents(relay, 1000, () => T, 'https://live.sizeup.au/incidents.json');
+  assert.deepEqual(asked, ['https://live.sizeup.au/incidents.json']);
+  assert.equal(got!.items.length, 1);
+  assert.equal(got!.fetched, T - 90_000);
+});
+
 test('a washaway on the route is flagged like a fire, in CFA\'s words', () => {
   const got = firesOn(r, { fetched: T, items: [fire('w', at(L / 3, 20), { type: 'WASHAWAY', status: 'Responding' })] }, T);
   assert.deepEqual(got.map((b) => [b.text, b.say, b.keep]), [['Washaway on the road', 'Washaway on the road', undefined]]);

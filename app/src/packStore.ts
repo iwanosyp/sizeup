@@ -4,7 +4,7 @@
 // leaves the old pack in use.
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Network from 'expo-network';
-import { changed, CHECK_MS, checkManifest, FILES, labelFor, type Manifest, type PackFile, LIVE_URL, PACKS_URL } from './packs.ts';
+import { bytes, changed, CHECK_MS, checkManifest, FILES, labelFor, type Manifest, type PackFile, LIVE_URL, PACKS_URL } from './packs.ts';
 
 export type Installed = Manifest & { dir: string };
 
@@ -58,7 +58,15 @@ export async function installed(): Promise<Installed[]> {
 export const fileOf = (p: Installed, f: PackFile) => new File(new Directory(p.dir), f);
 
 export async function onWifi(): Promise<boolean> {
-  try { return (await Network.getNetworkStateAsync()).type === Network.NetworkStateType.WIFI; } catch { return false; }
+  return (await network()) === 'wifi';
+}
+
+/** Wi-Fi, something else, or not known: a browser never says (S28). */
+export async function network(): Promise<'wifi' | 'other' | 'unknown'> {
+  try {
+    const t = (await Network.getNetworkStateAsync()).type;
+    return t === Network.NetworkStateType.WIFI ? 'wifi' : t === Network.NetworkStateType.UNKNOWN ? 'unknown' : 'other';
+  } catch { return 'unknown'; }
 }
 
 /** The newest manifest for a district, or an error message. */
@@ -134,19 +142,24 @@ export async function remove(district: string) {
 /**
  * The daily check (S17): when Sizeup opens with no job, at most once a day, update
  * the packs on the phone, on Wi-Fi only. Returns what it did, for the address screen.
+ * Where the network can't be told, as in a browser, it only checks, and says what is
+ * ready and how big, so the download is the member's choice (S28).
  */
 export async function dailyUpdate(now = Date.now(), fetchFn: typeof fetch = fetch): Promise<string | null> {
   const st = await loadState();
   const host = hostOf(st);
   if (!host || now - st.lastCheck < CHECK_MS) return null;
   const packs = await installed();
-  if (!packs.length || !(await onWifi())) return null;
+  const net = await network();
+  if (!packs.length || net === 'other') return null;
   await saveState({ ...st, lastCheck: now });
-  const done: string[] = [];
+  const done: string[] = [], ready: string[] = [];
   for (const p of packs) {
     const m = await fetchManifest(host, p.district, fetchFn);
     if (typeof m === 'string' || m.version === p.version) continue;
+    if (net === 'unknown') { ready.push(`District ${Number(p.district)} (${Math.max(1, Math.round(bytes(p, m) / 1e6))} MB)`); continue; }
     try { await install(host, m); done.push(`District ${Number(p.district)}`); } catch { /* try again tomorrow */ }
   }
+  if (ready.length) return `Map update ready: ${ready.join(', ')}. Get it in Offline maps.`;
   return done.length ? `Offline maps updated: ${done.join(', ')}.` : null;
 }

@@ -10,6 +10,8 @@ import { bearing } from './water.ts';
 import { compass } from './weather.ts';
 
 export const FEED_URL = 'https://data.emergency.vic.gov.au/Show?pageId=getIncidentJSON';
+/** The same feed passed on by Sizeup's Worker, for the browser version, which CFA's site doesn't allow to read it (S28). */
+export const RELAY_URL = 'https://live.sizeup.au/incidents.json';
 /** CFA's own page for its incidents, linked from Sources and about. */
 export const CFA_URL = 'https://www.cfa.vic.gov.au/warnings-restrictions/warnings-and-incidents';
 
@@ -35,12 +37,16 @@ export const NEAR_M = 500, BIG_M = 2000;
 export const JOB_M = 300;
 
 /** One plain request for the whole state's feed; null with no signal or a bad answer. */
-export async function fetchIncidents(fetchFn: typeof fetch = fetch, timeoutMs = 10_000, now = Date.now): Promise<IncidentFeed | null> {
+export async function fetchIncidents(fetchFn: typeof fetch = fetch, timeoutMs = 10_000, now = Date.now, url = FEED_URL): Promise<IncidentFeed | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetchFn(FEED_URL, { signal: ctl.signal });
-    return res.ok ? { items: readAll(await res.json()), fetched: now() } : null;
+    const res = await fetchFn(url, { signal: ctl.signal });
+    if (!res.ok) return null;
+    const json = await res.json();
+    // The relayed copy says when the Worker read it, so its age is the feed's, not this request's.
+    const at = Number((json as { sizeupFetched?: unknown } | null)?.sizeupFetched);
+    return { items: readAll(json), fetched: Number.isFinite(at) && at > 0 ? Math.min(at, now()) : now() };
   } catch {
     return null; // no signal: the last one stays, until it is too old
   } finally {

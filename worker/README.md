@@ -3,6 +3,9 @@
 One Cloudflare Worker (decision D7, roadmap N5). Every two minutes it fetches DTP's
 **Unplanned Disruptions - Road** (v3) with one key, trims it to what the app shows,
 and writes `closures.json` to the packs bucket in R2, next to the district packs.
+It also passes on CFA's public incidents feed (CC BY 4.0, D34) as `incidents.json`, unchanged but for
+`sizeupFetched`, the time it was read: the browser version reads that (S28), since CFA's site doesn't let a
+web page read the feed. Phones still read CFA directly. Since 26 Dec 2026.
 Phones fetch that one statewide file, so the key never reaches a phone and the
 fetch says nothing about where a job is.
 

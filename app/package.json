@@ -4,6 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/atkinson-hyperlegible": "^0.4.1",
+    "@expo/metro-runtime": "~58.0.19",
     "@maplibre/maplibre-react-native": "^11.5.2",
     "expo": "~58.1.5",
     "expo-asset": "~58.0.21",
@@ -18,10 +19,14 @@
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "jest-expo": "~58.0.18",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0",
     "react": "19.3.0",
+    "react-dom": "^19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-svg": "^15.16.2"
+    "react-native-svg": "^15.16.2",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.1",
@@ -38,7 +43,10 @@
     "web": "expo start --web",
     "test": "node --test --experimental-strip-types --no-warnings 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
-    "test:ui": "jest"
+    "test:ui": "jest",
+    "test:routing-web": "node modules/sizeup-routing/web/check.mjs",
+    "postinstall": "node web/patch-expo-sqlite.mjs",
+    "test:web": "node web/check.mjs"
   },
   "private": true,
   "jest": {

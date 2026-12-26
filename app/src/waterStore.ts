@@ -1,12 +1,11 @@
 // Nearest water on the phone (roadmap N4): water points from the pack that holds the
 // job, ranked by driving time with Valhalla on the same pack's routing tiles. Falls
 // back to a straight line, said as such, if routing is not possible.
-import { Asset } from 'expo-asset';
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import Routing from '../modules/sizeup-routing';
-import { BUILT_IN, districts, inBox } from './basemap.ts';
+import { districts, inBuiltIn } from './basemap.ts';
 import type { Point } from './location.ts';
 import { decode } from './nav/route.ts';
 import { packFor } from './packs.ts';
@@ -27,20 +26,8 @@ function openDb(file: File): Promise<Query> {
   })());
 }
 
-/** Copy a data file carried in the app out to the phone's documents, once. */
-export async function builtIn(name: string, mod: number): Promise<File> {
-  const dest = new File(Paths.document, name);
-  const asset = await Asset.fromModule(mod).downloadAsync();
-  const src = new File(asset.localUri!);
-  if (!dest.exists || dest.size !== src.size) {
-    const tmp = new File(Paths.document, name + '.tmp');
-    if (tmp.exists) tmp.delete();
-    await src.copy(tmp);
-    if (dest.exists) dest.delete();
-    tmp.moveSync(dest);
-  }
-  return dest;
-}
+import { builtIn } from './builtIn.ts';
+export { builtIn };
 
 /** The water and routing files for a point, or null if no pack on the phone holds it. */
 export async function filesFor(p: Point): Promise<{ water: File; routing: File; source: string } | null> {
@@ -48,7 +35,7 @@ export async function filesFor(p: Point): Promise<{ water: File; routing: File; 
   if (pack && pack.files['water.sqlite']) {
     return { water: fileOf(pack, 'water.sqlite'), routing: fileOf(pack, 'routing.tar'), source: `District ${Number(pack.district)} pack, ${pack.built}` };
   }
-  if (inBox(p, BUILT_IN)) {
+  if (inBuiltIn(p)) {
     return {
       water: await builtIn('water.sqlite', require('../assets/map/water.sqlite')),
       routing: await builtIn('routing.tar', require('../assets/map/routing.tar')),

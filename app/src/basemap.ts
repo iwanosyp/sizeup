@@ -1,7 +1,6 @@
 // The offline map: the downloaded district pack that holds the point (N3), else the
 // Geelong and Bellarine test area carried inside the app.
-import { Asset } from 'expo-asset';
-import { File, Paths } from 'expo-file-system';
+import { builtIn } from './builtIn.ts';
 import type { Point } from './location.ts';
 import { type District, districtOf, packFor } from './packs.ts';
 import { fileOf, type Installed, installed } from './packStore.ts';
@@ -17,27 +16,15 @@ export type MapSource = { key: string; pack: Installed | null; /** No offline ma
 /** The Geelong and Bellarine test area carried inside the app: the box the files in assets/map are built for (README, Build). */
 export const BUILT_IN = [144.20, -38.40, 144.75, -38.02];
 export const inBox = (p: Point, [x0, y0, x1, y1]: number[]) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1;
+/** Whether the files carried in the app hold a place: in the box, and in district 7. The box's corners reach into districts 8 and 15, which the files may not cover. */
+export const inBuiltIn = (p: Point) => inBox(p, BUILT_IN) && districtOf(districts, p) === '07';
 
 export async function mapSource(point: Point | null): Promise<MapSource> {
   const packs = await installed();
   const pack = packFor(packs, districts, point, null);
   const d = point ? districtOf(districts, point) : null;
-  const held = !point || (pack ? pack.district === d : inBox(point, BUILT_IN));
+  const held = !point || (pack ? pack.district === d : inBuiltIn(point));
   return { key: pack ? `${pack.district}:${pack.version}` : 'built-in', pack, missing: held ? null : d };
-}
-
-async function builtIn(name: string, mod: number): Promise<File> {
-  const dest = new File(Paths.document, name);
-  const asset = await Asset.fromModule(mod).downloadAsync();
-  const src = new File(asset.localUri!);
-  if (!dest.exists || dest.size !== src.size) {
-    const tmp = new File(Paths.document, name + '.tmp');
-    if (tmp.exists) tmp.delete();
-    await src.copy(tmp);
-    if (dest.exists) dest.delete();
-    tmp.moveSync(dest);
-  }
-  return dest;
 }
 
 export async function mapStyle(src: MapSource, mode: Mode): Promise<object> {

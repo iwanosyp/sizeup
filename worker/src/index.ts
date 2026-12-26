@@ -5,6 +5,10 @@
  *
  * After each good run it calls a Better Stack heartbeat (B12), so a quiet Worker
  * raises an alert. The heartbeat is told only that the run worked.
+ *
+ * It also passes on CFA's public incidents feed (CC BY 4.0, D34) as incidents.json, for the
+ * browser version, which CFA's site doesn't let a web page read (S28). Unchanged, with the
+ * time it was read added as sizeupFetched.
  */
 import { contentOf, FEED, MAX_PAGES, PAGE_SIZE, type Page, snapshot } from "./closures.ts";
 
@@ -15,6 +19,8 @@ export interface Env {
 	USER_AGENT: string;
 	/** Better Stack heartbeat (B12), a secret: `wrangler secret put HEARTBEAT_URL`. Missing in tests. */
 	HEARTBEAT_URL?: string;
+	/** Better Stack heartbeat for the CFA relay, a secret: `wrangler secret put RELAY_HEARTBEAT_URL`. Missing in tests. */
+	RELAY_HEARTBEAT_URL?: string;
 }
 
 /** Tell the heartbeat this run worked. A failed call doesn't fail the run. */
@@ -51,9 +57,25 @@ export async function refresh(env: Env, now = Date.now(), fetchFn: typeof fetch 
 	return { written: true, items: snap.items.length };
 }
 
+export const CFA_FEED = "https://data.emergency.vic.gov.au/Show?pageId=getIncidentJSON";
+
+/** Write CFA's feed to incidents.json, if it answers with a list. A bad answer leaves the last one, which the app ages out. */
+export async function relayIncidents(env: Env, now = Date.now(), fetchFn: typeof fetch = fetch) {
+	const res = await fetchFn(CFA_FEED, { headers: { Accept: "application/json", "User-Agent": env.USER_AGENT } });
+	if (!res.ok) throw new Error(`CFA feed HTTP ${res.status}`);
+	const json = (await res.json()) as { results?: unknown };
+	if (!json || !Array.isArray(json.results)) throw new Error("CFA feed: no results list");
+	await env.LIVE.put("incidents.json", JSON.stringify({ ...json, sizeupFetched: now }), {
+		httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=60" },
+	});
+	return { incidents: json.results.length };
+}
+
 export default {
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
 		ctx.waitUntil(refresh(env).then((r) => ("skipped" in r ? undefined : beat(env.HEARTBEAT_URL))));
+		// On its own: a CFA fault doesn't stop the closures, or the other way round.
+		ctx.waitUntil(relayIncidents(env).then(() => beat(env.RELAY_HEARTBEAT_URL), (e) => console.log(String(e))));
 	},
 	async fetch() {
 		return new Response("Not found", { status: 404 });

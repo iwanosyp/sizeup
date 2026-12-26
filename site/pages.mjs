@@ -1,5 +1,5 @@
 // The words on sizeup.au. Privacy and sources come from the app's own files, so the two always say the same.
-import { CHECK, LIMITS, LOCATION, NOT_WARNINGS, PRIVACY, UNOFFICIAL, VICEMERGENCY_URL } from '../app/src/safety.ts';
+import { BROWSER_PRIVACY, CHECK, LIMITS, LOCATION, NOT_WARNINGS, PRIVACY, UNOFFICIAL, VICEMERGENCY_URL } from '../app/src/safety.ts';
 import { SOURCES } from '../app/src/sources.ts';
 import { CONTACT, LINKS, PRIVACY_CONTACT, UPDATED } from './config.mjs';
 
@@ -84,15 +84,16 @@ ${part('How far to trust it', `<p>A hydrant in the data may be missing, buried o
   {
     id: 'privacy', nav: 'Privacy', title: 'Sizeup privacy policy', about: 'What Sizeup reads, what leaves your phone and who receives it.',
     body: () => `${top('Privacy policy', 'What you type, the page text, the job and where you are stay on your phone. Nothing about you is sold or used for ads.')}
-<p class="q">Updated ${UPDATED}. Covers the Sizeup app and this website. ${UNOFFICIAL}</p>
+<p class="q">Updated ${UPDATED}. Covers the Sizeup app, its browser version at app.sizeup.au, and this website. ${UNOFFICIAL}</p>
 <section class="wide"><h2>What the app uses, and what leaves the phone</h2>${list(PRIVACY.map((p) => [esc(p.what), esc(p.detail)]))}</section>
+${part('The browser version', `<p>${esc(BROWSER_PRIVACY.detail)}</p><p>It is the same app, so everything above applies to it too. While it is a trial for invited testers, Cloudflare Access keeps a record of each sign-in (your email address, the time and your internet address) in Sizeup's Cloudflare account. Sizeup uses that only to decide who can test. A sign-in lasts 30 days. Once the browser version is open to everyone, there is no sign-in.</p><p>The job, the page text and where you are stay in the browser, as they stay on the phone. Your browser asks before Sizeup can use your location.</p>`)}
 ${part('Location', `<p>${esc(LOCATION)}</p><p>You can say no, or turn it off later in your phone's settings. The address search, job map and offline maps still work. Directions can't follow you without it.</p>`)}
-${part('Who can see a request', `<p>When the app downloads something, the service it asks sees your phone's internet address, as any website does. Those services are Cloudflare (which hosts Sizeup's maps, closures and this website), Open-Meteo, the Victorian Government's incident feed, Geoscience Australia and, only in the cases above, Google.</p><p>Downloading a district's maps shows Cloudflare which district you asked for. It doesn't show the job. Sizeup keeps no log of who downloads its maps. Each service handles requests under its own privacy policy, and some are outside Australia.</p>`)}
-${part('Permissions', `<p>Location, only while Sizeup is on the screen and never in the background, and internet for the downloads above. Sizeup doesn't ask for your contacts, camera, microphone or messages.</p>`)}
+${part('Who can see a request', `<p>When the app downloads something, the service it asks sees your phone's internet address, as any website does. Those services are Cloudflare (which hosts Sizeup's maps, closures and this website), Open-Meteo, the Victorian Government's incident feed, Geoscience Australia and, only in the cases above, Google. The browser version reads the incident feed from Sizeup's own copy at Cloudflare instead.</p><p>Downloading a district's maps shows Cloudflare which district you asked for. It doesn't show the job. Sizeup keeps no log of who downloads its maps. Each service handles requests under its own privacy policy, and some are outside Australia.</p>`)}
+${part('Permissions', `<p>Location, only while Sizeup is on the screen and never in the background, and internet for the downloads above. Sizeup doesn't ask for your contacts, camera, microphone or messages. In the browser version, your browser asks for location in the same way, and Sizeup stores its maps in the browser's own storage.</p>`)}
 ${part('Sharing and selling', `<p>Nothing about you is sold, rented or shared for advertising.</p>`)}
 ${part('If you get in touch', `<p>If you email, we get your address and whatever you write. It is used to answer you and fix the problem, then deleted within 12 months. Please don't send names, addresses or page details from a job.</p><p>Members of the test group can also share answers from How did it go? through an app they choose. They are kept without names.</p>`)}
 ${part('This website', `<p>It has no cookies, ads or analytics, and loads nothing from other companies.</p>`)}
-${part('Deleting your data', `<p>Finishing a job clears it from the phone. Uninstalling Sizeup, or clearing its storage in Android's settings, removes its settings and maps. There is no account and no copy held elsewhere. To have an email deleted sooner, ask at ${privacy}.</p>`)}
+${part('Deleting your data', `<p>Finishing a job clears it from the phone. Uninstalling Sizeup, or clearing its storage in Android's settings, removes its settings and maps. In the browser version, clearing the site's data for app.sizeup.au does the same. There is no account and no copy held elsewhere. To have an email deleted sooner, ask at ${privacy}.</p>`)}
 ${part('Questions and changes', `<p>Ask or complain at ${privacy}. If you aren't happy with the answer, you can contact the <a href="https://www.oaic.gov.au/">Office of the Australian Information Commissioner</a>.</p><p>If a new kind of data starts leaving the phone, this page and the list in the app will say so in the same release.</p>`)}`,
   },
   {

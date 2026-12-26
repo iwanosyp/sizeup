@@ -1,4 +1,23 @@
+const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 const config = getDefaultConfig(__dirname);
-config.resolver.assetExts.push('pmtiles', 'sqlite', 'tar');
+config.resolver.assetExts.push('pmtiles', 'sqlite', 'tar', 'wasm');
+
+// The browser build (S28, D44): the phone-only parts are swapped for the ones in web/,
+// so the screens are the same code. The files in web/ get the real modules.
+const WEB = path.join(__dirname, 'web');
+const swaps = {
+  '@maplibre/maplibre-react-native': 'maplibre.tsx',
+  'expo-file-system': 'fileSystem.ts',
+  'expo-sqlite': 'sqlite.ts',
+};
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web' && !context.originModulePath.startsWith(WEB + path.sep)) {
+    if (swaps[name]) return { type: 'sourceFile', filePath: path.join(WEB, swaps[name]) };
+    if (name === './App' && context.originModulePath === path.join(__dirname, 'index.ts')) return { type: 'sourceFile', filePath: path.join(WEB, 'App.tsx') };
+    if (/modules\/sizeup-intent$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'intent.ts') };
+    if (/modules\/sizeup-routing$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'routing.ts') };
+  }
+  return context.resolveRequest(context, name, platform);
+};
 module.exports = config;

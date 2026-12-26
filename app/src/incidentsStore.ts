@@ -3,8 +3,8 @@
 // One plain request for the whole state: nothing about the job, the truck or where it is is
 // sent. Kept in memory only.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
-import { fetchIncidents, type IncidentFeed } from './incidents.ts';
+import { AppState, Platform } from 'react-native';
+import { FEED_URL, fetchIncidents, type IncidentFeed, RELAY_URL } from './incidents.ts';
 
 export const EVERY_MS = 2 * 60_000;
 
@@ -21,7 +21,7 @@ export function useIncidents(on: boolean): IncidentsState {
     return () => { live.current = false; sub.remove(); };
   }, []);
   const get = useCallback(async () => {
-    const f = await fetchIncidents();
+    const f = await fetchIncidents(fetch, 10_000, Date.now, Platform.OS === 'web' ? RELAY_URL : FEED_URL);
     if (!live.current) return;
     if (f) setFeed(f);
     setFailed(!f);

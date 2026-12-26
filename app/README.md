@@ -53,6 +53,8 @@ python ../packs/build.py testarea 144.20,-38.40,144.75,-38.02 /tmp/testarea --zo
 cp /tmp/testarea/water.sqlite /tmp/testarea/routing.tar /tmp/testarea/roads.sqlite /tmp/testarea/topo.pmtiles assets/map/
 ```
 
+If Vicmap is down, the published district 7 pack works too: copy its six files from `maps.sizeup.au` into `assets/map/` after checking each hash against `d07-manifest.json`. The app only uses the carried files for places in district 7.
+
 4. Then:
 
 ```sh
@@ -70,6 +72,7 @@ The APK is in `android/app/build/outputs/apk/release/`. Test builds are signed w
 
 | Path | What |
 | --- | --- |
+| `web/` | The browser build (S28): the phone-only parts for the browser, its build and its check (`web/README.md`) |
 | `App.tsx` | Screens and state: which job, nudging, the clipboard offer, short links |
 | `src/location.ts` | Reading a location from links and text; Go links |
 | `src/shortlink.ts` | Following a Google Maps short link |

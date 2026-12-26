@@ -1,7 +1,7 @@
 // The pages of a job (D21, docs/pages-wind-map.md): the menu and its
 // pages: This job, and Sources and about. The Job page is JobPage.tsx; Settings is its own screen.
 import type { ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { movedBy } from './check.ts';
 import { TEST_BUILD, VERSION } from './feedback.ts';
 import { SOURCES } from './sources.ts';
@@ -13,7 +13,7 @@ import { formatPoint } from './location.ts';
 import { ago as since } from './roads.ts';
 import type { RoadsState } from './roadsStore.ts';
 import { ROUND, RoundButton } from './MapStack.tsx';
-import { CHECK, LIMITS, NOT_WARNINGS, PAGE_TEXT, PRIVACY, PRIVACY_URL, SHORT, UNOFFICIAL, VICEMERGENCY_URL } from './safety.ts';
+import { BROWSER_PRIVACY, CHECK, LIMITS, NOT_WARNINGS, PAGE_TEXT, PRIVACY, PRIVACY_URL, SHORT, UNOFFICIAL, VICEMERGENCY_URL } from './safety.ts';
 import { font, themed } from './theme.ts';
 import { ago, clock } from './time.ts';
 import { useLook } from './ui.tsx';
@@ -191,7 +191,7 @@ export function Sources({ now, live = null, onBack, back }: { now: number; live?
 
       <View style={ui.section}>
         <Text style={ui.h2}>What leaves this phone</Text>
-        {PRIVACY.map((p) => item(p.what, <Text style={ui.body}>{p.detail}</Text>))}
+        {[...PRIVACY, ...(Platform.OS === 'web' ? [BROWSER_PRIVACY] : [])].map((p) => item(p.what, <Text style={ui.body}>{p.detail}</Text>))}
         <Text style={ui.small}>No accounts, no tracking, no ads.</Text>
         <Pressable style={ui.link} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link"><Text style={ui.linkText}>Privacy policy, sizeup.au/privacy</Text></Pressable>
       </View>

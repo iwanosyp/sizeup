@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contentOf, type Feature, snapshot, toClosure } from "../src/closures.ts";
-import { beat, type Env, fetchPages, refresh } from "../src/index.ts";
+import { beat, CFA_FEED, type Env, fetchPages, refresh, relayIncidents } from "../src/index.ts";
 
 // Shaped as DTP's v3 OpenAPI file describes; the values are made up.
 const feat = (id: string, over: Partial<Feature["properties"]> = {}, geometry: Feature["geometry"] = { type: "Point", coordinates: [144.512345678, -38.2] }): Feature => ({
@@ -85,4 +85,21 @@ test("B12: the heartbeat gets one HEAD, nothing else, and a failed call doesn't 
 	assert.deepEqual(calls, [["https://hb.example/abc", { method: "HEAD" }]]);
 	await beat("https://hb.example/abc", (async () => { throw new Error("offline"); }) as typeof fetch);
 	await beat(undefined, (async () => { throw new Error("not called"); }) as typeof fetch);
+});
+
+test("CFA's feed is passed on unchanged, with the time it was read; a bad answer writes nothing", async () => {
+	const puts: [string, string][] = [];
+	const env = { LIVE: { put: async (k: string, v: string) => { puts.push([k, v]); } }, USER_AGENT: "t" } as unknown as Env;
+	const feed = { results: [{ incidentNo: 1, latitude: -38.2, longitude: 144.5 }], lastUpdated: "x" };
+	const asked: string[] = [];
+	const ok = (async (u: string) => { asked.push(u); return new Response(JSON.stringify(feed)); }) as unknown as typeof fetch;
+	assert.deepEqual(await relayIncidents(env, 1000, ok), { incidents: 1 });
+	assert.deepEqual(asked, [CFA_FEED]);
+	assert.equal(puts[0][0], "incidents.json");
+	assert.deepEqual(JSON.parse(puts[0][1]), { ...feed, sizeupFetched: 1000 });
+	const bad = (async () => new Response("<html>busy</html>", { status: 503 })) as unknown as typeof fetch;
+	await assert.rejects(relayIncidents(env, 2000, bad));
+	const odd = (async () => new Response(JSON.stringify({ nothing: true }))) as unknown as typeof fetch;
+	await assert.rejects(relayIncidents(env, 3000, odd));
+	assert.equal(puts.length, 1);
 });

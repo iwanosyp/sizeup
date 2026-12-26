@@ -27,3 +27,6 @@ export const PRIVACY: { what: string; detail: string }[] = [
   { what: 'How did it go?', detail: 'In test builds only. The answers go only where you share them, through the phone\'s share sheet. No job point, address, page text or time, and anything in the comment that looks like an address, coordinate, phone number or job number is taken out.' },
   { what: 'Settings', detail: 'Your area and these choices are kept on this phone only.' },
 ];
+
+/** Added to PRIVACY in the browser version only (S28, D44, D45). */
+export const BROWSER_PRIVACY = { what: 'The browser version', detail: 'Sizeup and its maps are downloaded from app.sizeup.au and kept in this browser\'s storage. While it is a trial, signing in sends your email address to Cloudflare, which runs the sign-in, to email you a code. CFA\'s incidents feed is read from Sizeup\'s own copy at live.sizeup.au, because CFA\'s site doesn\'t let a browser read it. Nothing about a job is sent.' };

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { PRIVACY } from '../../app/src/safety.ts';
+import { BROWSER_PRIVACY, PRIVACY } from '../../app/src/safety.ts';
 import { SOURCES } from '../../app/src/sources.ts';
 import { serve } from '../serve.mjs';
 import { blanks, build, securityTxt } from '../build.mjs';
@@ -31,6 +31,7 @@ test('every page says it is unofficial and not a warning service (G3)', () => {
 
 test('the privacy and data pages carry all of the app\'s own lists', () => {
   for (const p of PRIVACY) assert.ok(read('privacy.html').includes(esc(p.detail)), p.what);
+  assert.ok(read('privacy.html').includes(esc(BROWSER_PRIVACY.detail)), 'the browser version');
   for (const [what, from] of SOURCES) assert.ok(read('data.html').includes(esc(from)), what);
 });
 

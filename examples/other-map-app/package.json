@@ -20,5 +20,8 @@
   "cordova": {
     "platforms": ["android"],
     "plugins": { "uk.co.workingedge.phonegap.plugin.launchnavigator": { "GOOGLE_API_KEY_FOR_ANDROID": "not-used" } }
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

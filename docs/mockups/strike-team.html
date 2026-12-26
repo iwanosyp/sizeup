@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup strike team mock-up</title>
+<meta name="claude:search" content="A mock-up of strike team mode in Sizeup, an unofficial app for fire crews. A tappable phone and twelve still screens show marking staging, a fire front and an empty dam on a night map, and finding a grid reference. Sample data only.">
+<style>
+@font-face{font-family:"Gentium Book Plus";font-weight:700;src:url(../../app/assets/fonts/GentiumBookPlus-Bold.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/400Regular/AtkinsonHyperlegible_400Regular.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/700Bold/AtkinsonHyperlegible_700Bold.ttf)}
+/*fonts*/
+:root{color-scheme:dark;--azure:#3454D1;--tq:#34D1BF;--mg:#D1345B;--page:#070707;--ink:#EFEFEF;--quiet:#B4B4B4;--rule:#3B3B3B;--fire:#E8742C}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1b;color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1300px;margin:0 auto;padding:24px 16px 60px}
+h1,h2{font-family:"Gentium Book Plus",Georgia,serif;line-height:1.1;margin:0 0 12px}
+h1{font-size:36px}h2{font-size:26px;margin-top:44px;border-top:1px solid #444;padding-top:24px}
+p{max-width:760px;margin:0 0 12px}li{max-width:740px;margin-bottom:8px}
+.top{display:flex;flex-wrap:wrap;gap:36px;align-items:center}.top>div:first-child{flex:1 1 300px}
+.row{display:flex;flex-wrap:wrap;gap:28px 24px}
+.cap{width:300px}.cap>b{display:block;font-size:18px;margin:10px 0 2px}.cap>span{color:#c4c4c4;font-size:15px;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ph{width:300px;height:640px;flex:none;border-radius:24px;border:6px solid #2c2c2c;background:var(--page);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:15px;line-height:1.3}
+.still{pointer-events:none}
+.head{padding:10px 14px 8px}.head b{display:block;font-family:"Gentium Book Plus",serif;font-size:22px;line-height:1.15}.head span{color:var(--quiet);font-size:14px}
+.map{position:relative;flex:1;overflow:hidden;background:#2E3134}.map>svg.land{position:absolute;left:0;top:0;width:288px;height:470px}
+.wind{position:absolute;left:8px;top:8px;background:#070707;border-radius:8px;padding:5px 9px;font-size:14px;line-height:1.2}.wind b{font-size:22px}
+.chg{display:block;background:var(--mg);color:#fff;font-weight:700;border-radius:4px;padding:1px 5px;margin-top:3px}
+.tag{position:absolute;transform:translate(-50%,-100%);background:#EFEFEF;color:#070707;border:2px solid #070707;border-radius:6px;padding:2px 7px 3px 5px;font-size:14px;line-height:1.1;white-space:nowrap;display:flex;gap:5px;align-items:center}
+.tag b{display:block}.tag:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top:7px solid #EFEFEF}
+.tag.old{background:#070707;color:#EFEFEF;border-color:#EFEFEF}
+.tag svg,.tile svg{flex:none}
+.you{position:absolute;transform:translate(-50%,-50%);line-height:0}
+.wat{position:absolute;transform:translate(-50%,-50%);line-height:0}
+.wat span{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:#070707;color:#EFEFEF;border-radius:4px;padding:2px 5px;font-size:14px;line-height:1.1;white-space:nowrap}
+.fab{position:absolute;bottom:12px;width:56px;height:56px;border-radius:50%;background:#070707;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.strip+.foot{border-top:0}.foot{padding:10px 12px 12px;border-top:1px solid var(--rule);background:var(--page)}
+.btns{display:flex;gap:8px}.btns>*{flex:1}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;border:2px solid var(--ink);border-radius:8px;font-weight:700;font-size:17px;text-align:center;line-height:1.1;padding:4px}
+.btn small{font-weight:400;font-size:14px}.btn.go{background:var(--azure);border-color:var(--azure);color:#fff;font-size:20px}
+.body{flex:1;padding:12px;overflow:hidden}
+.body h3{font-size:14px;color:var(--quiet);font-weight:400;margin:12px 0 6px}.body h3:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{display:flex;align-items:center;gap:8px;min-height:52px;border:2px solid var(--ink);border-radius:8px;padding:4px 8px;font-weight:700;font-size:16px;line-height:1.1}
+.strip{background:#070707;border-top:1px solid var(--rule);padding:8px 14px 0;display:flex;align-items:center;gap:8px}.strip div{flex:1}.strip u{font-weight:700;padding:8px 4px}
+.sheet{padding:14px 12px 12px;border-top:1px solid var(--rule)}.sheet>b{font-family:"Gentium Book Plus",serif;font-size:22px;display:block}.sheet p{color:var(--quiet);margin:2px 0 10px}
+.li{padding:9px 0;border-bottom:1px solid var(--rule)}.li b{font-size:17px;display:flex;justify-content:space-between;gap:8px}.li span{color:var(--quiet);font-size:14px}
+.banner{padding:10px 14px;border-bottom:1px solid var(--rule)}.banner b{font-size:22px;display:block;line-height:1.15}
+.gap{height:8px}
+@media(max-width:420px){.row,.top{justify-content:center}}
+</style></head>
+<body><main>
+<div class="top">
+<div><h1>Strike team mode</h1>
+<p>For the crew in one tanker, on a fireground they don't know. They mark what they see and are told, and it stays on this phone.</p>
+<p><b>Tap the phone to try it.</b> Mark a fire front, mark a dam empty, or find a grid reference.</p>
+<p style="color:#c4c4c4">A made-up deployment on a made-up map. The stack button and location button are drawn but don't do anything here.</p></div>
+<div class="ph" id="live" aria-label="Tappable mock-up"></div>
+</div>
+
+<h2>How to read the map</h2>
+<div class="row" id="key"></div>
+
+<h2>First version: marks and empty water</h2>
+<div class="row" id="all"></div>
+
+<h2>Later: Fill and Last spot</h2>
+<div class="row" id="later"></div>
+</main>
+<script>
+{
+const P={flame:'M12.6 2.2c.6 3.6 5.9 5.6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.9 1.6-4.9 3-6.6.2 2 1 3.3 2.3 3.6-.5-3.6.2-6.1 1.8-8.6z',
+flag:'M5 2h2v1h12l-3 4.5 3 4.5H7v10H5z',truck:'M2 6h12v9h2V9h3l3 4v5h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2z',drop:'M12 2c4 5.5 6.5 8.6 6.5 12.5a6.5 6.5 0 0 1-13 0C5.500 10.600 8 7.500 12 2z',
+gate:'M2 5h2v3h16V5h2v15h-2v-3H4v3H2zM4 10v1.500h16V10zM4 13.500V15h16v-1.500z',haz:'M12 2l11 19H1zM11 9v6h2V9zM11 16.500v2h2v-2z',spot:'M12 2a7.500 7.500 0 0 0-7.500 7.500C4.500 15 12 22 12 22s7.500-7 7.500-12.500A7.500 7.500 0 0 0 12 2zm0 4.500a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'};
+const ic=(k,c='currentColor',s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="${c}" d="${P[k]}"/></svg>`;
+const line=(d)=>`<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="#EFEFEF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const STACK=line('M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 16.500l9 5 9-5'), LOC=line('M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 1v4M12 19v4M1 12h4M19 12h4');
+const you='<div class="you" style="left:YXpx;top:YYpx"><svg width="34" height="34" viewBox="0 0 52 52"><circle cx="26" cy="26" r="25" fill="#fff" stroke="#070707" stroke-width="2"/><path d="M26 7L41 42 26 34 11 42Z" fill="#3454D1"/></svg></div>';
+const youAt=(x,y)=>you.replace('YX',x).replace('YY',y);
+const land=(extra='')=>`<svg class="land" viewBox="0 0 288 470" aria-hidden="true">
+<path d="M0 0h130l-20 150L0 170zM175 190l113-20v130l-95 20z" fill="#333a35"/>
+<g stroke="#44494d" stroke-width="1" fill="none"><path d="M130 0L95 470M0 170l288-40M210 0l-20 470M0 300l288-20"/></g>
+<path d="M288 40C230 70 250 120 200 150S150 210 90 230 40 330 0 350" fill="none" stroke="#3f5f78" stroke-width="3"/>
+<path d="M0 430C90 400 150 410 288 370" fill="none" stroke="#8b9095" stroke-width="7"/>
+<path d="M125 408C120 340 150 320 145 262" fill="none" stroke="#6d7276" stroke-width="5"/>
+<path d="M145 262C142 220 180 200 178 150" fill="none" stroke="#8b9095" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="196" y="398" fill="#b9bdc1" font-size="12" transform="rotate(-9 196 398)">Coopers Road</text><text x="146" y="342" fill="#b9bdc1" font-size="12" transform="rotate(-72 146 342)">Pit Lane</text>${extra}</svg>`;
+const wind='<div class="wind"><b>↘ 35</b> km/h NW, gusts 52<br>Forecast, 6 min ago<span class="chg">SW 45 about 16:10</span></div>';
+const tag=(x,y,k,n,t,old)=>`<div class="tag${old?' old':''}" style="left:${x}px;top:${y}px">${ic(k,k==='flame'?(old?'#E8742C':'#C2500F'):'currentColor')}<div><b>${n}</b>${t}</div></div>`;
+const water=(x,y,st,lab,go)=>{const c=st==='empty'?'#B4B4B4':'#EFEFEF';return `<${go?`button data-go="${go}" aria-label="Unverified dam"`:'div'} class="wat" style="left:${x}px;top:${y}px;padding:6px"><svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#070707" stroke="${c}" stroke-width="2" stroke-dasharray="4 3"/>${st==='empty'?'<path d="M7 7l18 18M25 7L7 25" stroke="#EFEFEF" stroke-width="4" stroke-linecap="round"/>':'<text x="16" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="#EFEFEF">?</text>'}</svg>${lab?`<span style="top:38px">${lab}</span>`:''}</${go?'button':'div'}>`};
+const fabs=`<div class="fab" style="left:12px">${STACK}</div><div class="fab" style="right:12px">${LOC}</div>`;
+const marks=(o={})=>[
+ o.front?tag(146,128,'flame','Front','14:22, now'):'',
+ tag(225,168,'flame','Front',o.late?'14:10, 58 min':'14:10, 12 min',1),
+ tag(62,178,'flame','Flank',o.late?'13:02, 2 h':'13:02, 1 h 20',1),
+ tag(226,322,'truck','Strike team',o.late?'13:35, 1 h 33':'13:35, 47 min',o.late),
+ tag(150,392,'flag','Staging','11:50',1)].join('');
+const map=(o={})=>`<div class="map">${land()}${water(40,250,o.empty?'empty':'',o.empty?'Empty 14:22':'','water')}${water(244,212,'empty','Empty 12:40')}${marks(o)}${youAt(145,250)}${wind}${fabs}</div>${o.strip?`<div class="strip">${o.strip}</div>`:''}`;
+const head='<div class="head"><b>Deployment</b><span>Since 11:40. Kept on this phone only.</span></div>';
+const foot='<div class="foot"><div class="btns"><button class="btn go" data-go="mark">Mark</button><button class="btn" data-go="find">Find a place</button></div></div>';
+const tile=(k,n,go,c='')=>`<button class="tile ${c}" data-go="${go}">${ic(k,'currentColor',22)}${n}</button>`;
+const undo=(t,go='map')=>`<div><b>${t}</b><br>Saved on this phone.</div><button data-go="${go}"><u>Undo</u></button>`;
+const S={
+map:()=>head+map()+foot,
+mark:()=>`<div class="head"><b>Mark</b><span>14:22</span></div><div class="body"><h3>At the truck. One tap saves it.</h3><div class="tiles">${tile('spot','Working here','here')}${tile('flag','Staging','here')}${tile('drop','Fill point','here')}${tile('gate','Gate','here')}${tile('haz','Hazard','here')}</div><h3>Somewhere else. Place it on the map.</h3><div class="tiles">${tile('flame','Fire front','place')}${tile('flame','Fire flank','place')}${tile('truck','Strike team','place')}</div></div><div class="foot"><button class="btn" style="width:100%" data-go="map">Cancel</button></div>`,
+place:()=>`<div class="head"><b>Fire front</b><span>Move the map under the pin</span></div><div class="map">${land()}${tag(225,168,'flame','Front','14:10, 12 min',1)}${youAt(145,250)}<svg class="land" viewBox="0 0 288 470"><path d="M145 233V152" stroke="#EFEFEF" stroke-width="2" stroke-dasharray="3 4"/><path d="M144 146c-3-6-16-20-16-34a16 16 0 0 1 32 0c0 14-13 28-16 34z" fill="#EFEFEF" stroke="#070707" stroke-width="2"/><g transform="translate(132 98)"><path d="${P.flame}" fill="#C2500F"/></g></svg><div class="wind" style="top:140px;left:16px"><b style="font-size:17px">650 m north</b><br>of the truck</div></div><div class="foot"><div class="btns"><button class="btn" data-go="mark">Cancel</button><button class="btn go" data-go="saved">Save<small>Seen 14:22</small></button></div></div>`,
+saved:()=>head+map({front:1,strip:undo('Front, seen 14:22')})+foot,
+here:()=>head+map({strip:undo('Marked here, 14:22')})+foot,
+water:()=>head+`<div class="map">${land()}${water(40,190,'','')}${youAt(145,190)}${wind}</div><div class="sheet"><b>Unverified dam</b><p>700 m in a straight line. Mapped, never checked. Vicmap Hydro.</p><button class="btn go" style="width:100%" data-go="water">Directions</button><div class="gap"></div><div class="btns"><button class="btn" data-go="empty">Empty</button><button class="btn" data-go="empty">Can't use</button></div><div class="gap"></div><button class="btn" style="width:100%" data-go="map">Close</button></div>`,
+empty:()=>head+map({empty:1,strip:undo('Dam marked empty')})+foot,
+fill:()=>`<div class="head"><b>Fill</b><span>Nearest first in each list</span></div><div class="body"><h3>You filled here</h3><div class="li"><b><span style="color:inherit;font-size:17px">Coopers Road tank</span><span style="color:inherit;font-size:17px">2.4 km</span></b><span>By road. Last filled 13:20, 1 h 2 min ago</span></div><h3>Hydrants</h3><div class="li"><b><span style="color:inherit;font-size:17px">Hydrant</span><span style="color:inherit;font-size:17px">14 km</span></b><span>By road. Vicmap Hydro, checked Aug 2026</span></div><h3>Unverified water. May be dry or have no access.</h3><div class="li"><b><span style="color:inherit;font-size:17px">? Dam</span><span style="color:inherit;font-size:17px">700 m</span></b><span>In a straight line</span></div><div class="li"><b><span style="color:inherit;font-size:17px">? Tank</span><span style="color:inherit;font-size:17px">1.9 km</span></b><span>In a straight line</span></div><div class="li" style="border:0"><b><span style="color:inherit;font-size:17px">2 marked empty, not listed</span><u>Show</u></b><span>Crossed out on the map</span></div></div><div class="foot"><button class="btn" style="width:100%" data-go="map">Close</button></div>`,
+back:()=>`<div class="banner"><b>Where you were, 14:05</b>17 min ago. Front marked near it at 14:10.</div><div class="map">${land('<path d="M40 418C85 404 105 409 125 407 120 340 150 320 145 262" fill="none" stroke="#EFEFEF" stroke-width="11"/><path d="M40 418C85 404 105 409 125 407 120 340 150 320 145 262" fill="none" stroke="#3454D1" stroke-width="7"/><path d="M131 262h28" stroke="#EFEFEF" stroke-width="5"/>')}${tag(236,150,'spot','You, 14:05','17 min')}${tag(100,120,'flame','Front','14:10, 12 min',1)}${youAt(60,412)}<div class="wind" style="left:96px;top:196px"><b style="font-size:17px">Mapped road ends</b><br>Then 400 m north-east,<br>in a straight line</div></div><div class="foot"><b style="font-size:20px">6 min, 2.8 km by road</b><div class="gap"></div><button class="btn" style="width:100%" data-go="map">Stop</button></div>`,
+find:()=>`<div class="head"><b>Find a place</b><span>Address, coordinates or grid reference</span></div><div class="body"><div class="tile" style="font-size:20px">456 128</div><h3>Read as a grid reference, to 100 m. It fits 3 places in Victoria. Nearest to the truck first.</h3>${[['1 km north-east','Near Wattle Creek'],['98 km west','Near Pine Flat'],['101 km south','Near Heron Bay']].map(([a,b])=>`<button class="li" data-go="grid" style="display:block;width:100%"><b>${a}</b><span>${b}</span></button>`).join('')}</div><div class="foot"><button class="btn" style="width:100%" data-go="map">Cancel</button></div>`,
+grid:()=>`<div class="head"><b>456 128</b><span>Grid reference, somewhere in this square</span></div><div class="map">${land('<rect x="203" y="99" width="16" height="16" fill="none" stroke="#EFEFEF" stroke-width="3"/>')}${youAt(145,250)}<div class="wind" style="top:132px;left:150px"><b style="font-size:17px">1 km north-east</b><br>of the truck, within 100 m</div></div><div class="foot"><div class="btns"><button class="btn" data-go="find">Back</button><button class="btn" data-go="mark">Mark</button><button class="btn go" data-go="grid">Directions</button></div></div>`,
+again:()=>head+map({late:1,strip:'<div><b>Still on this deployment</b><br>All your marks are here. It is 15:08.</div>'})+foot,
+end:()=>head+`<div class="map">${land()}${marks()}${youAt(145,250)}</div><div class="sheet"><b>End deployment?</b><p>This deletes your 4 marks and the water notes from this phone. It can't be undone.</p><div class="btns"><button class="btn" data-go="map">Keep going</button><button class="btn" data-go="map">End and delete</button></div></div>`
+};
+const phone=(k)=>`<div class="ph still" inert>${S[k]()}</div>`;
+const cap=(k,t,d)=>`<div class="cap">${phone(k)}<b>${t}</b><span>${d}</span></div>`;
+document.getElementById('all').innerHTML=[
+['map','The deployment','Marks sit on the usual map. Wind and any change are always in view.'],
+['mark','Mark','Big tiles for gloved hands. The time is set for you.'],
+['place','Place it','For something seen from a distance. Distance and direction help check the spot.'],
+['saved','Saved','The new front is white; the one from 12 minutes ago is already an outline. They are never joined into a line.'],
+['water','Tap any water','Say what you found: empty, or can\'t use.'],
+['empty','Marked empty','Crossed out with its time, so you don\'t come back to it.'],
+['find','Find a place','The same six digits fit several places, so it lists them and never picks for you.'],
+['grid','Check it','A square, not a pin, because that is all six digits can say.'],
+['again','After a restart','Straight back to the map, with every age worked out again.'],
+['end','End deployment','Asks first, then deletes everything.']].map(a=>cap(...a)).join('');
+const k=(h,t,d)=>`<div class="cap" style="display:flex;gap:16px;align-items:center;width:380px;max-width:100%"><div style="position:relative;width:120px;height:64px;flex:none">${h}</div><div><b>${t}</b><br><span style="color:#c4c4c4;font-size:15px">${d}</span></div></div>`;
+document.getElementById('key').innerHTML=
+k(tag(60,52,'flame','Front','14:22, now'),'White tag','A fresh crew mark: fire under 10 minutes old, anything else under an hour')+
+k(tag(60,52,'flame','Front','14:10, 12 min',1),'Outlined tag','An old mark. It never goes by itself')+
+k('<svg style="position:absolute;left:44px;top:16px" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="6" fill="#E8742C" stroke="#070707" stroke-width="2"/><g transform="translate(4 4)"><path d="'+P.flame+'" fill="#070707"/></g></svg>','Orange square','A CFA incident, as now. Never a crew mark')+
+k(water(60,24,'empty','Empty 12:40'),'Crossed out','Water this crew marked empty');
+document.getElementById('later').innerHTML=cap('fill','Fill','Three separate lists, and it says what was left out.')+cap('back','Last spot','Stops where the mapped road stops. No line across the paddock.');
+const live=document.getElementById('live');
+const show=(s)=>{live.innerHTML=S[s]()};
+live.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+show('map');
+}
+</script></body></html>

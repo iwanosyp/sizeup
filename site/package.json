@@ -1,0 +1,11 @@
+{
+  "name": "sizeup-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node build.mjs --preview",
+    "test": "node --test test/*.test.mjs",
+    "deploy": "node build.mjs --live && npx --prefix ../worker wrangler deploy"
+  }
+}

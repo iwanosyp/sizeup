@@ -1,0 +1,12 @@
+# Build output and local machine files
+build/
+.gradle/
+local.properties
+node_modules/
+.wrangler/
+# Built test apps handed out for spikes
+spikes/out/
+# The website, built from site/
+site/dist/
+site/dist-preview/
+__pycache__/

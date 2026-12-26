@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="org.example.othermapapp" version="1.0.0" xmlns="http://www.w3.org/ns/widgets">
+  <name>Other map app example</name>
+  <description>A navigation setting with an "Other app" choice</description>
+  <content src="index.html" />
+  <access origin="*" />
+</widget>

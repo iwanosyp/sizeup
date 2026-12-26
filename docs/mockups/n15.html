@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup N15 mock-up: a quieter map, one stack of actions</title>
+<style>
+@font-face{font-family:"Gentium Book Plus";font-weight:700;src:url(../../app/assets/fonts/GentiumBookPlus-Bold.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/400Regular/AtkinsonHyperlegible_400Regular.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/700Bold/AtkinsonHyperlegible_700Bold.ttf)}
+:root{--azure:#3454D1;--tq:#34D1BF;--mg:#D1345B;--page:#070707;--ink:#EFEFEF;--quiet:#B4B4B4;--rule:#3B3B3B}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1b;color:var(--ink);font:16px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1300px;margin:0 auto;padding:20px 16px 60px}
+h1,h2,h3{font-family:"Gentium Book Plus",Georgia,serif;margin:.2em 0 .4em}
+h1{font-size:30px}h2{font-size:24px;margin-top:40px;border-top:1px solid #333;padding-top:24px}
+p.note{color:#cfcfcf;max-width:860px}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.cap{width:300px}.cap>b{display:block;font-size:17px;margin:8px 0 2px}.cap>span{color:#bbb;font-size:14px;display:block}
+.rec{display:inline-block;background:var(--tq);color:#070707;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:2px}
+.ph{width:300px;height:640px;border-radius:24px;border:6px solid #2c2c2c;background:var(--page);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:14px}
+.turn{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.turn b{font-size:34px;line-height:1}.turn span{display:block;font-weight:700;font-size:18px}
+.head{display:flex;align-items:center;padding:10px 12px 6px}.head div{flex:1}.head b{display:block;font-family:"Gentium Book Plus",serif;font-size:21px;line-height:1.1}.head span{color:var(--quiet);font-size:13px}
+.seg{display:flex;margin:0 12px 8px;border:1px solid var(--ink);border-radius:8px;overflow:hidden}.seg div{flex:1;text-align:center;padding:6px 0;font-weight:700}.seg .on{background:var(--ink);color:var(--page)}
+.map{position:relative;flex:1;background:#2E3134 url(img/n14-job-bg.png) center/cover}
+.map.dir{background-image:url(img/n14-incidents-bg.png);background-size:620px;background-position:-120px -40px}
+.at{position:absolute}
+.wind{position:absolute;left:10px;top:10px;background:#070707;border-radius:8px;padding:5px 9px;display:flex;gap:7px;align-items:center;font-size:12px;line-height:1.15}
+.wind b{font-size:24px;display:block}.wind i{font-style:normal;font-size:22px}
+.wind .chg{display:block;background:var(--mg);color:#fff;font-weight:700;border-radius:4px;padding:1px 5px;margin-top:3px}
+.fab{position:absolute;width:56px;height:56px;border-radius:50%;background:#070707;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.stackbtn{left:12px;bottom:12px}
+.loc{right:12px;bottom:12px}
+.stack{position:absolute;left:12px;bottom:78px;display:flex;flex-direction:column;gap:8px}
+.stack div{display:flex;align-items:center;gap:8px}
+.stack .c{width:52px;height:52px;border-radius:50%;background:#070707;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.stack span{background:#070707;color:var(--ink);font-weight:700;padding:4px 8px;border-radius:6px;font-size:14px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.foot{padding:10px 14px;border-top:1px solid var(--rule)}
+.foot b{font-size:22px}.foot span{color:var(--quiet);display:block}
+.btn{background:var(--azure);color:#fff;font-weight:700;font-size:19px;text-align:center;border-radius:9px;padding:12px;margin-top:8px}
+.route{position:absolute;inset:0}
+.you{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px}
+.chip{position:absolute;background:var(--tq);color:#070707;border:3px solid #070707;border-radius:20px;font-weight:700;padding:0 8px 0 2px;display:flex;align-items:center;gap:5px;font-size:15px}
+.chip i{font-style:normal;background:#070707;color:var(--tq);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.disc{padding:22px 18px;display:flex;flex-direction:column;gap:12px;height:100%}
+.disc h3{font-size:26px}.disc p{margin:0;font-size:15px}.disc .grow{flex:1}
+.menu .item{padding:13px 16px;border-bottom:1px solid var(--rule);font-weight:700;font-size:16px}.menu .item span{display:block;color:var(--quiet);font-weight:400;font-size:13px}
+.closebtn{position:absolute;left:12px;bottom:12px;width:56px;height:56px;border-radius:50%;background:#070707;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center}
+table.cmp{border-collapse:collapse;font-size:14px;margin-top:8px}table.cmp td,table.cmp th{border:1px solid #3a3a3a;padding:6px 9px;text-align:left;vertical-align:top}
+.k{color:#8f8}.x{color:#f99}.m{color:#ffd27a}
+</style></head>
+<body><main>
+<h1>N15: a quieter map, one stack of actions</h1>
+<p class="note">From Alex's screen recording of the N13 and N14 test build. Made-up job. The maps are the real night map; the routes, chips and buttons are drawn over them.</p>
+
+<h2>What the recording showed</h2>
+<table class="cmp">
+<tr><th>Seen</th><th>Why it happens</th><th>Change</th></tr>
+<tr><td>Ahead to Overhead and back: the dot jumps, and for a moment sits off the route</td><td>The dot is drawn at one height on the screen for Ahead and another for Overhead, and jumps at once while the map takes 0.4 s to get there</td><td>The dot stays at the same spot on the screen in both, and the map moves under it. Re-centre glides the map back to it, never the dot to the map</td></tr>
+<tr><td>Drive and Job pages, and the directions map swapping to the job map, change in a blink</td><td>No transition at all</td><td>Drive and Job slide sideways (0.25 s), the way the switch reads. The swap to the job map fades (0.2 s). Nothing slides while a finger is on the map</td></tr>
+<tr><td>Menu opens from the bottom, closes from the top</td><td>The menu page has its own Close at the top</td><td>Close sits exactly where the button that opened it was, bottom left</td></tr>
+<tr><td>The map pages are busy</td><td>Up to eight things on the map at once: wind box, wind change chip, view switch, sound, re-centre, small map, Job, menu, and two lines of small print</td><td>Below</td></tr>
+</table>
+
+<h2>Take away, on the directions map</h2>
+<table class="cmp">
+<tr><th>Part</th><th></th></tr>
+<tr><td>Small print under the buttons (unofficial, not a warning service, doesn't know traffic, wind age)</td><td class="x">Remove. A disclaimer on first launch says it all once; the wind's age moves into the wind box</td></tr>
+<tr><td>The small map in the bottom right that opens the job map</td><td class="x">Remove. The job map is one tap away in the stack</td></tr>
+<tr><td>Sound button, top right</td><td class="m">Move into the stack</td></tr>
+<tr><td>Job and Menu buttons in the footer</td><td class="m">Move into the stack</td></tr>
+<tr><td>Ahead / Overhead button and Re-centre</td><td class="m">Become one location button, bottom right</td></tr>
+<tr><td>Wind box</td><td class="m">Moves to the top left, with its age and any wind change in it, so the magenta chip beside it goes</td></tr>
+<tr><td>Turn banner, route, warning strips (fires, closures), time and distance</td><td class="k">Keep</td></tr>
+</table>
+
+<h2>The location button</h2>
+<p class="note">One round button, bottom right. Its icon says what a tap does next:</p>
+<div class="row" id="locs"></div>
+
+<h2>Two ideas for the pages</h2>
+<div class="row" id="opts"></div>
+
+<h2>The disclaimer on first launch</h2>
+<div class="row">
+ <div class="cap"><div class="ph"><div class="disc">
+  <h3>Before you use Sizeup</h3>
+  <p><b>Sizeup is unofficial.</b> It is not from CFA or EMV, and they have not checked it.</p>
+  <p><b>It is not a warning service.</b> For warnings, use VicEmergency.</p>
+  <p>Directions don't know traffic, turn bans or every closed road. Water, roads and fires come from public data that can be out of date: each item says where it is from and how old it is.</p>
+  <p>Page text stays on this phone.</p>
+  <div class="grow"></div>
+  <div class="btn">I understand</div>
+  <p style="color:var(--quiet);font-size:12px">Shown once, and again if this wording changes. Always in Sources and about.</p>
+ </div></div>
+ <b>Once, before anything else</b><span>Then the small print leaves every screen. "Unofficial" stays in one quiet place on the address screen and at the top of the menu, so nobody can miss what it is (G3).</span></div>
+ <div class="cap"><div class="ph"><div class="menu" style="position:relative;height:100%">
+  <div style="padding:14px 16px 6px"><b style="font-family:'Gentium Book Plus',serif;font-size:24px">Menu</b><div style="color:var(--quiet);font-size:12px">Unofficial. Not a warning service.</div></div>
+  <div class="item">Incidents map<span>Live CFA incidents near the job</span></div>
+  <div class="item">Warnings<span>Near the job</span></div>
+  <div class="item">This job<span>Move the point, finish job</span></div>
+  <div class="item">Settings<span>Truck, wind arrows, look</span></div>
+  <div class="item">Sources and about<span>Where each thing comes from</span></div>
+  <div class="closebtn" id="closeX"></div>
+ </div></div>
+ <b>The menu closes where it opened</b><span>Bottom left, the same spot as the stack's button. Back on Android closes it too.</span></div>
+</div>
+
+<h2>What I recommend</h2>
+<table class="cmp">
+<tr><th></th><th>Choice</th><th>Why</th></tr>
+<tr><td>Pages</td><td><b>P1</b>: the stack on both maps, Drive and Job kept as the switch at the top of the job map</td><td>Two taps to anything, one to the job page from the job map, and the switch you asked for in N13 stays where it is found</td></tr>
+<tr><td>Location button</td><td>As drawn: re-centre when off you, swap Ahead and Overhead when on you</td><td>What you asked for; the icon always says what a tap does</td></tr>
+<tr><td>Small print</td><td>First-launch disclaimer, plus "Unofficial. Not a warning service." at the top of the menu and on the address screen</td><td>Off the maps, still impossible to miss. <b>This needs your yes</b>: `CLAUDE.md` (not in the public copy) says every card says unofficial and not a warning service (G3), and this changes that rule</td></tr>
+<tr><td>Transitions</td><td>The dot fixed on the screen; pages slide; the swap to the job map fades</td><td>Fixes what the recording shows. Only a phone can show if it is smooth enough</td></tr>
+</table>
+<p class="note">Not in this: changes to the turn banner, the warning strips, the Job page's lists, or the incidents map.</p>
+</main>
+<script>
+const I = {
+  stack: '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z" fill="none" stroke="#EFEFEF" stroke-width="2" stroke-linejoin="round"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5" fill="none" stroke="#EFEFEF" stroke-width="2" stroke-linejoin="round"/></svg>',
+  close: '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#EFEFEF" stroke-width="3" stroke-linecap="round"/></svg>',
+  menu: '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#EFEFEF" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  job: '<svg width="22" height="28" viewBox="0 0 34 44"><path d="M17 43C17 43 3 26 3 16a14 14 0 0 1 28 0c0 10-14 27-14 27z" fill="#D1345B" stroke="#070707" stroke-width="2"/><circle cx="17" cy="16" r="5.5" fill="#fff"/></svg>',
+  drive: '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z" fill="#3454D1" stroke="#EFEFEF" stroke-width="1.5"/></svg>',
+  sound: '<svg width="26" height="26" viewBox="0 0 30 30"><path d="M4 11H9L16 5V25L9 19H4Z" fill="#EFEFEF"/><path d="M20 11Q23 15 20 19M23.5 7.5Q29 15 23.5 22.5" fill="none" stroke="#EFEFEF" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  wind: '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" fill="none" stroke="#EFEFEF" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  recentre: '<svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#EFEFEF" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#3454D1"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="#EFEFEF" stroke-width="2"/></svg>',
+  ahead: '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M7 21L10 6h4l3 15z" fill="none" stroke="#EFEFEF" stroke-width="2" stroke-linejoin="round"/><path d="M12 3l3 5h-6z" fill="#3454D1"/></svg>',
+  overhead: '<svg width="30" height="30" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="#EFEFEF" stroke-width="2"/><path d="M12 7l3 8-3-2-3 2z" fill="#3454D1"/><text x="12" y="3.2" font-size="5" fill="#EFEFEF" text-anchor="middle" font-weight="700">N</text></svg>',
+};
+document.getElementById('closeX').innerHTML = I.close;
+const arrow = (d) => `<svg width="${d}" height="${d}" viewBox="0 0 52 52"><circle cx="26" cy="26" r="25" fill="#fff" stroke="#070707" stroke-width="2"/><path d="M26 7 L41 42 L26 34 L11 42 Z" fill="#3454D1"/></svg>`;
+const locs = [['recentre', 'Map moved off you', 'Re-centre: glides back to you'], ['overhead', 'On you, in Ahead', 'Overhead: flat, north up'], ['ahead', 'On you, in Overhead', 'Ahead: tilted, turning with you']];
+document.getElementById('locs').innerHTML = locs.map(([k, when, does]) => `<div class="cap" style="width:220px;display:flex;gap:12px;align-items:center"><div class="fab" style="position:static;flex:none">${I[k]}</div><div><b>${when}</b><span style="color:#bbb;font-size:14px;display:block">${does}</span></div></div>`).join('');
+
+const windbox = (chg) => `<div class="wind"><i>↖</i><div><b>25</b>km/h SSE · g 51<br><span style="color:#B4B4B4">3 min ago</span>${chg ? '<span class="chg">SW 40 at 12:12</span>' : ''}</div></div>`;
+const route = `<svg class="route" viewBox="0 0 288 400" preserveAspectRatio="none"><path d="M150 400 C150 330 140 300 150 260 S 210 160 230 0" fill="none" stroke="#070707" stroke-width="11"/><path d="M150 400 C150 330 140 300 150 260 S 210 160 230 0" fill="none" stroke="#3454D1" stroke-width="7"/></svg>`;
+const dirMap = (open) => `<div class="map dir">${route}<div class="at" style="left:118px;top:255px">${arrow(52)}</div>${windbox(true)}
+  ${open ? `<div class="scrim"></div><div class="stack"><div><div class="c">${I.menu}</div><span>Menu</span></div><div><div class="c">${I.job}</div><span>Job page</span></div><div><div class="c">${I.sound}</div><span>Spoken turns: on</span></div><div><div class="c">${I.wind}</div><span>Wind arrows: off</span></div></div>` : ''}
+  <div class="fab stackbtn">${open ? I.close : I.stack}</div><div class="fab loc">${I.overhead}</div></div>`;
+const jobMap = (open, tabs) => `<div class="map">${windbox(true)}
+  <div class="at" style="left:150px;top:205px">${arrow(26)}</div>
+  ${open ? `<div class="scrim"></div><div class="stack"><div><div class="c">${I.menu}</div><span>Menu</span></div>${tabs ? '' : `<div><div class="c">${I.drive}</div><span>Drive page</span></div>`}<div><div class="c">${I.wind}</div><span>Wind arrows: off</span></div></div>` : ''}
+  <div class="fab stackbtn">${open ? I.close : I.stack}</div><div class="fab loc">${I.recentre}</div></div>`;
+const turn = '<div class="turn"><b>↱</b><div><b>350 m</b><span>Shell Road</span></div></div>';
+const dirFoot = '<div class="foot"><b>11 min, 10.4 km</b><span>17 Flinders Street, Queenscliff</span></div>';
+const jobHead = (tabs) => `<div class="head"><div><b>17 Flinders Street</b><span>Queenscliff</span></div></div>${tabs ? '<div class="seg"><div class="on">Drive</div><div>Job</div></div>' : ''}`;
+const jobFoot = '<div class="foot"><b>11 min, 10.4 km</b><div class="btn">Directions</div></div>';
+const opts = [
+  { name: 'P1 · The stack on every map, the switch stays', rec: true, trade: 'Drive and Job stay as the switch at the top of the job map, so the Job page is one tap. Everything else is in the stack. The directions map has no switch, so its stack holds Job page.',
+    shots: [[turn + dirMap(false) + dirFoot, 'Directions, closed'], [turn + dirMap(true) + dirFoot, 'Directions, stack open'], [jobHead(true) + jobMap(false, true) + jobFoot, 'Job map']] },
+  { name: 'P2 · The stack holds the pages too', rec: false, trade: 'The switch goes as well: the job map is all map under the address, and Drive or Job page is in the stack. The quietest, but the Job page is two taps, and it hides the switch you asked for in N13.',
+    shots: [[jobHead(false) + jobMap(false, false) + jobFoot, 'Job map'], [jobHead(false) + jobMap(true, false) + jobFoot, 'Job map, stack open']] },
+];
+document.getElementById('opts').innerHTML = opts.map((o) => `<div style="width:100%"><h3>${o.name}${o.rec ? '<span class="rec">Recommended</span>' : ''}</h3><p class="note">${o.trade}</p><div class="row">${o.shots.map(([h, t]) => `<div class="cap"><div class="ph">${h}</div><b>${t}</b></div>`).join('')}</div></div>`).join('');
+</script>
+</body></html>

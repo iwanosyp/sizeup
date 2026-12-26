@@ -1,0 +1,17 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.iwanosyp.sizeup'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.s12native"
+  defaultConfig { versionCode 1; versionName '0.1.0' }
+}
+
+dependencies {
+  implementation "io.github.rallista:valhalla-mobile:0.6.6"
+  implementation "io.github.rallista:valhalla-models-config:0.6.0"
+}

@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["au.sizeup.routing.SizeupRoutingModule"] }
+}

@@ -1,0 +1,14 @@
+{
+	"groups": [
+		[
+			{
+				"name": "The full check",
+				"run": "node scripts/check.mjs"
+			}
+		]
+	],
+	"notRun": [
+		"A real phone (app/README.md, Phone test)",
+		"A pack build, and live data"
+	]
+}

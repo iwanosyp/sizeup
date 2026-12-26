@@ -1,0 +1,39 @@
+# The same check as `node scripts/check.mjs`, on every push to main that changes more than docs, and by hand.
+# Branches are checked in the working session (scripts/session-check.mjs), to stay within GitHub's free allowance.
+# Made-up data only: no secrets, no live service, no pack downloads.
+# Actions are pinned to a commit, with the version after it.
+name: Check
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            worker/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: worker
+      - run: node scripts/check.mjs

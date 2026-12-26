@@ -1,0 +1,180 @@
+// Kept for reference from claude/upbeat-knuth-0gcc5z (26 Dec 2026): the Pulling up screen, written against
+// that branch's modules, so it is not built or type-checked. The logic it uses is src/nav/park.ts.
+// "Pulling up" (roadmap N8, D9, D10): the crew taps where the truck is, and sees
+// which side of the job that is for the wind now and after a forecast change, how far
+// the nearest hydrant is, and how far the job is. It never says where to park.
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useMapStyle } from './JobMap.tsx';
+import { JobPin } from './JobPin.tsx';
+import type { Point } from './location.ts';
+import { type Colours, driveStyle, FIRST_LABEL } from './nav/driveStyle.ts';
+import { here } from './nav/gps.ts';
+import { downwindCone, LIGHT_KMH, sideOf } from './nav/park.ts';
+import { metresBetween, showDistance } from './nav/route.ts';
+import { windArrow } from './nav/wind.ts';
+import { ago, clock } from './time.ts';
+import { font } from './theme.ts';
+import { type Found, toNearest, waterName } from './water.ts';
+import { WaterLayers } from './WaterLayers.tsx';
+import { useWater } from './waterStore.ts';
+import { asOf, compass, type Forecast, STALE_MS, windChange } from './weather.ts';
+
+type Props = { job: Point; from: Point; preview: boolean; k: Colours; now: number; forecast: Forecast | null; onClose: () => void };
+/** A GPS fix rougher than this can't say which side of a house the truck is on. */
+const ROUGH_M = 50;
+
+export function Park({ job, from, preview, k, now, forecast, onClose }: Props) {
+  const [truck, setTruck] = useState(from);
+  const [source, setSource] = useState<'route' | 'gps' | 'tap'>('route');
+  const [gps, setGps] = useState<string | null>(null);
+  const [after, setAfter] = useState(false);
+  const [loaded, setLoaded] = useState(0);
+  const { style: base, error } = useMapStyle(job);
+  const style = useMemo(() => (base ? driveStyle(base, k) : null), [base, k]);
+  const camera = useRef<CameraRef>(null);
+  const water = useWater(truck);
+  // The last answer stays on the map while a new spot is worked out, so the hydrants don't blink.
+  const [shown, setShown] = useState<Found | null>(null);
+  useEffect(() => { if (water.found || water.problem) setShown(water.found); }, [water.found, water.problem]);
+  const run = useRef(0); // goes up with every tap, so a late GPS fix never moves a truck the crew has placed
+  const s = useMemo(() => sheet(k), [k]);
+
+  const locate = async () => {
+    const id = ++run.current;
+    setGps('Finding the truck...');
+    const f = await here();
+    if (id !== run.current) return;
+    if (typeof f === 'string') { setGps('No GPS position. Tap the map instead.'); return; }
+    if (f.accuracy > ROUGH_M) { setGps(`GPS is only good to ${showDistance(f.accuracy)}. Tap the map instead.`); return; }
+    setGps(null); setTruck(f.point); setSource('gps');
+  };
+  useEffect(() => {
+    if (!preview) locate();
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
+    return () => { run.current++; back.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Shows the truck and the job once the map loads; after that the map stays where the crew leaves it.
+  useEffect(() => {
+    if (!loaded) return;
+    const pad = 0.0012;
+    camera.current?.fitBounds(
+      [Math.min(job.lon, truck.lon) - pad, Math.min(job.lat, truck.lat) - pad, Math.max(job.lon, truck.lon) + pad, Math.max(job.lat, truck.lat) + pad],
+      { padding: { top: preview ? 170 : 130, right: 40, bottom: 30, left: 40 }, bearing: 0, pitch: 0, duration: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, source === 'gps']);
+
+  const f = forecast && asOf(forecast, now);
+  const change = f ? windChange(f) : null;
+  const wind = after && change ? { dir: change.to, speed: change.speed } : f?.now;
+  const toJob = metresBetween(truck, job);
+  const cone = useMemo(() => (wind && wind.speed >= LIGHT_KMH ? downwindCone(job, wind.dir, Math.max(300, toJob * 1.3)) : null), [job, wind?.dir, wind?.speed, toJob]); // eslint-disable-line react-hooks/exhaustive-deps
+  const near = water.found ? toNearest(water.found) : null;
+
+  const tile = (when: string, w: { dir: number; speed: number; gust: number }, on: boolean, pick: () => void) => {
+    const side = sideOf(job, truck, w.dir, w.speed);
+    return (
+      <Pressable style={[s.tile, on && s.tileOn]} onPress={pick} accessibilityRole="button" accessibilityState={{ selected: on }}
+        accessibilityLabel={`${when}: ${side}. Wind from ${compass(w.dir)}, ${w.speed} kilometres an hour, gusts ${w.gust}`}>
+        <Text style={s.when}>{when}</Text>
+        <Text style={[s.side, side === 'Downwind' && { color: k.warn }]} numberOfLines={1} adjustsFontSizeToFit>{side}</Text>
+        <View style={s.row}>
+          <View style={{ transform: [{ rotate: `${Math.round(windArrow(w.dir, 0))}deg` }] }}>
+            <Svg width={20} height={20} viewBox="0 0 34 34"><Path d="M17 31 V5 M7 15 L17 4 L27 15" fill="none" stroke={k.ink} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+          </View>
+          <Text style={s.wind}>{compass(w.dir)} {w.speed}, gusts {w.gust}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+
+  return (
+    <View style={s.root}>
+      <View style={{ flex: 1 }}>
+        {error ? <Text style={s.msg}>The offline map did not load: {error}</Text> : !style ? <ActivityIndicator color={k.route} style={{ flex: 1 }} /> : (
+          <Map style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution compass={false} touchPitch={false} touchRotate={false}
+            onDidFinishLoadingMap={() => setLoaded((n) => n + 1)}
+            onPress={(e) => { const [lon, lat] = e.nativeEvent.lngLat; run.current++; setGps(null); setTruck({ lat, lon }); setSource('tap'); }}>
+            <Camera ref={camera} initialViewState={{ center: [job.lon, job.lat], zoom: 16 }} />
+            <GeoJSONSource id="downwind" data={(cone ?? { type: 'FeatureCollection', features: [] }) as never}>
+              <Layer type="fill" id="downwind-fill" beforeId={FIRST_LABEL} paint={{ 'fill-color': '#F57C00', 'fill-opacity': 0.3 }} />
+            </GeoJSONSource>
+            {shown && <WaterLayers found={shown} />}
+            <Marker lngLat={[job.lon, job.lat]} anchor="bottom"><JobPin /></Marker>
+            <Marker lngLat={[truck.lon, truck.lat]}>
+              <View style={s.truck} accessible accessibilityLabel="The truck">
+                <Svg width={26} height={26} viewBox="0 0 26 26"><Path d="M2 6 H16 V18 H2 Z M17 10 H22 L25 14 V18 H17 Z M4 20 A2.5 2.5 0 0 0 9 20 Z M17 20 A2.5 2.5 0 0 0 22 20 Z" fill="#FFFFFF" /></Svg>
+              </View>
+            </Marker>
+          </Map>
+        )}
+        <View style={s.top} pointerEvents="none">
+          <View style={s.banner}>
+            <Text style={s.title}>Where's the truck?</Text>
+            <Text style={s.sub}>{gps ?? (source === 'gps' ? 'At the GPS position. Tap the map to move it.' : source === 'tap' ? 'Where you tapped. Tap again to move it.' : 'Tap the map to move it.')}</Text>
+          </View>
+          {preview && <Text style={s.alert}>Preview, not your real position</Text>}
+        </View>
+      </View>
+
+      <ScrollView style={s.sheet} contentContainerStyle={s.body}>
+        {f ? (
+          <>
+            <View style={s.row}>
+              {tile('Wind now', f.now, !after || !change, () => setAfter(false))}
+              {change ? tile(`From about ${clock(change.t)}`, { dir: change.to, speed: change.speed, gust: change.gust }, after, () => setAfter(true))
+                : <View style={s.tile}><Text style={s.when}>Later</Text><Text style={s.none}>{f.hours.some((h) => h.t > now) ? `No wind change forecast by ${clock(f.hours[f.hours.length - 1].t)}` : 'No forecast for later'}</Text></View>}
+            </View>
+            <Text style={[s.note, now - f.fetchedAt > STALE_MS && { color: k.warn }]}>
+              Open-Meteo forecast from {ago(f.fetchedAt, now)}, km/h, for the whole area. Check the wind yourself. Orange is the downwind side, not where fire or smoke will go.
+            </Text>
+          </>
+        ) : <Text style={s.none}>No wind forecast yet, so no upwind or downwind.</Text>}
+        <View style={s.row}>
+          <View style={s.fact} accessible accessibilityLabel={near ? `Nearest hydrant ${showDistance(near.metres)} ${near.straight ? 'in a straight line' : 'by road'}, ${waterName[near.place.water]}` : undefined}>
+            <Text style={s.big}>{near ? showDistance(near.metres) : water.problem || water.found ? 'Not known' : '...'}</Text>
+            <Text style={s.small}>{near ? `Hydrant, ${near.straight ? 'straight line' : 'by road'}\n${waterName[near.place.water]}` : water.problem ? 'No water data here' : water.found ? 'No hydrant found' : 'Finding the nearest hydrant'}</Text>
+          </View>
+          <View style={s.fact} accessible accessibilityLabel={`Job ${showDistance(toJob)} in a straight line`}>
+            <Text style={s.big}>{showDistance(toJob)}</Text>
+            <Text style={s.small}>Job, straight line</Text>
+          </View>
+        </View>
+        <View style={s.row}>
+          <Pressable style={s.button} onPress={onClose} accessibilityRole="button"><Text style={s.buttonText}>Directions</Text></Pressable>
+          {!preview && <Pressable style={s.button} onPress={locate} accessibilityRole="button"><Text style={s.buttonText}>Use GPS</Text></Pressable>}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const sheet = (k: Colours) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: k.land },
+  msg: { color: k.ink, fontFamily: font.regular, padding: 16, marginTop: 90 },
+  top: { position: 'absolute', left: 10, right: 10, top: 10, gap: 6, alignItems: 'flex-start' },
+  banner: { alignSelf: 'stretch', borderRadius: 16, backgroundColor: k.banner, paddingVertical: 10, paddingHorizontal: 16, elevation: 6 },
+  title: { color: '#FFFFFF', fontFamily: font.bold, fontSize: 23, lineHeight: 28 },
+  sub: { color: '#FFFFFF', fontFamily: font.regular, fontSize: 16, lineHeight: 21 },
+  alert: { color: k.warn, backgroundColor: k.sheet, fontFamily: font.bold, fontSize: 16, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8 },
+  truck: { width: 42, height: 42, borderRadius: 21, backgroundColor: k.route, borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  sheet: { flexGrow: 0, flexShrink: 0, maxHeight: '58%', backgroundColor: k.sheet, borderTopWidth: 1, borderTopColor: k.line },
+  body: { padding: 14, paddingBottom: 26, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tile: { flex: 1, alignSelf: 'stretch', minHeight: 104, borderRadius: 14, borderWidth: 2, borderColor: k.line, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', gap: 2 },
+  tileOn: { borderColor: k.route, borderWidth: 3 },
+  when: { color: k.soft, fontFamily: font.regular, fontSize: 15 },
+  side: { color: k.ink, fontFamily: font.bold, fontSize: 28, lineHeight: 34 },
+  wind: { color: k.ink, fontFamily: font.regular, fontSize: 15, flexShrink: 1 },
+  none: { color: k.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 21 },
+  note: { color: k.soft, fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
+  fact: { flex: 1, alignSelf: 'stretch' },
+  big: { color: k.ink, fontFamily: font.bold, fontSize: 30, lineHeight: 36 },
+  small: { color: k.soft, fontFamily: font.regular, fontSize: 15, lineHeight: 20 },
+  button: { flex: 1, minHeight: 56, borderRadius: 28, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: k.ink, fontFamily: font.bold, fontSize: 18 },
+});

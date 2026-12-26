@@ -1,0 +1,15 @@
+{
+  // Sizeup Worker: keeps closures.json in the live bucket, served at live.sizeup.au (roadmap N5, D32).
+  // Deploy only to the Sizeup Cloudflare account, never another.
+  "name": "sizeup",
+  // The Sizeup account (checked 25 Dec 2026 to be the only account the deploy token reaches).
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  // Workers Logs, kept in the Sizeup account: errors and the run summary only, never a job.
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/2 * * * *"] },
+  "r2_buckets": [{ "binding": "LIVE", "bucket_name": "sizeup-live" }],
+  "vars": { "USER_AGENT": "sizeup-worker/0.1 (free CFA member app)" }
+  // Secret: DTP_KEY (wrangler secret put DTP_KEY)
+}

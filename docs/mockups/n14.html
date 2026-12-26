@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup N14 mock-up: map icons, and a smaller marker on scene</title>
+<style>
+@font-face{font-family:"Gentium Book Plus";font-weight:700;src:url(../../app/assets/fonts/GentiumBookPlus-Bold.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/400Regular/AtkinsonHyperlegible_400Regular.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/700Bold/AtkinsonHyperlegible_700Bold.ttf)}
+:root{--fire:#E8742C;--other:#9AA0A6;--azure:#3454D1;--tq:#34D1BF;--mg:#D1345B;--page:#070707;--ink:#EFEFEF;--quiet:#B4B4B4;--rule:#3B3B3B}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1b;color:var(--ink);font:16px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1260px;margin:0 auto;padding:20px 16px 60px}
+h1,h2,h3{font-family:"Gentium Book Plus",Georgia,serif;margin:.2em 0 .4em}
+h1{font-size:30px}h2{font-size:24px;margin-top:40px;border-top:1px solid #333;padding-top:24px}h3{font-size:19px;margin-top:0}
+p.lede,p.note{color:#cfcfcf;max-width:820px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.opt{width:390px}
+.opt>b{display:block;font-size:18px;margin:10px 0 2px}.opt>span{color:#bbb;font-size:14px;display:block}
+.rec{display:inline-block;background:var(--tq);color:#070707;font-weight:700;font-size:12px;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:2px}
+.map{position:relative;width:390px;height:360px;background:#2E3134 center/cover no-repeat;border-radius:10px;overflow:hidden;border:4px solid #2c2c2c}
+.map.inc{background-image:url(img/n14-incidents-bg.png)}
+.map.job{background-image:url(img/n14-job-bg.png);height:385px}
+.map.crop{width:190px;height:190px;background-position:-100px -60px;background-size:390px 385px}
+.at{position:absolute;transform:translate(-50%,-50%)}
+.list{background:var(--page);width:390px;padding:4px 14px 10px;border-radius:0 0 10px 10px;margin-top:-8px;border:4px solid #2c2c2c;border-top:0}
+.r{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px;align-items:flex-start}
+.r:last-child{border:0}.r .w{color:var(--quiet);font-size:13px}
+.key{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;margin-top:10px;font-size:12px;color:#ccc}
+.key div{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+svg{display:block;overflow:visible}
+table.cmp{border-collapse:collapse;font-size:14px;margin-top:10px}table.cmp td,table.cmp th{border:1px solid #3a3a3a;padding:6px 9px;text-align:left;vertical-align:top}
+.scale{display:flex;gap:28px;align-items:flex-end;background:#2E3134;padding:18px;border-radius:10px;margin-top:8px}
+.scale div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#ddd}
+.day{background:#e2dfda}
+</style></head>
+<body><main>
+<h1>N14: map icons, and a smaller marker on scene</h1>
+<p class="lede">Alex asked for icons on the maps, the incidents map first, and for the location dot or arrow to be much smaller on scene so it doesn't crowd things out. The maps below are the real night map from the app, with made-up incidents. Every icon here is drawn for Sizeup: none is CFA's or VicEmergency's, so none can be taken for theirs (G3).</p>
+<p class="note"><b>Why icons, not only colour.</b> Today an incident is an orange or grey square: colour alone says fire or not, and nothing says what kind or whether it's under control. That fails "never colour alone". Each option below keeps orange for fires and grey for the rest, adds a shape inside, and puts the same icon beside the row in the list.</p>
+
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <!-- 24 by 24, drawn in one colour (currentColor). -->
+  <symbol id="g-flame" viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 2.2c.6 3.6 5.9 5.6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.9 1.6-4.9 3-6.6.2 2 1 3.3 2.3 3.6-.5-3.6.2-6.1 1.8-8.6z"/></symbol>
+  <symbol id="g-flame-hollow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12.6 3.4c.6 3.4 5 5.3 5 10.4a5.6 5.6 0 0 1-11.2 0c0-2.4 1.2-4.1 2.4-5.6.3 1.7 1 2.7 2.1 3-.4-3.1.3-5.4 1.7-7.8z"/></symbol>
+  <symbol id="g-grass" viewBox="0 0 24 24"><path fill="currentColor" d="M12.4 2.5c.5 3 4.6 4.6 4.6 9.3a5 5 0 0 1-10 0c0-2.3 1.2-3.8 2.3-5.1.2 1.5.8 2.5 1.8 2.8-.4-2.8.1-4.8 1.3-7z"/><path fill="currentColor" d="M2.5 22l2.2-6 1.3 6 2-7.5 1.6 7.5 2.4-6.5 1.6 6.5 2.2-7 1.6 7 2.1-6 2 6z"/></symbol>
+  <symbol id="g-house" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l10 8.2-1.5 1.8-1.5-1.2V21H5V11.3l-1.5 1.2L2 10.7z"/><path fill="var(--knock,#070707)" d="M12.3 10.2c.3 1.8 3 2.8 3 5.7a3.3 3.3 0 0 1-6.6 0c0-1.5.8-2.5 1.5-3.3.1 1 .5 1.6 1.2 1.8-.3-1.7.1-3 .9-4.2z"/></symbol>
+  <symbol id="g-car" viewBox="0 0 24 24"><path fill="currentColor" d="M5.2 6.5h13.6l2.3 6V19h-2.6v-2.2H5.5V19H2.9v-6.5zM7 8.6l-1.4 3.7h12.8L17 8.6z"/><circle cx="6.8" cy="14.6" r="1.4" fill="var(--knock,#070707)"/><circle cx="17.2" cy="14.6" r="1.4" fill="var(--knock,#070707)"/></symbol>
+  <symbol id="g-cross" viewBox="0 0 24 24"><path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="g-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="4.4"/><path stroke="var(--knock,#070707)" stroke-width="2" d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></symbol>
+  <symbol id="g-wash" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h7l-1.2 5.5L11 13 9 20H3zM21 4h-7l1.5 5-2.2 3.6L15.5 20H21z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M1 22c2-1.6 3.5-1.6 5.5 0s3.5 1.6 5.5 0 3.5-1.6 5.5 0 3.5 1.6 5.5 0" opacity=".9"/></symbol>
+  <symbol id="g-drop" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5l10.5 10.5L12 22.5 1.5 12z"/><path fill="var(--knock,#070707)" d="M12 6.5c1.8 2.8 3.3 4.6 3.3 6.6a3.3 3.3 0 0 1-6.6 0c0-2 1.5-3.8 3.3-6.6z"/></symbol>
+  <symbol id="g-tree" viewBox="0 0 24 24"><path fill="currentColor" d="M3.5 7.5a5 5 0 0 1 9.4-2.3 4.3 4.3 0 0 1 4.6 6.8l-8.6-.4A5 5 0 0 1 3.5 7.5z"/><path fill="currentColor" d="M9.3 11.4l2.4.1 9.8 6.4-1.4 2.2-9.6-6.3z"/><path fill="currentColor" d="M1.5 21h21v2h-21z"/></symbol>
+  <symbol id="g-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/></symbol>
+  <!-- Water, on the job maps -->
+  <symbol id="g-tank" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M5 6.5c0-1.6 3.1-2.6 7-2.6s7 1 7 2.6v11c0 1.6-3.1 2.6-7 2.6s-7-1-7-2.6zM5 6.5c0 1.6 3.1 2.6 7 2.6s7-1 7-2.6M5 12c0 1.6 3.1 2.6 7 2.6s7-1 7-2.6"/></symbol>
+  <symbol id="g-dam" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M3 9c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></symbol>
+ </defs>
+</svg>
+
+<template id="t"></template>
+<script>
+// One incident icon: a rounded square in orange (fire) or grey, its glyph knocked out in black or white.
+// solid: going, responding, not yet under control. Outline: contained or under control.
+function tile(g, fire, {solid = true, large = false, ring = null} = {}) {
+  const s = large ? 32 : 26, c = fire ? 'var(--fire)' : 'var(--other)';
+  const fill = solid ? c : '#070707', glyph = solid ? '#070707' : c, knock = solid ? c : '#070707';
+  const ringed = ring ? `<rect x="-4" y="-4" width="${s + 8}" height="${s + 8}" rx="9" fill="none" stroke="#fff" stroke-width="${ring === 'going' ? 3 : 2}" ${ring === 'held' ? 'stroke-dasharray="4 3"' : ''}/>` : '';
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="--knock:${knock}">${ringed}<rect x="1" y="1" width="${s - 2}" height="${s - 2}" rx="6" fill="${fill}" stroke="${solid ? '#070707' : c}" stroke-width="${solid ? 2 : 2.5}"/>` +
+    `<use href="#g-${g}" x="${s * 0.1}" y="${s * 0.1}" width="${s * 0.8}" height="${s * 0.8}" style="color:${glyph}"/></svg>`;
+}
+const pin = `<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 3 26 3 16a14 14 0 0 1 28 0c0 10-14 27-14 27z" fill="#D1345B" stroke="#070707" stroke-width="2"/><circle cx="17" cy="16" r="5.5" fill="#fff"/></svg>`;
+</script>
+
+<h2>The incidents map: three ideas</h2>
+<p class="note">The same five made-up incidents in each: a grass fire going, a large scrub fire not yet under control, a structure fire under control, a car fire contained, and an ambulance assist.</p>
+<div class="row" id="opts"></div>
+<script>
+// The five incidents, where they sit on the map (x, y on the 390 by 360 map) and what the list says.
+const five = [
+  { x: 150, y: 222, kind: 'grass', fire: true, live: true, name: 'Grass fire', how: 'going · small', where: 'Bellarine Hwy, Drysdale, 2.0 km SW · updated 07:29' },
+  { x: 330, y: 40, kind: 'scrub', fire: true, live: true, large: true, name: 'Scrub fire', how: 'not yet under control · large', where: 'Banks Rd, Moolap, 9.6 km N · updated 06:44' },
+  { x: 255, y: 115, kind: 'house', fire: true, live: false, name: 'Structure fire', how: 'under control · small', where: 'High St, Portarlington, 5.0 km NE · updated 07:06' },
+  { x: 60, y: 300, kind: 'car', fire: true, live: false, name: 'Car fire', how: 'contained · small', where: 'Grubb Rd, Wallington, 8.8 km SW · updated 07:12' },
+  { x: 92, y: 260, kind: 'cross', fire: false, live: true, name: 'Assist other agency', how: 'under control', where: 'Grove Rd, Marcus Hill, 8.2 km SW · updated 07:36' },
+];
+const glyphA = { grass: 'grass', scrub: 'flame', house: 'house', car: 'car', cross: 'cross' };
+const glyphB = { grass: 'flame', scrub: 'flame', house: 'house', car: 'car', cross: 'cross' };
+const options = [
+  { id: 'I1', name: 'I1 · A full set', rec: false,
+    trade: 'Twelve icons, one for each kind CFA uses. Says the most, but a member has to learn twelve shapes, and grass and scrub look alike at this size.',
+    icon: (i) => tile(glyphA[i.kind], i.fire, { solid: i.live, large: i.large }),
+    key: [['grass', true, 'Grass, scrub, forest'], ['flame', true, 'Other fire'], ['flame-hollow', true, 'Planned burn'], ['house', true, 'Building'], ['car', true, 'Vehicle'], ['cross', false, 'Medical'], ['ring', false, 'Rescue'], ['wash', false, 'Washaway'], ['drop', false, 'Hazmat'], ['tree', false, 'Tree down'], ['dam', false, 'Flood'], ['dot', false, 'Other']] },
+  { id: 'I2', name: 'I2 · Six icons, filled while going', rec: true,
+    trade: 'Six shapes to learn: fire, building, vehicle, medical, washaway, other. Filled while it is going or responding, an outline once contained or under control. Large ones are bigger. The kind and status are in words in the list too.',
+    icon: (i) => tile(glyphB[i.kind], i.fire, { solid: i.live, large: i.large }),
+    key: [['flame', true, 'Fire'], ['house', true, 'Building fire'], ['car', true, 'Vehicle fire'], ['cross', false, 'Medical'], ['wash', false, 'Washaway'], ['dot', false, 'Anything else']] },
+  { id: 'I3', name: 'I3 · Two icons, a ring for status', rec: false,
+    trade: 'Only fire or not inside, and a white ring outside for status: thick while going, dashed when under control, none when contained. Fewest shapes, but the ring makes every icon bigger and busier, and the kind is only in the list.',
+    icon: (i) => tile(i.fire ? 'flame' : 'dot', i.fire, { solid: true, large: i.large, ring: i.live ? 'going' : i.how.startsWith('under') ? 'held' : null }),
+    key: [['flame', true, 'Fire'], ['dot', false, 'Not a fire']] },
+];
+const opts = document.getElementById('opts');
+for (const o of options) {
+  const marks = five.map((i) => `<div class="at" style="left:${i.x}px;top:${i.y}px">${o.icon(i)}</div>`).join('');
+  const rows = five.slice(0, 4).map((i) => `<div class="r"><div style="margin-top:1px">${o.icon({ ...i, large: false })}</div><div><b>${i.name}</b>, ${i.how}<div class="w">${i.where}</div></div></div>`).join('');
+  const key = o.key.map(([g, f, t]) => `<div>${tile(g, f)}<span>${t}</span></div>`).join('');
+  const status = o.id === 'I3'
+    ? `<div>${tile('flame', true, { ring: 'going' })}<span>Going</span></div><div>${tile('flame', true, { ring: 'held' })}<span>Under control</span></div><div>${tile('flame', true)}<span>Contained</span></div>`
+    : `<div>${tile('flame', true)}<span>Going</span></div><div>${tile('flame', true, { solid: false })}<span>Under control, contained</span></div><div>${tile('flame', true, { large: true })}<span>Large</span></div>`;
+  opts.insertAdjacentHTML('beforeend', `<div class="opt" id="${o.id}">
+    <div class="map inc">${marks}</div>
+    <div class="list">${rows}</div>
+    <b>${o.name}${o.rec ? '<span class="rec">Recommended</span>' : ''}</b><span>${o.trade}</span>
+    <div class="key">${key}</div><div class="key" style="border-top:1px solid #333;padding-top:8px">${status}</div></div>`);
+}
+</script>
+
+<p class="note"><b>Which kind gets which icon</b> comes from CFA's own type in the feed: GRASS, SCRUB, FOREST, OTHER and NON STRUCTURE are a fire; STRUCTURE a building; CAR and VEHICLE a vehicle; ASSIST OTHER AGENCY and MEDICAL medical; WASHAWAY a washaway; anything else, such as RESCUE or INCIDENT, the "anything else" dot. A type Sizeup doesn't know always falls back to fire (orange) or the dot (grey), never to nothing. The list keeps CFA's words, so the icon is never the only place a kind is said.</p>
+
+<h2>The job map and the directions map</h2>
+<div class="row">
+  <div class="opt">
+    <div class="map job" id="jobmap"></div>
+    <b>Incidents near the job, on the job map too</b>
+    <span>The same icons, for incidents within the map's view, so a fire 600 m up the road shows where it is. Tapping one gives a strip with CFA's words, as a hydrant does. <b>This needs your yes:</b> the job map would read CFA's feed while it's open, not only while directions run. It's the same one plain request for the whole state, nothing about the job sent, and it would go on the About screen.</span>
+  </div>
+  <div class="opt">
+    <div class="map job" id="watermap"></div>
+    <b>Unverified tanks and dams get their own icon</b>
+    <span>Today both are a dashed ring with a question mark. The ring stays dashed and the word Unverified stays under it (D8); inside, a tank or waves for a dam, so the crew can tell them apart before tapping. Hydrants don't change: the turquoise dot and numbered labels already read well.</span>
+  </div>
+</div>
+<script>
+document.getElementById('jobmap').innerHTML = `<div class="at" style="left:110px;top:60px">${tile('flame', true)}</div><div class="at" style="left:300px;top:300px">${tile('cross', false, { solid: false })}</div>`;
+const unv = (g, x, y) => `<div class="at" style="left:${x}px;top:${y}px;display:flex;flex-direction:column;align-items:center"><div style="width:30px;height:30px;border-radius:50%;border:2px dashed #EFEFEF;background:#070707;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" style="color:#EFEFEF"><use href="#g-${g}"/></svg></div><span style="background:#070707;color:#EFEFEF;font-weight:700;font-size:13px;padding:0 4px;margin-top:2px">Unverified</span></div>`;
+document.getElementById('watermap').innerHTML = unv('tank', 80, 120) + unv('dam', 300, 70) + unv('dam', 320, 250);
+</script>
+<p class="note">Satellite hotspots stay magenta squares with no icon: they are estimates, and a flame on them would read as a confirmed fire.</p>
+
+<h2>The marker on scene: three ideas</h2>
+<p class="note">Today the arrow is 52 across and the dot 30, the same everywhere. On scene, the job map is at its closest, so the marker sits on the pin, the nearest hydrant and its label (top left of each picture below shows today's).</p>
+<div class="row" id="marks"></div>
+<script>
+const arrow = (d, turn = 20) => `<svg width="${d}" height="${d}" viewBox="0 0 52 52" style="transform:rotate(${turn}deg)"><circle cx="26" cy="26" r="25" fill="#fff" stroke="#070707" stroke-width="${52 / d}"/><path d="M26 7 L41 42 L26 34 L11 42 Z" fill="#3454D1"/></svg>`;
+const dot = (d) => `<div style="width:${d}px;height:${d}px;border-radius:50%;background:#3454D1;border:${Math.max(2, Math.round(d / 7.5))}px solid #fff"></div>`;
+const at = (html, x, y) => `<div class="at" style="left:${x}px;top:${y}px">${html}</div>`;
+// On the 390 by 385 job map crop: the pin's tip is about (195, 150).
+const scene = (m) => `<div class="map job">${m}</div>`;
+const ms = [
+  { name: 'S1 · Smaller once arrived', rec: false, html: at(arrow(26), 205, 162),
+    trade: 'Full size on the way; from arriving (30 m to go) the arrow is 26 across and the dot 16. The marker stays big on the job map before you leave, where it is far from the job anyway. Needs the arrive moment, which only exists with directions running.' },
+  { name: 'S2 · Small on the job maps, full size on the way', rec: true, html: at(arrow(26), 205, 162),
+    trade: 'One rule per map: on the job map and the Job page\'s close map the arrow is 26 across and the dot 16, always; on the directions map it stays 52, where it is the thing to follow. Arriving opens the job map, so on scene it is small. Drawn under the pin, the hydrants and their labels.' },
+  { name: 'S3 · Smaller as you zoom in', rec: false, html: at(arrow(30), 205, 162),
+    trade: 'It shrinks with the map\'s zoom: 52 when zoomed out, 26 at street level. Smooth, but its size changes while a member pinches, and the same zoom looks different on a small phone.' },
+];
+document.getElementById('marks').innerHTML = ms.map((m) => `<div class="opt">${scene(m.html + `<div style="position:absolute;left:8px;top:8px;background:#070707;border-radius:8px;padding:6px;display:flex;gap:6px;align-items:center;font-size:12px">${arrow(52, 20)}<span>today, 52</span></div>`)}<b>${m.name}${m.rec ? '<span class="rec">Recommended</span>' : ''}</b><span>${m.trade}</span></div>`).join('');
+</script>
+<h3 style="margin-top:28px">Sizes side by side</h3>
+<div class="scale">
+  <script>document.write([['Arrow today', arrow(52, 0)], ['Arrow on scene', arrow(26, 0)], ['Dot today', dot(30)], ['Dot on scene', dot(16)], ['A hydrant dot', '<div style="width:14px;height:14px;border-radius:50%;background:#34D1BF;border:2px solid #070707"></div>'], ['An incident', tile('flame', true)]].map(([t, h]) => `<div>${h}<span>${t}</span></div>`).join(''));</script>
+</div>
+<p class="note">The marker is never tapped, so the 48-point target size doesn't apply to it. The white circle and black edge stay, so it still shows on the grey map and on the day map.</p>
+
+<h2>What I recommend</h2>
+<table class="cmp">
+<tr><th></th><th>Choice</th><th>Why</th></tr>
+<tr><td>Incidents</td><td><b>I2</b>, six icons, filled while going</td><td>Few enough to learn in one look at the key; status shows on the map without a ring; kind and status are also in words.</td></tr>
+<tr><td>Job and directions maps</td><td>Incidents in view shown there too, <b>if you say yes</b> to the job map reading the feed</td><td>A fire near the job is the thing most worth seeing on the map you arrive at. Without your yes, they show on the directions map only, where the feed is already read.</td></tr>
+<tr><td>Unverified water</td><td>Tank and dam icons in the dashed ring</td><td>Tells them apart before a tap; still Unverified in words.</td></tr>
+<tr><td>Marker</td><td><b>S2</b>: 26 and 16 on the job maps, 52 and 30 on the way</td><td>One rule a member can predict; it is small exactly when on scene, since arriving opens the job map.</td></tr>
+</table>
+<p class="note">Not in this: icons for hydrants (they already read), CFA's or VicEmergency's own symbols, fire areas (for later), and a key on the map itself (it is in the list and on Sources and about).</p>
+</main></body></html>

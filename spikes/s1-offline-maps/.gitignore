@@ -1,0 +1,5 @@
+work/
+node_modules/
+web/bundle.js
+web/*.pmtiles
+web/assets/

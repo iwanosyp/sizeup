@@ -1,0 +1,13 @@
+{
+  // The website (AR3, N18, N20), served at sizeup.au. No logs, no bindings. Deploy as site/README.md says.
+  // Deploy only to the Sizeup Cloudflare account.
+  "name": "sizeup-site",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  "routes": [
+    { "pattern": "sizeup.au", "custom_domain": true },
+    { "pattern": "www.sizeup.au", "custom_domain": true }
+  ]
+}

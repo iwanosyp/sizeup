@@ -1,0 +1,31 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { feedbackText, QUESTIONS, scrub, VERSION } from '../src/feedback.ts';
+
+test('feedback carries answers and the version only', () => {
+  const t = feedbackText({ point: 'Had to nudge it', water: 'Right' }, 'Wind change was spot on');
+  assert.equal(t.split('\n')[0], `Sizeup feedback (test group), version ${VERSION}`);
+  assert.match(t, /Was the point on the job\? Had to nudge it/);
+  assert.match(t, /Did you use Go\? not answered/);
+  assert.match(t, /Comment: Wind change was spot on$/);
+  assert.equal(t.split('\n').length, QUESTIONS.length + 2);
+});
+
+test('page-like details typed into the comment are taken out', () => {
+  const c = scrub('Point was at -38.19406, 144.47178 for F2512345, caller on 0400 000 000 at 12 High St, also 03 5251 1234');
+  for (const bad of ['38.19406', '144.47178', 'F2512345', '0400 000 000', '12 High St', '5251 1234']) assert.ok(!c.includes(bad), `${bad} left in: ${c}`);
+  assert.match(c, /\[address\]/);
+  assert.equal(scrub('All good, 3 trucks'), 'All good, 3 trucks');
+});
+
+test('the version shown is the app version', async () => {
+  const { readFile } = await import('node:fs/promises');
+  assert.equal(VERSION, JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8')).expo.version);
+});
+
+test('the Android build number is a whole number Play will take', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8')).expo.android.versionCode;
+  assert.ok(Number.isInteger(code) && code >= 2 && code <= 2_100_000_000, `versionCode ${code}`);
+});

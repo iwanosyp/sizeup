@@ -1,0 +1,15 @@
+{
+ "basemap.pmtiles": {
+  "size": 4243712,
+  "sha256": "ef7e8e1203898cbd8b1cd2a06a7e0f346f9beb5e007d82d58cfdd82508eca7a9"
+ },
+ "water.sqlite": {
+  "size": 3264512,
+  "sha256": "2147df223c339a64c6e9f97a290e313410bf2b5e7f8afe53a894d1866eb03e76"
+ },
+ "routing.tar": {
+  "size": 6174720,
+  "sha256": "cd6a48c3edc7cc8d43f66f57232cd8b507f729787107eb6fcf598c47678a5c28"
+ },
+ "version": "2026-12-24-test"
+}

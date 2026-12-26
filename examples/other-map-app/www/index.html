@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Other map app example</title>
+<style>
+body{margin:0;padding:calc(24px + env(safe-area-inset-top)) 16px 24px;font:17px/1.45 sans-serif;color:#111;background:#fff}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:24px 0 4px}p{margin:0 0 8px}
+label{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid #ccc}
+input{width:22px;height:22px;margin:0}
+button{width:100%;min-height:56px;margin-top:24px;font:bold 18px sans-serif;color:#fff;background:#1b4f9c;border:0;border-radius:8px}
+button:disabled{background:#777}
+</style>
+</head>
+<body>
+<h1>Other map app example</h1>
+<p>Pick "Other app", then tap Navigate. Android asks which map app to use.</p>
+<h2 id="t">Navigation application</h2>
+<div id="choices" role="radiogroup" aria-labelledby="t"></div>
+<button id="go" disabled>Navigate to central Melbourne</button>
+<p id="status" role="status"></p>
+<script src="cordova.js"></script>
+<script src="navigation.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

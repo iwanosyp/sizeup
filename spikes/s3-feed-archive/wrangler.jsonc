@@ -1,0 +1,16 @@
+{
+  // Spike S3: CFA incident feed archive. Private: no routes, no public bucket.
+  "name": "sizeup-s3-feed-archive",
+  "observability": { "enabled": true },
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "r2_buckets": [
+    { "binding": "ARCHIVE", "bucket_name": "sizeup-feed-archive" }
+  ],
+  "vars": {
+    "FEED_URL": "https://data.emergency.vic.gov.au/Show?pageId=getIncidentJSON",
+    "USER_AGENT": "sizeup-feed-archive/0.1 (personal research, non-commercial)"
+  }
+}

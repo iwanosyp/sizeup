@@ -1,0 +1,22 @@
+// Point every Maven Central repository at Google's mirror of it:
+// repo.maven.apache.org and repo1.maven.org rate-limit this build machine (HTTP 429).
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+def redirect = { RepositoryHandler h ->
+    h.withType(MavenArtifactRepository).configureEach { r ->
+        def host = r.url?.host
+        if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') r.url = mirror
+    }
+}
+beforeSettings { s ->
+    redirect(s.pluginManagement.repositories)
+    s.pluginManagement.repositories { h ->
+        h.gradlePluginPortal(); h.google()
+        def m = h.maven { url mirror; name 'centralMirror' }
+        h.remove(m); h.addFirst(m)
+    }
+    redirect(s.dependencyResolutionManagement.repositories)
+}
+allprojects { p ->
+    redirect(p.buildscript.repositories)
+    redirect(p.repositories)
+}

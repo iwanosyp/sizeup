@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'au.sizeup'
+version = '0.1.0'
+
+android {
+  namespace "au.sizeup.routing"
+  defaultConfig { versionCode 1; versionName '0.1.0' }
+}
+
+dependencies {
+  // Valhalla on the phone (MIT), as tested in spike S12.
+  implementation "io.github.rallista:valhalla-mobile:0.6.6"
+  implementation "io.github.rallista:valhalla-models-config:0.6.0"
+}

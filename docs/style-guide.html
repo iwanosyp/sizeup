@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup style guide</title>
+<!-- Atkinson loads from the app's packages: run npm install in app/ first. -->
+<style>
+@font-face{font-family:"Gentium Book Plus";font-weight:700;src:url(../app/assets/fonts/GentiumBookPlus-Bold.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;src:url(../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/400Regular/AtkinsonHyperlegible_400Regular.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/700Bold/AtkinsonHyperlegible_700Bold.ttf)}
+:root{color-scheme:light;
+--platinum:#efefef;--black:#070707;--azure:#3454d1;--turquoise:#34d1bf;--magenta:#d1345b;--white:#fff}
+.day{--page:var(--platinum);--ink:var(--black);--quiet:#4a4a4a;--rule:#bdbdbd}
+.night{--page:var(--black);--ink:var(--platinum);--quiet:#b4b4b4;--rule:#3b3b3b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",Arial,sans-serif;font-synthesis:none}
+main{max-width:1080px;margin:auto;padding:48px max(5vw,16px) 72px}
+h1,h2,.place{font-family:"Gentium Book Plus",Georgia,serif}
+h1{font-size:60px;line-height:1;margin:0 0 20px}
+h2{font-size:30px;line-height:1.15;margin:0 0 12px}
+h3{font-size:17px;font-weight:700;margin:0 0 4px}
+p{margin:0 0 14px;max-width:62ch}
+section{border-top:1px solid var(--black);padding-top:24px;margin-top:56px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,660px);gap:40px;align-items:start}
+.pair,.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.two{gap:32px 48px;margin-top:20px}
+small,.q{color:var(--quiet)}small{font-size:14px;line-height:1.4;display:block}
+/* the app */
+.app{background:var(--page);color:var(--ink);border:1px solid var(--rule);padding:18px 16px}
+.app{line-height:1.4}.app .job{font:700 28px/1.15 "Gentium Book Plus",Georgia,serif;margin:4px 0 2px}
+.app .addr{font-size:20px;line-height:1.3}
+.go{display:flex;align-items:center;justify-content:center;min-height:72px;background:var(--azure);color:var(--white);border-radius:8px;font-size:24px;font-weight:700;margin:16px 0 18px}
+.part{border-top:1px solid var(--rule);margin:0 -16px;padding:14px 16px}
+.part:last-child{margin-bottom:-18px}
+.hd{font:700 20px/1.2 "Gentium Book Plus",Georgia,serif;margin-bottom:8px}
+.wind{display:flex;gap:12px;align-items:center;font-size:32px;line-height:1.1;font-weight:700}
+.row b{font-weight:700}
+.row{display:flex;gap:12px;align-items:center;line-height:1.35;padding:6px 0}
+.row>:last-child{flex:1}
+.n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--turquoise);color:var(--black);border:2px solid var(--black);display:grid;place-items:center;line-height:1;font-weight:700}
+.un{background:none;color:var(--ink);border:2px dashed var(--quiet)}
+.flag{border:2px solid var(--magenta);border-radius:4px;padding:8px 12px;line-height:1.35;margin-top:10px;font-weight:700}
+.stop{background:var(--magenta);color:var(--white);font-size:19px}
+/* colour */
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px 16px;margin-top:24px}
+.sw i{display:block;height:88px;border:1px solid var(--rule);margin-bottom:10px}
+.sw code{display:block}
+code,pre{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}code{color:var(--quiet)}
+pre{background:var(--white);border:1px solid var(--rule);padding:16px;overflow-x:auto;margin:16px 0 0}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:16px;line-height:1.4}
+th,td{text-align:left;vertical-align:baseline;padding:10px 16px 10px 0;border-bottom:1px solid var(--rule);font-weight:400}
+th{color:var(--quiet);font-size:14px}
+.btn{font-weight:700;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border-radius:8px;border:1px solid var(--ink)}
+.on{background:var(--ink);color:var(--page)}
+.line{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+ul{margin:0;padding-left:20px;max-width:62ch}li{margin-bottom:8px}
+.icons{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.icons img{border-radius:22%}
+@media(max-width:1000px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.pair,.two{grid-template-columns:minmax(0,1fr)}.sw{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:48px}td,th{padding-right:12px}table{font-size:15px}}
+@media print{section{break-inside:avoid}}
+</style>
+</head>
+<body class="day">
+<main>
+
+<div class="top">
+<header>
+<h1>Sizeup</h1>
+<p>Style guide, draft 2. How Sizeup looks and reads, in the app and anywhere else it appears.</p>
+<p>A crew member reads the job card in a moving truck, at arm's length, in sun or in the dark. When a choice here is unclear, pick the one that is easier to read there.</p>
+<p>Night is the default. Day is the same card for bright sun: only the background and text colours swap, and the map turns light. Settings has Night, Day, or the same as the phone.</p>
+<small>The job shown is a made-up sample.</small>
+</header>
+<div class="pair" id="cards"></div>
+</div>
+
+<section>
+<h2>Colour</h2>
+<p>Three colours on black or platinum, and each has its own job. They stay the same between night and day, so a crew only learns them once.</p>
+<div class="sw" id="sw"></div>
+<ul style="margin-top:28px">
+<li>Colour never carries a meaning alone. Hydrants have a number, unverified water has a question mark and the word, and warnings say what is wrong.</li>
+<li>Text on azure and magenta is always white. Text on turquoise is always black. Never set text in azure, turquoise or magenta.</li>
+<li>Magenta marks both the job and warnings. The job is only ever a pin, and a warning is only ever a box with words in it.</li>
+<li>One azure button to a view. If two things look like the main action, one of them is wrong.</li>
+<li>No gradients, tints or transparency. The only additions to the palette are white, and a quiet text grey and a rule line for each mode.</li>
+<li>Azure is the dimmest of the three on black. Keep azure buttons large, with bold white text, and never use it for thin lines or small marks at night. A route line is at least 7 wide with a white edge.</li>
+</ul>
+</section>
+
+<section>
+<h2>Type</h2>
+<p>Gentium Book Plus Bold is for headings: the job, section names and the Sizeup name. Atkinson Hyperlegible is for everything else, because it was drawn to be easy to read.</p>
+<div class="wrap"><table>
+<tr><th>Use</th><th>Sample</th><th>Setting</th></tr>
+<tr><td>Reading</td><td style="font-size:32px;line-height:1.1;font-weight:700">NW 35 km/h</td><td>Atkinson Bold 32</td></tr>
+<tr><td>Job</td><td class="place" style="font-size:28px;line-height:1.15;font-weight:700">Grass fire</td><td>Gentium Bold 28</td></tr>
+<tr><td>Main button</td><td style="font-size:24px;font-weight:700">Go</td><td>Atkinson Bold 24</td></tr>
+<tr><td>Address</td><td style="font-size:20px">110 Banks Rd, Mannerim</td><td>Atkinson 20</td></tr>
+<tr><td>Section</td><td class="place" style="font-size:20px;font-weight:700">Water</td><td>Gentium Bold 20</td></tr>
+<tr><td>Warning</td><td style="font-size:19px;font-weight:700">Road closed, 2.1 km from the job</td><td>Atkinson Bold 19</td></tr>
+<tr><td>Item name, button</td><td style="font-weight:700">Hydrant</td><td>Atkinson Bold 17</td></tr>
+<tr><td>Body</td><td>650 m by road</td><td>Atkinson 17</td></tr>
+<tr><td>Source and time</td><td style="font-size:14px">Forecast, 14:48, 6 min ago</td><td>Atkinson 14</td></tr>
+</table></div>
+<ul style="margin-top:20px">
+<li>Addresses, coordinates and numbers are always Atkinson. Its I, l and 1 look different, and its zero has a slash.</li>
+<li>Gentium is never smaller than 20, and never used for a sentence.</li>
+<li>Bold is for the thing itself, such as Hydrant or the wind. Its detail sits beside or under it in regular.</li>
+<li>Nothing below 14. Sentence case everywhere, no spaced-out capitals, no italics.</li>
+</ul>
+</section>
+
+<section>
+<h2>Layout and controls</h2>
+<div class="two">
+<div>
+<h3>Spacing</h3>
+<p class="q">Steps of 4: 4, 8, 12, 16, 24, 32. Page edge 16. Sections run the full width and are split by one rule line. No floating cards, no shadows.</p>
+<h3>Corners</h3>
+<p class="q">Buttons and fields 8, warnings 4, sections square. Only markers are round.</p>
+<h3>Touch</h3>
+<p class="q">Go is at least 72 high, other buttons 52, and nothing you tap is under 48. Leave at least 8 between targets.</p>
+</div>
+<div>
+<h3>Buttons</h3>
+<div class="go" style="margin:8px 0 12px">Go</div>
+<div class="line"><span class="btn">Nudge the point</span><span class="btn on"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="margin-right:8px"><path d="M2 9 6 13 14 3" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Topo on</span></div>
+<p class="q">Azure for the one main action. An outline for the rest. Filled with the text colour, with a tick, when something is switched on or chosen. Links are underlined text, in the text colour.</p>
+<h3>Icons and movement</h3>
+<p class="q">Use an icon only where it says more than the word, such as the wind arrow. Only the wind, the maps, a loading spinner and the page changes move: Map and Job slide sideways in 0.25 s, or with the finger on the strip, and the swap between the directions map and the job map fades in 0.2 s, all instant when the phone asks for less motion (D23). Wind shows on the map as streaks, 2.5 wide and 26 long with a fading tail, white with a soft black edge at night and black with a soft white edge by day; each fades in and out on its own, so they never all reset together. They go under everything else on the map, and are still when the forecast is over 3 hours old or the phone asks for less motion. The marker for the truck is an azure arrow on white, or a dot. A job has two pages, Map and Job, swapped by a strip 48 high at the very bottom (D33, <code>PageStrip.tsx</code>): the page showing is bold in ink, the other quiet, with an ink bar 64 by 4 on the strip's top edge that slides with the pages. The bar above it, with the time and the main button, is the same on both pages. A tapped hydrant has a white ring with a black edge, and a solid turquoise line edged in white in place of its dotted one; its words and directions lie over the bar, so the map never changes size, and a tap on the map puts it all back. On the maps, the actions are in one stack (D23, <code>docs/quiet-map.md</code>, <code>MapStack.tsx</code>): a round button 56 across bottom left, with three stacked layers, opens a column of round buttons above it over a shade, each named beside it in bold on the page colour, a switch with its state ("Spoken turns: on"); the button becomes Close in the same spot. One round location button bottom right says by its icon what a tap does next: a target to re-centre, a flat arrow for Ahead, a north arrow over a circle for Overhead, a pin to go back to the job. The menu is three drawn bars, in the stack on the maps and the Job page; the menu closes from the same spot, with a round Close. The wind box sits top left, with the forecast's age in quiet text and any wind change as a magenta band inside it. Topo (D36, <code>topo.ts</code>) is lines only, in a step of the map's own green so they are never taken for the grey roads: at night #9DBBA6 every 50 m with its height in 14, #5F7A68 between; by day #2F5C40 and #7FA08A. Tracks are dashes in ink, trails not for vehicles are dots. No hill shading. No map carries small print: the map credit is see-through 13 text when a map opens, then a dot 24 across with an i (D23). On the Job page's close map, each of the nearest three hydrants is a turquoise badge 34 across with its number. On the incidents map, each incident is a rounded tile with an icon drawn for Sizeup (D22, <code>docs/map-icons.md</code>, <code>MapIcons.tsx</code>): orange (#E8742C) for a fire, building fire or vehicle fire, grey (#9AA0A6) for medical, washaway or anything else. Filled with a black glyph and edge while going; black with the colour as edge and glyph once under control or contained; 26 across, 32 when CFA calls it large. The list under it has the same icon beside each row, and CFA's words, so the icon is never the only place the kind is said. The marker for where the phone is is 52 across (arrow) or 30 (dot) on the directions map, and 26 or 16 on the job maps, so on scene it doesn't cover the pin and the hydrants (D22). Unverified tanks and dams have a tank or two waves inside their dashed ring, never a question mark, and always the word Unverified. A turned map has a compass, a round button 52 across with a magenta north half, that puts north back up. A satellite hotspot is a magenta square, 14 across, with a black edge by day and a white one at night: solid under 3 hours old, an outline after. It is always an estimate and says so wherever it is described.</p>
+<h3>One rule for every screen (D24)</h3>
+<p class="q">Bottom left: one round button, 56 across: the map actions stack on a map, Menu on a page with no map, Close in a menu. Bottom right: the main thing to do there (the location button on a map, Paste the job on the address screen). Top left: Back, one step, on a menu page. Android Back goes one step back, closing the stack first.</p>
+<h3>Glance rows (D24)</h3>
+<p class="q">On the Job page, one row per subject, split by rule lines: a small grey label ("Water"), one big line, bold 22 ("40 m by road, 1 min"), one small line, 17 ("3 hydrants within 130 m"). A wind change or a closure goes between them in magenta with white text. A chevron on the right says it opens; tapped, the whole of it opens in place, ending with its source and date. Water first and open.</p>
+<h3>The mark</h3>
+<p class="q">The address screen's top: the app icon's mark, 44 square, then "Sizeup" in the heading font with "Unofficial. Not a warning service." under it.</p>
+<p class="q">More is one list: buttons 60 high, then the switches, then water, conditions, roads and the sources. A question that can't be undone, such as Finish this job?, comes up along the bottom with two buttons the same size, the safe one first.</p>
+</div>
+</div>
+</section>
+
+<section>
+<h2>How sure we are</h2>
+<p>Most of what Sizeup shows can be wrong or old. The card has to make that plain without shouting about everything.</p>
+<div class="wrap"><table>
+<tr><th>State</th><th>Looks like</th><th>Use it for</th></tr>
+<tr><td>Normal</td><td><div class="row"><span class="n">1</span><span><b>Hydrant</b>, 650 m by road</span></div></td><td>Data from a named source. The source and its date sit underneath in quiet grey.</td></tr>
+<tr><td>Check it</td><td><div class="flag care" style="margin:0">Estimated point. Check it on the map.</div></td><td>Estimates, and anything out of date.</td></tr>
+<tr><td>Changes what you do</td><td><div class="flag stop" style="margin:0">Road closed, 2.1 km from the job.</div></td><td>Closures, a wind change, a point outside Victoria.</td></tr>
+<tr><td>Unverified</td><td><div class="row"><span class="n un">?</span><span><b>Unverified dam</b>, 1.1 km</span></div></td><td>Mapped tanks and dams. Always in their own list, never among the hydrants.</td></tr>
+</table></div>
+<p style="margin-top:16px">An outline means check it, and solid means it changes what you do. If more than two warnings show at once, put the one that changes what the crew does first.</p>
+</section>
+
+<section>
+<h2>Words</h2>
+<div class="wrap"><table>
+<tr><th>Write</th><th>Not</th><th>Why</th></tr>
+<tr><td>Hydrant, 650 m by road</td><td>Nearest water source located</td><td>The fact first, with its unit.</td></tr>
+<tr><td>Forecast, 14:48, 6 min ago</td><td>Live conditions</td><td>Say what it is and how old.</td></tr>
+<tr><td>No hydrants in the data within 30 km.</td><td>No hydrants nearby</td><td>We know the data, not the ground.</td></tr>
+<tr><td>DTP updated yesterday, 21:40</td><td>2026-12-25T21:40:00</td><td>Times are on the phone's own clock, with the day once it isn't today (D31).</td></tr>
+<tr><td>Could not open Google Maps. Is it installed?</td><td>Oops! Something went wrong</td><td>Say what failed and what to try.</td></tr>
+</table></div>
+<ul style="margin-top:20px">
+<li>Plain words, short sentences, Australian spelling. 24-hour time, km/h, metres under 1 km.</li>
+<li>Times (D31): every time is shown in the phone's own time zone, through <code>app/src/time.ts</code>. <code>clock</code> for the next or last few hours, <code>when</code> for anything that can be days old ("08:32", "yesterday, 21:40", "24 Nov, 08:32"), <code>ago</code> for how old. A source's time is turned into an instant when it is read, in that source's own zone. A source that sends local time with no zone, such as DTP, says which zone in the code.</li>
+<li>No advice on tactics, such as which way to approach. Sizeup gives information and the crew decides.</li>
+<li>No exclamation marks, emoji, slogans or em dashes.</li>
+<li>Always say Sizeup is unofficial. Never use CFA or EMV names, logos or colours in a way that suggests they made it.</li>
+</ul>
+</section>
+
+<section>
+<h2>Name and icon</h2>
+<p>One word, capital S: Sizeup. Set it in Gentium Bold, in black or platinum. The icon shows the job in the middle and a hydrant out on the ring around it. It always sits on black, and the same pin marks the job on the map.</p>
+<div class="icons" id="icons"></div>
+</section>
+
+<section>
+<h2>Values for the app</h2>
+<pre>// Same in both modes
+azure      '#3454D1'  // main action: white text
+turquoise  '#34D1BF'  // hydrants: black text, 2 px black outline
+magenta    '#D1345B'  // job pin, and warnings: white text, or a 2 px outline
+white      '#FFFFFF'  // text on azure and magenta (added)
+
+//         night      day
+page       '#070707'  '#EFEFEF'
+ink        '#EFEFEF'  '#070707'
+quiet      '#B4B4B4'  '#4A4A4A'  // source lines, details, unverified (added)
+rule       '#3B3B3B'  '#BDBDBD'  // lines between sections (added)</pre>
+<p style="margin-top:16px"><small>Gentium is in app/assets/fonts. Atkinson is already in the app, from @expo-google-fonts/atkinson-hyperlegible. Both are free to use in the app. Keep Gentium's licence file with it, and don't cut the font down: its licence reserves the name for unmodified versions.</small></p>
+</section>
+
+</main>
+<script>
+{
+const card=(m)=>`<div class="app ${m}">
+<small>${m==='night'?'Night':'Day'}</small>
+<div class="job">Grass fire</div><div class="addr">110 Banks Rd, Mannerim</div>
+<div class="flag care">Estimated point. Check it on the map.</div>
+<div class="go">Go</div>
+<div class="part"><div class="hd">Wind</div>
+<div class="wind"><svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label="Blowing south-east"><path d="M6 6 27 27M27 11V27H11" fill="none" stroke="currentColor" stroke-width="4"/></svg><span>NW 35 km/h</span></div>
+<div>Gusts 52 km/h</div>
+<div class="flag stop">Change about 17:00: SW 40 km/h, gusts 60</div>
+<small style="margin-top:8px">Forecast, Open-Meteo, 14:48, 6 min ago</small></div>
+<div class="part"><div class="hd">Water</div>
+<div class="row"><span class="n">1</span><span><b>Hydrant</b><br><span class="q">650 m by road</span></span></div>
+<div class="row"><span class="n">2</span><span><b>Hydrant</b><br><span class="q">1.4 km by road</span></span></div>
+<small style="margin-top:8px">Vicmap Hydro. Check it works before you rely on it.</small></div>
+<div class="part"><div class="hd">Unverified water</div>
+<div class="row"><span class="n un">?</span><span><b>Unverified dam</b><br><span class="q">1.1 km in a straight line</span></span></div>
+<small style="margin-top:8px">Mapped, never checked. It may be dry or have no access.</small></div></div>`;
+document.getElementById('cards').innerHTML=card('night')+card('day');
+document.getElementById('sw').innerHTML=[
+['Black','070707','Night background, day text','17.5 against platinum'],
+['Platinum','efefef','Night text, day background','17.5 against black'],
+['Royal azure','3454d1','The main action','6.3 with white text, 3.2 on black, 5.5 on platinum'],
+['Turquoise','34d1bf','Hydrants','10.6 with black text'],
+['Magenta bloom','d1345b','The job pin, and warnings','4.8 with white text, 4.2 on black or platinum']
+].map(([n,h,u,c])=>`<div><i style="background:#${h}"></i>${n}<code>#${h}</code><div style="line-height:1.35;margin-top:4px">${u}</div><small>Contrast ${c}</small></div>`).join('');
+const icon=s=>`<img src="../app/assets/icon.svg" width="${s}" height="${s}" alt="Sizeup icon">`;
+document.getElementById('icons').innerHTML=icon(112)+icon(56)+icon(32)+'<span class="place" style="font-size:44px;font-weight:700;line-height:1">Sizeup</span>';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The app icon: the job in the middle, a hydrant out on the ring. The PNGs here are drawn from this file. -->
+  <mask id="gap"><path fill="#fff" d="M0 0H1024V1024H0Z"/><circle cx="701.5" cy="322.5" r="114" fill="#000"/></mask>
+  <mask id="hole"><path fill="#fff" d="M0 0H1024V1024H0Z"/><circle cx="512" cy="474" r="52" fill="#000"/></mask>
+  <path id="ground" fill="#070707" d="M0 0H1024V1024H0Z"/>
+  <g id="mark">
+  <g transform="translate(-102.4 -102.4) scale(1.2)">
+    <circle id="ring" cx="512" cy="512" r="268" fill="none" stroke="#efefef" stroke-width="48" mask="url(#gap)"/>
+    <path id="pin" fill="#d1345b" mask="url(#hole)" d="M512 672 413 573A140 140 0 1 1 611 573Z"/>
+    <circle id="dot" cx="512" cy="474" r="52" fill="#efefef"/>
+    <circle id="hydrant" cx="701.5" cy="322.5" r="82" fill="#34d1bf"/>
+  </g>
+  </g>
+</svg>

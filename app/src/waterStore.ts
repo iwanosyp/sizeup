@@ -1,0 +1,197 @@
+// Nearest water on the phone (roadmap N4): water points from the pack that holds the
+// job, ranked by driving time with Valhalla on the same pack's routing tiles. Falls
+// back to a straight line, said as such, if routing is not possible.
+import { Asset } from 'expo-asset';
+import { File, Paths } from 'expo-file-system';
+import * as SQLite from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import Routing from '../modules/sizeup-routing';
+import { BUILT_IN, districts, inBox } from './basemap.ts';
+import type { Point } from './location.ts';
+import { decode } from './nav/route.ts';
+import { packFor } from './packs.ts';
+import { fileOf, installed, onPacksChanged } from './packStore.ts';
+import { boxAround, byRoad, MAPPED_MAX_M, matrixRequest, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
+
+export type Query = (sql: string, params: number[]) => Promise<WaterPoint[]>;
+export type Engine = { open(tar: string): Promise<unknown>; matrix(json: string): Promise<string>; route?(json: string): Promise<string> };
+
+const dbs: Record<string, Promise<Query>> = {};
+onPacksChanged(() => { for (const k of Object.keys(dbs)) delete dbs[k]; });
+
+function openDb(file: File): Promise<Query> {
+  return (dbs[file.uri] ??= (async () => {
+    const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
+    const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
+    return (sql: string, params: number[]) => db.getAllAsync<WaterPoint>(sql, params);
+  })());
+}
+
+/** Copy a data file carried in the app out to the phone's documents, once. */
+export async function builtIn(name: string, mod: number): Promise<File> {
+  const dest = new File(Paths.document, name);
+  const asset = await Asset.fromModule(mod).downloadAsync();
+  const src = new File(asset.localUri!);
+  if (!dest.exists || dest.size !== src.size) {
+    const tmp = new File(Paths.document, name + '.tmp');
+    if (tmp.exists) tmp.delete();
+    await src.copy(tmp);
+    if (dest.exists) dest.delete();
+    tmp.moveSync(dest);
+  }
+  return dest;
+}
+
+/** The water and routing files for a point, or null if no pack on the phone holds it. */
+export async function filesFor(p: Point): Promise<{ water: File; routing: File; source: string } | null> {
+  const pack = packFor(await installed(), districts, p, null);
+  if (pack && pack.files['water.sqlite']) {
+    return { water: fileOf(pack, 'water.sqlite'), routing: fileOf(pack, 'routing.tar'), source: `District ${Number(pack.district)} pack, ${pack.built}` };
+  }
+  if (inBox(p, BUILT_IN)) {
+    return {
+      water: await builtIn('water.sqlite', require('../assets/map/water.sqlite')),
+      routing: await builtIn('routing.tar', require('../assets/map/routing.tar')),
+      source: 'Geelong and Bellarine test area, carried in the app',
+    };
+  }
+  return null;
+}
+
+const SQL = 'SELECT id, kind, lon / 1e6 AS lon, lat / 1e6 AS lat, verified, substance FROM water WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?';
+
+async function around(q: Query, p: Point, m: number) {
+  const [x0, y0, x1, y1] = boxAround(p, m);
+  return q(SQL, [y0, y1, x0, x1]);
+}
+
+/** Driving times for these points, or null when routing is not possible. */
+async function legs(engine: Engine, tar: string, job: Point, c: Ranked[]): Promise<Ranked[] | null> {
+  if (!c.length) return c;
+  try {
+    await engine.open(tar.replace(/^file:\/\//, ''));
+    return withRoads(c, await engine.matrix(matrixRequest(job, c)));
+  } catch {
+    return null;
+  }
+}
+
+class Stopped extends Error {}
+
+/**
+ * The nearest hydrants and, separately, the nearest mapped water (tanks and dams).
+ * onFirst gets a first answer, marked partial, when hydrants further out are still to be
+ * checked. live: false once the answer is no longer wanted, so the engine is free for the next job.
+ */
+export async function findWater(job: Point, q: Query, engine: Engine, tar: string,
+  onFirst?: (r: WaterResult) => void, live: () => boolean = () => true): Promise<WaterResult> {
+  const ask = (c: Ranked[]) => { if (!live()) throw new Stopped(); return legs(engine, tar, job, c); };
+  const near = nearest(job, (await around(q, job, MAPPED_MAX_M)).filter((w) => w.kind !== 'hydrant'), 20).filter((w) => w.line <= MAPPED_MAX_M);
+  const m = await ask(near);
+  const mOk = !!m && (!near.length || m.some((w) => w.road)); // no road to any: the straight-line order
+  const mapped = mOk ? byRoad(m) : near;
+  const result = (hydrants: Ranked[], hOk: boolean, partial = false): WaterResult => {
+    const ok = hydrants.length ? hOk : mOk; // the heading speaks for the hydrants
+    return {
+      hydrants: hydrants.slice(0, SHOW),
+      mapped: mapped.slice(0, SHOW),
+      by: ok ? 'road' : 'line',
+      why: ok ? null : 'Driving distances were not possible here, so this is by straight line. The nearest in a straight line is often not the nearest by road.',
+      ...(partial ? { partial } : {}),
+    };
+  };
+  const h = await searchHydrants(job, async (r) => (await around(q, job, r)).filter((w) => w.kind === 'hydrant'), ask,
+    (list) => onFirst?.(result(list, true, true)));
+  return result(h.list, h.ok);
+}
+
+/** More hydrants than this in view would be a smear of dots: the map asks to zoom in. */
+export const DOTS = 600;
+
+/** Every hydrant in a box (west, south, east, north), or null when there are too many to draw. */
+export async function hydrantsIn(q: Query, [w, s, e, n]: number[]): Promise<WaterPoint[] | null> {
+  const e6 = (d: number) => Math.round(d * 1e6);
+  const got = await q(`${SQL} AND kind = 'hydrant' LIMIT ${DOTS + 1}`, [e6(s), e6(n), e6(w), e6(e)]);
+  return got.length > DOTS ? null : got;
+}
+
+/** The hydrants in view, from the pack that holds the job. `tooMany`: zoom in to see them. */
+export function useHydrantsIn(job: Point | null, box: number[] | null): { list: WaterPoint[]; tooMany: boolean } {
+  const [got, setGot] = useState<{ list: WaterPoint[]; tooMany: boolean }>({ list: [], tooMany: false });
+  const key = job && box ? box.map((d) => d.toFixed(4)).join() : '';
+  useEffect(() => {
+    if (!job || !box) return;
+    let live = true;
+    (async () => {
+      const f = await filesFor(job);
+      const l = f ? await hydrantsIn(await openDb(f.water), box) : [];
+      if (live) setGot({ list: l ?? [], tooMany: !l });
+    })().catch(() => { if (live) setGot({ list: [], tooMany: false }); }); // the water card says why
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return got;
+}
+
+/** A hydrant this close by road needs no line drawn to it. */
+const LINE_MIN_M = 30;
+
+export type RoadLine = { id: number; line: Point[] };
+/** The way by road from the job to each of these, for the dotted lines. One that can't be worked out is left off, so each says whose it is. */
+export async function roadLines(job: Point, to: Ranked[], engine: Engine, tar: string): Promise<RoadLine[]> {
+  const out: RoadLine[] = [];
+  await engine.open(tar.replace(/^file:\/\//, ''));
+  for (const w of to) {
+    if (!w.road || w.road.metres <= LINE_MIN_M) continue;
+    try {
+      const a = JSON.parse(await engine.route!(JSON.stringify({ locations: [{ lat: job.lat, lon: job.lon }, { lat: w.lat, lon: w.lon }], costing: 'auto', units: 'kilometers' })));
+      const line = decode(a.trip.legs[0].shape);
+      if (line.length > 1) out.push({ id: w.id, line });
+    } catch { /* no line for this one */ }
+  }
+  return out;
+}
+
+export function useRoadLines(job: Point | null, to: Ranked[]): RoadLine[] {
+  const [lines, setLines] = useState<RoadLine[]>([]);
+  const key = job ? `${job.lat},${job.lon}|${to.map((w) => w.id).join()}` : '';
+  useEffect(() => {
+    setLines([]);
+    if (!job || !to.length) return;
+    let live = true;
+    (async () => {
+      const f = await filesFor(job);
+      const l = f ? await roadLines(job, to, Routing, f.routing.uri) : [];
+      if (live) setLines(l);
+    })().catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return lines;
+}
+
+export type WaterState = { result: WaterResult | null; busy: boolean; problem: string | null; source: string | null };
+
+export function useWater(p: Point | null): WaterState {
+  const [st, setSt] = useState<WaterState>({ result: null, busy: false, problem: null, source: null });
+  const [gen, setGen] = useState(0);
+  useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
+  const at = p ? `${p.lat.toFixed(5)},${p.lon.toFixed(5)}` : '';
+  useEffect(() => {
+    if (!p) { setSt({ result: null, busy: false, problem: null, source: null }); return; }
+    let live = true;
+    setSt({ result: null, busy: true, problem: null, source: null }); // never the last job's water
+    (async () => {
+      const f = await filesFor(p);
+      if (!f) return { result: null, busy: false, problem: 'No water data on the phone for this place. Download its district in Offline maps.', source: null };
+      return { result: await findWater(p, await openDb(f.water), Routing, f.routing.uri,
+        (r) => { if (live) setSt({ result: r, busy: true, problem: null, source: f.source }); }, () => live), busy: false, problem: null, source: f.source };
+    })().then(
+      (s) => { if (live) setSt(s); },
+      (e) => { if (live) setSt({ result: null, busy: false, problem: `Could not read the water data: ${String(e)}`, source: null }); },
+    );
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, gen]);
+  return st;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "s1-offline-map-test",
+  "private": true,
+  "description": "Spike S1: render a Protomaps PMTiles extract with MapLibre, network blocked",
+  "dependencies": { "@protomaps/basemaps": "5.7.2", "maplibre-gl": "6.23.1", "pmtiles": "4.5.0", "esbuild": "*" }
+}

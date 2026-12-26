@@ -1,0 +1,24 @@
+{
+  "name": "other-map-app-example",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A Cordova navigation setting with an \"Other app\" choice, using the launchnavigator plugin's geo: option",
+  "license": "MIT",
+  "scripts": {
+    "setup": "cordova prepare android",
+    "build": "cordova build android",
+    "start": "cordova run android",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "cordova": "13.0.0",
+    "cordova-android": "15.1.0",
+    "cordova-plugin-actionsheet": "2.3.3",
+    "cordova-plugin-dialogs": "2.0.2",
+    "uk.co.workingedge.phonegap.plugin.launchnavigator": "5.0.7"
+  },
+  "cordova": {
+    "platforms": ["android"],
+    "plugins": { "uk.co.workingedge.phonegap.plugin.launchnavigator": { "GOOGLE_API_KEY_FOR_ANDROID": "not-used" } }
+  }
+}

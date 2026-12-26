@@ -1,0 +1,162 @@
+// What is on the way that can stop a truck (docs/directions-first.md, Directions): closures,
+// height and load limits, fords, gates, barriers and tracks closed for the season. The route
+// is made from the same Vicmap lines as the roads, so it lies right on top of them. Pure.
+import type { Point } from '../location.ts';
+import { type Closure, type ClosureSnapshot, dayLabel, decodeLine, LOW_M, type Road, seasonallyClosed, type Spot } from '../roads.ts';
+import { metresBetween, offset, type Route, sayDistance, showDistance } from './route.ts';
+import { tooMuch, type Truck } from '../truck.ts';
+
+export type Block = {
+  id: string;
+  /** Metres from the start of the route. */
+  at: number;
+  /** "Height limit 2.7 m" */
+  text: string;
+  /** The same, to be spoken. */
+  say: string;
+  road: string | null;
+  /** Points for the router to keep off. */
+  off: Point[];
+  /** The truck can't use it, and why: "Too heavy for it (truck 15 t)". Kept off by itself (D18). */
+  keep?: string;
+  /** A line under it, such as CFA's own words for a fire. */
+  detail?: string;
+};
+
+/** Metres from p to the piece a to b, how far along the piece, and which way it runs (radians). */
+function toPiece(p: Point, a: Point, b: Point) {
+  const [ax, ay] = offset(p, a), [bx, by] = offset(p, b), dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+  return { d: Math.hypot(ax + t * dx, ay + t * dy), dir: Math.atan2(dy, dx), t };
+}
+
+/** Where on the route p is, or null. dir: the way the route must run there. */
+function place(route: Route, p: Point, within: number, dir: number | null, degrees: number): number | null {
+  let best = within, at: number | null = null;
+  const same = Math.cos((degrees * Math.PI) / 180);
+  for (let i = 1; i < route.points.length; i++) {
+    const { d, t, dir: way } = toPiece(p, route.points[i - 1], route.points[i]);
+    if (d <= best && (dir === null || Math.abs(Math.cos(way - dir)) >= same)) { best = d; at = route.along[i - 1] + t * (route.along[i] - route.along[i - 1]); }
+  }
+  return at;
+}
+
+type Line = { points: Point[]; along: number[] };
+function measured(points: Point[]): Line {
+  const along = [0];
+  for (let i = 1; i < points.length; i++) along.push(along[i - 1] + metresBetween(points[i - 1], points[i]));
+  return { points, along };
+}
+
+/** Points every step along a line, with the way it runs there. */
+function walk({ points, along }: Line, step: number): { p: Point; at: number; dir: number }[] {
+  const out: { p: Point; at: number; dir: number }[] = [], end = along[along.length - 1];
+  for (let i = 1, at = Math.min(step, end) / 2; at < end; at += step) {
+    while (i < points.length - 1 && along[i] < at) i++;
+    const a = points[i - 1], b = points[i], t = along[i] > along[i - 1] ? (at - along[i - 1]) / (along[i] - along[i - 1]) : 0;
+    const [x, y] = offset(a, b);
+    out.push({ p: { lat: a.lat + t * (b.lat - a.lat), lon: a.lon + t * (b.lon - a.lon) }, at, dir: Math.atan2(y, x) });
+  }
+  return out;
+}
+const lineOf = (c: [number, number][]) => measured(c.map(([lon, lat]) => ({ lon, lat })));
+
+const ROAD_M = 6, CLOSURE_M = 25;
+
+/** Where the route starts along this line, or null when it does not go along it: only crossing it does not count. */
+function goesAlong(route: Route, line: Line, within: number, degrees: number, enough: number): number | null {
+  const len = line.along[line.along.length - 1], step = Math.max(5, len / 200);
+  const on = walk(line, step).map((x) => place(route, x.p, within, x.dir, degrees)).filter((x) => x !== null);
+  return on.length && on.length * step >= Math.min(enough, len / 2) ? Math.min(...on) : null;
+}
+
+/** Points on a closed length for the router to keep off, but not at its ends, where other roads join. */
+export function keepOff(line: Line, most = 40): Point[] {
+  const len = line.along[line.along.length - 1];
+  if (len < 1) return [line.points[0]];
+  if (len < 40) return [walk(line, len)[0]?.p ?? line.points[0]];
+  return walk(line, Math.max(30, len / most)).filter((s) => s.at > 12 && s.at < len - 12).map((s) => s.p);
+}
+
+function closuresOn(route: Route, items: Closure[]): Block[] {
+  const lats = route.points.map((p) => p.lat), lons = route.points.map((p) => p.lon), m = 0.001;
+  const [s, n, w, e] = [Math.min(...lats) - m, Math.max(...lats) + m, Math.min(...lons) - m, Math.max(...lons) + m];
+  const out: Block[] = [];
+  for (const c of items) {
+    if (c.status === 'Inactive' || !c.at.length) continue;
+    const x = c.at.map((p) => p[0]), y = c.at.map((p) => p[1]);
+    if (Math.max(...y) < s || Math.min(...y) > n || Math.max(...x) < w || Math.min(...x) > e) continue;
+    const line = lineOf(c.at), len = line.along[line.along.length - 1];
+    const at = len < 10 ? place(route, line.points[0], CLOSURE_M, null, 0) : goesAlong(route, line, CLOSURE_M, 35, 80);
+    if (at === null) continue;
+    const what = c.impact || c.subtype || c.type || 'Disruption';
+    out.push({ id: `c${c.id}`, at, text: what, say: what, road: c.road, off: keepOff(line) });
+  }
+  return out;
+}
+
+/** Everything on this route worth a warning, in the order the truck meets it. */
+export function blocksOn(route: Route, roads: Road[], spots: Spot[], snap: ClosureSnapshot | null, now: Date, truck: Truck | null = null): Block[] {
+  const out = closuresOn(route, snap?.items ?? []);
+  const limit = (id: string, at: number, height: number | null, load: number | null, road: string | null, p: Point) => {
+    const low = tooMuch(truck, null, height), heavy = tooMuch(truck, load, null);
+    if (height && (height < LOW_M || low)) out.push({ id: `${id}h`, at, text: `Height limit ${height} m`, say: `Height limit ${height} metres`, road, off: [p], ...(low && { keep: low }) });
+    if (load) out.push({ id: `${id}l`, at, text: `Load limit ${load} t`, say: `Load limit ${load} tonnes`, road, off: [p], ...(heavy && { keep: heavy }) });
+  };
+
+  const lines = roads.map((r) => ({ r, line: lineOf(decodeLine(r.line)) }));
+  for (const { r, line } of lines) {
+    const closed = seasonallyClosed(r.close_md, r.open_md, now) === true, ford = r.feature === 'ford';
+    if (!closed && !ford && !r.load && !(r.height && (r.height < LOW_M || tooMuch(truck, null, r.height)))) continue;
+    const at = goesAlong(route, line, ROAD_M, 25, 20);
+    if (at === null) continue;
+    const mid = walk(line, line.along[line.along.length - 1] || 1)[0]?.p ?? line.points[0];
+    if (closed) out.push({ id: `s${r.id}`, at, text: `Closed until ${dayLabel(r.open_md!)}`, say: `Seasonal closure until ${dayLabel(r.open_md!)}`, road: r.name, off: keepOff(line) });
+    if (ford) out.push({ id: `f${r.id}`, at, text: 'Ford', say: 'Ford', road: r.name, off: [mid] });
+    limit(`r${r.id}`, at, r.height, r.load, r.name, mid);
+  }
+  for (const s of spots) {
+    const p = { lat: s.lat, lon: s.lon }, at = place(route, p, ROAD_M, null, 0);
+    if (at === null) continue;
+    if (s.kind === 'gate' || s.kind === 'barrier') {
+      const what = s.kind === 'gate' ? 'Gate' : 'Barrier';
+      out.push({ id: `g${s.id}`, at, text: what, say: what, road: s.name, off: [p] });
+      continue;
+    }
+    // A limit belongs to one road. Going over that road on another one does not count.
+    const own = lines.filter((x) => s.name && x.r.name === s.name && walk(x.line, 5).some((w) => metresBetween(w.p, p) < 12));
+    if (own.length && !own.some((x) => walk(x.line, 5).some((w) => metresBetween(w.p, p) < 12 && place(route, w.p, ROAD_M, w.dir, 25) !== null))) continue;
+    limit(`p${s.id}`, at, s.height, s.load, s.name, p);
+  }
+  // The same thing is often drawn as several points close together: say it once, but keep off all of them.
+  const once: Block[] = [];
+  for (const b of out.sort((x, y) => x.at - y.at)) {
+    const same = once.find((o) => o.text === b.text && o.road === b.road && !b.id.startsWith('c') && b.at - o.at < 200);
+    if (same) same.off.push(...b.off); else once.push(b);
+  }
+  return once;
+}
+
+/** Still ahead, or only just passed. */
+const PASSED_M = 30;
+export const ahead = (blocks: Block[] | null | undefined, along: number) => (blocks ?? []).filter((b) => b.at > along - PASSED_M);
+/** "Height limit 2.7 m in 800 m" */
+export const blockText = (b: Block, along: number) => (b.at - along <= 30 ? `${b.text} here` : `${b.text} in ${showDistance(b.at - along)}`);
+
+/** First heard of closer than SOON_M, it is said once, not again at NEAR_M. */
+const FAR_M = 5000, SOON_M = 1500, NEAR_M = 1000;
+/**
+ * What to say about what is ahead, if anything: once within 5 km and again within 1 km, and
+ * not over a turn that is close. told: what has been said, changed here.
+ */
+export function warn(blocks: Block[] | null | undefined, along: number, toNext: number, told: Set<string>): string | null {
+  if (toNext < 150) return null;
+  for (const b of ahead(blocks, along)) {
+    const far = b.at - along, near = far <= NEAR_M;
+    if (far > FAR_M || told.has(`${b.id}:near`) || (!near && told.has(b.id))) continue;
+    told.add(b.id);
+    if (far <= SOON_M) told.add(`${b.id}:near`);
+    return `${b.say} ${far > 30 ? `in ${sayDistance(far)}` : 'here'}${b.road ? `, ${b.road}` : ''}.`;
+  }
+  return null;
+}

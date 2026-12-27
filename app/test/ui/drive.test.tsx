@@ -25,7 +25,7 @@ const T0 = Date.UTC(2026, 11, 24, 1, 0);
 const mockS = {
   incOn: false as boolean,
   asked: [] as { locations: { lat: number; lon: number; heading?: number }[]; exclude_locations?: unknown[] }[], fail: false,
-  blocks: [] as Block[], feed: null as unknown, hot: null as unknown, forecast: null as unknown, files: true, hydrants: [] as unknown[],
+  blocks: [] as Block[], feed: null as unknown, hot: null as unknown, forecast: null as unknown, files: true, from: null as null | { name: string; point: { lat: number; lon: number }; station: boolean }, hydrants: [] as unknown[], roads: {} as object,
 };
 jest.mock('../../modules/sizeup-routing', () => ({ __esModule: true, default: {
   open: async () => true,
@@ -39,7 +39,7 @@ jest.mock('../../src/waterStore.ts', () => ({
   useWater: () => ({ result: mockWater(), busy: false, problem: null, source: null }), useHydrantsIn: () => ({ list: mockNone, tooMany: false }), useRoadLines: () => mockNone,
 }));
 jest.mock('../../src/roadsStore.ts', () => ({
-  useRoads: () => ({ summary: null, closures: null, snapshot: null, source: null, problem: null, fetched: null, closureNote: null, busy: false, refresh: mockRefresh }),
+  useRoads: () => ({ summary: null, closures: null, snapshot: null, source: null, problem: null, fetched: null, closureNote: null, busy: false, limits: null, refresh: mockRefresh, ...mockS.roads }),
   useOnWay: (r: unknown) => (r ? (typeof mockS.blocks === 'function' ? (mockS.blocks as () => unknown)() : mockS.blocks) : undefined),
 }));
 const mockRefresh = () => {};
@@ -78,7 +78,7 @@ const views: string[] = [];
 function Host({ marker, at, sound, truck = null }: { marker: Marker; at: { lat: number; lon: number }; sound: boolean; truck?: Truck | null }) {
   const [driving, setDriving] = useState(false), [page, setPage] = useState<'drive' | 'job'>('drive'), [menu, setMenu] = useState<MenuPage | null>(null), [view, setView] = useState<'ahead' | 'overhead'>('ahead'), [arrows, setArrows] = useState(true), [topo, setTopo] = useState(false);
   const [job] = useState(() => { const p = at; return { ...makeJob('', 'typed'), title: '1 Test Road', point: p, original: p, locating: false }; });
-  return <JobScreen job={job} now={Date.now()} onMove={() => {}} onReset={() => {}} onAddress={() => {}} onPick={() => {}} onFinish={() => {}}
+  return <JobScreen from={mockS.from} onStart={() => views.push('start')} job={job} now={Date.now()} onMove={() => {}} onReset={() => {}} onAddress={() => {}} onPick={() => {}} onFinish={() => {}}
     page={page} onPage={setPage} menu={menu} onMenu={setMenu} driving={driving} onDriving={setDriving} marker={marker} sound={sound} onSound={(x) => sounds.push(x)} truck={truck} view={view} onView={(v) => { views.push(v); setView(v); }} arrows={arrows} onArrows={(a) => { views.push(a ? 'arrows on' : 'arrows off'); setArrows(a); }} topo={topo} onTopo={setTopo} />;
 }
 const open = async (marker: Marker = 'arrow', at = end, sound = true, truck: Truck | null = null) => { await render(<Host marker={marker} at={at} sound={sound} truck={truck} />); await settle(10); };
@@ -91,7 +91,7 @@ const layout = async () => { const m = screen.getAllByTestId('map')[0].parent!; 
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   resetPhone(); phone.granted = true; spoken.length = 0; mockCam.length = 0; views.length = 0; state = []; opened = []; sounds.length = 0;
-  Object.assign(mockS, { asked: [], fail: false, blocks: [], feed: null, hot: null, forecast: null, files: true, hydrants: [] });
+  Object.assign(mockS, { asked: [], fail: false, blocks: [], feed: null, hot: null, forecast: null, files: true, from: null, hydrants: [], roads: {} });
   jest.spyOn(Linking, 'openURL').mockImplementation(async (u: string) => { opened.push(u); });
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_e: string, fn: unknown) => { state.push(fn as never); return { remove: () => { state = state.filter((x) => x !== fn); } } as never; });
 });
@@ -132,6 +132,18 @@ test('location not allowed: says so, with Allow; allowing starts it', async () =
   expect(screen.getByText(/^\d+ min, /)).toBeTruthy();
 });
 
+test('location taken back while the job is open: says so, with Allow', async () => {
+  await open();
+  await gps(1);
+  phone.granted = false;
+  await act(async () => { phone.failed!('denied'); });
+  await settle(10);
+  expect(screen.getByText('Sizeup needs your location for directions')).toBeTruthy();
+  await tap('Allow');
+  await gps(2);
+  expect(screen.queryByText('Sizeup needs your location for directions')).toBeNull();
+});
+
 test('approximate location is not good enough, and is said', async () => {
   phone.coarse = true; phone.canAsk = false;
   await open();
@@ -156,6 +168,84 @@ test('no position after 15 seconds, or location switched off, is said, and it re
   await settle(20_000);
   await gps(20);
   expect(screen.queryByText(/^No GPS yet/)).toBeNull();
+  expect(screen.getByText(/^\d+ min, /)).toBeTruthy();
+});
+
+test('D54: no position: the way from the station, said to be from there and never spoken or followed, until there is one', async () => {
+  const { point } = route.points.map((p) => ({ point: p }))[0];
+  mockS.from = { name: '1 Made Up Street, Drysdale', point, station: true };
+  await open();
+  expect(screen.queryByTestId('planned')).toBeNull(); // the phone is asked first
+  expect(mockS.asked).toHaveLength(0);
+  await settle(16_000);
+  expect(screen.getByText('From your station, not where you are')).toBeTruthy();
+  expect(screen.getByText('1 Made Up Street, Drysdale. No GPS yet. Directions take over when there is a position.')).toBeTruthy();
+  expect(screen.getByText(/^\d+ min, .* km$/)).toBeTruthy();
+  expect(screen.getByTestId('source-planned')).toBeTruthy();
+  expect(mockS.asked[0].locations[0]).toMatchObject({ lat: expect.closeTo(point.lat, 3) });
+  mockCam.length = 0;
+  await go(); // the job was typed, so its point is checked first
+  expect(mockCam.length).toBeGreaterThan(0); // the whole way in view
+  expect(screen.getByText('Show the route')).toBeTruthy();
+  expect(onDirections()).toBe(false);
+  expect(spoken).toEqual([]);
+  expect(screen.queryByTestId('marker-you')).toBeNull();
+  await tap('Change start');
+  expect(views).toContain('start');
+  await gps(20);
+  expect(screen.queryByTestId('planned')).toBeNull();
+  expect(screen.queryByTestId('source-planned')).toBeNull();
+  expect(onDirections()).toBe(true);
+  expect(spoken.length).toBeGreaterThan(0);
+});
+
+test('D54: what is on the way from the station is said on the job map, and never spoken', async () => {
+  mockS.from = { name: 'Station', point: route.points[0], station: true };
+  mockS.blocks = [{ id: 'c1', at: 900, text: 'Road closed', say: 'Road closed', road: 'Test Street', off: [{ lat: 1, lon: 2 }] }];
+  await open();
+  expect(screen.queryByText(/^On the way:/)).toBeNull();
+  await settle(16_000);
+  expect(screen.getByText('On the way: Road closed in 900 m')).toBeTruthy();
+  expect(screen.getByText('Change start')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Job' })); // little room there: only what it is
+  expect(screen.getByText('From your station, not where you are')).toBeTruthy();
+  expect(screen.queryByText('Change start')).toBeNull();
+  expect(spoken).toEqual([]);
+});
+
+test('D54: with location refused, the way from the station shows and Allow is still the main button', async () => {
+  mockS.from = { name: 'Station', point: route.points[0], station: true };
+  phone.coarse = true; phone.canAsk = false;
+  await open();
+  await settle(100);
+  expect(screen.getByText('From your station, not where you are')).toBeTruthy();
+  expect(screen.getByLabelText('Allow location')).toBeTruthy();
+  expect(screen.queryByText('Show the route')).toBeNull();
+});
+
+test('D54: with no station set, Choose a start is offered', async () => {
+  await open();
+  await settle(16_000);
+  expect(screen.getByText('Choose a start')).toBeTruthy();
+  expect(mockS.asked).toHaveLength(0);
+});
+
+test('D54: a start with no way from it says so, and gives no time', async () => {
+  mockS.from = { name: '-38.20000, 144.60000', point: { lat: -38.2, lon: 144.6 }, station: false }; mockS.fail = true;
+  await open();
+  await settle(16_000);
+  expect(screen.getByText('No way from that start on the maps on this phone')).toBeTruthy();
+  expect(screen.queryByText(/^\d+ min, /)).toBeNull();
+  expect(screen.getByText('Change start')).toBeTruthy();
+});
+
+test('a position too rough to start from is said, and directions start once it is closer', async () => {
+  await open();
+  await gps(1, 0, { accuracy: 1800 });
+  expect(screen.getByText('The phone only knows where it is to about 1.8 km. Directions start when it is closer.')).toBeTruthy();
+  expect(mockS.asked).toHaveLength(0); // never routed from it
+  await gps(2);
+  expect(screen.queryByText(/only knows where it is/)).toBeNull();
   expect(screen.getByText(/^\d+ min, /)).toBeTruthy();
 });
 
@@ -516,17 +606,15 @@ test('D21: tapping the wind box turns the streaks off and on, on the job map and
   expect(views).toEqual(['arrows off', 'arrows on']);
 });
 
-test('D21, D23: on the way, the menu is in the stack and Job in the strip; the Job page goes over the directions, which keep going', async () => {
+test('D21, D23: on the way, the menu and Job are in the strip; the Job page goes over the directions, which keep going', async () => {
   await open();
   await gps(1); await go();
   expect(screen.queryByLabelText('More')).toBeNull();
-  expect(screen.queryByLabelText('Menu')).toBeNull(); // in the stack, until it is opened
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
   expect(screen.getByLabelText('Menu')).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Job' })); await settle(10);
   expect(screen.getByText('Conditions')).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Job' }).props.accessibilityState.selected).toBe(true);
-  expect(screen.getAllByLabelText('Map actions')).toHaveLength(1); // the Job page's own; the map's is not reachable
+  expect(screen.queryByLabelText('Map layers')).toBeNull(); // the map's is not reachable
   await gps(2);
   await fireEvent.press(screen.getByRole('tab', { name: 'Map' })); await settle(10);
   expect(onDirections()).toBe(true); // still on the way, not back at the job map
@@ -695,12 +783,12 @@ test('D33: a hydrant tapped is ringed, its distance and directions take the bar,
 
 const names = () => screen.queryAllByTestId(/^stack-(?!open|close|shade)/).map((b) => b.props.accessibilityLabel);
 
-test('D23: the directions stack holds Menu, Job map, Spoken turns and Wind arrows; switches leave it open and say their state', async () => {
+test('D46: the directions stack holds only layers and controls; switches leave it open and say their state', async () => {
   await open();
   await gps(1); await go(); await layout();
   expect(names()).toEqual([]);
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
-  expect(names()).toEqual(['Menu', 'Job map', 'Spoken turns', 'Wind arrows', 'Topo', 'Stop directions']);
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
+  expect(names()).toEqual(['Job map', 'Spoken turns', 'Road hazards', 'Limits and fords', 'Wind arrows', 'Topo']);
   expect(screen.getByText('Spoken turns: on')).toBeTruthy();
   expect(screen.getByTestId('stack-close')).toBeTruthy(); // the same spot becomes Close
   await fireEvent.press(screen.getByTestId('stack-wind')); await settle(10);
@@ -709,22 +797,23 @@ test('D23: the directions stack holds Menu, Job map, Spoken turns and Wind arrow
   await fireEvent.press(screen.getByTestId('stack-shade')); await settle(10);
   expect(names()).toEqual([]);
   // Back closes it before anything else.
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
   const backs: (() => boolean)[] = [];
   const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, fn) => { backs.push(fn as never); return { remove: () => { backs.splice(backs.indexOf(fn as never), 1); } }; });
   await fireEvent.press(screen.getByTestId('stack-close')); await settle(10);
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
   expect(names()).toHaveLength(6);
   await act(async () => { for (const h of [...backs].reverse()) if (h()) return; }); await settle(10);
   spy.mockRestore();
   expect(names()).toEqual([]);
   expect(onDirections()).toBe(true);
-  // A page closes it as it opens.
-  await use('Menu');
+  // The menu closes it as it opens.
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
+  await fireEvent.press(screen.getByLabelText('Menu')); await settle(10);
   expect(screen.getByRole('header', { name: 'Menu' })).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('menu-close')); await settle(10);
+  await fireEvent.press(screen.getByLabelText('Menu')); await settle(10);
   expect(names()).toEqual([]);
-  // No Menu button, sound switch or view switch left on the screen itself.
+  // No sound switch or view switch left on the screen itself.
   expect(screen.queryByText('Menu')).toBeNull();
   expect(screen.queryByText(/^(Ahead|Overhead)$/)).toBeNull();
 });
@@ -744,25 +833,19 @@ test('D23: the location button swaps Ahead and Overhead when on you, and re-cent
   expect(screen.getByTestId('locate-ahead')).toBeTruthy();
 });
 
-test('D23: the job map has the stack (Menu, Wind arrows) in place of the menu button, and the location button once moved', async () => {
+test('D46: the job map stack has only layers, no actions, and the Job page none, and the location button once moved', async () => {
   await open();
   await gps(1); await layout();
-  expect(screen.queryByLabelText('Menu')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
-  expect(names()).toEqual(['Menu', 'Wind arrows', 'Topo', 'Finish job']);
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
+  expect(names()).toEqual(['Road hazards', 'Limits and fords', 'Wind arrows', 'Topo']);
   await fireEvent.press(screen.getByTestId('stack-close')); await settle(10);
   expect(screen.queryByTestId('locate-job')).toBeNull();
   await fireEvent(screen.getAllByTestId('map')[0], 'regionDidChange', { nativeEvent: { center: [end.lon + 0.01, end.lat], zoom: 15, bearing: 0, userInteraction: true } });
   await settle(10);
   expect(screen.getByLabelText('Back to the job')).toBeTruthy();
-  // The Job page has the same button, spot and actions (D33).
-  await fireEvent.press(screen.getByRole('tab', { name: 'Job' })); await settle(10);
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
-  expect(names()).toEqual(['Menu', 'Wind arrows', 'Topo', 'Finish job']);
-  await fireEvent.press(screen.getByTestId('stack-menu')); await settle(10);
-  expect(screen.getByRole('header', { name: 'Menu' })).toBeTruthy();
-  expect(screen.queryByText('Close')).toBeNull(); // no Close at the top
-  await fireEvent.press(screen.getByTestId('menu-close')); await settle(10);
+  // The Job page's close map has no layers to switch.
+  await fireEvent.press(screen.getByRole('tab', { name: 'Job' })); await settle(300);
+  expect(screen.queryByLabelText('Map layers')).toBeNull();
   expect(screen.getByText('Conditions')).toBeTruthy();
 });
 
@@ -796,7 +879,7 @@ test('D23: the map credit shows in full, then shrinks to an i after 5 seconds or
   for (const m of screen.getAllByTestId('map', { includeHiddenElements: true })) expect(m.props.attribution).toBe(false);
 });
 
-test('D24: Stop directions, last in the directions stack, ends the spoken turns and keeps the job on the job map', async () => {
+test('D24, D46: Stop directions, beside the time, ends the spoken turns and keeps the job on the job map', async () => {
   await open();
   await gps(1); await go(); await layout();
   expect(onDirections()).toBe(true);
@@ -814,7 +897,7 @@ test('D36: Topo is off until switched on in the stack, then on both maps, always
   await gps(1); await layout();
   const seen = () => screen.getAllByTestId(/^layer-topo-/, { includeHiddenElements: true }).map((l) => l.props.layout.visibility);
   expect(new Set(seen())).toEqual(new Set(['none']));
-  await fireEvent.press(screen.getByLabelText('Map actions')); await settle(10);
+  await fireEvent.press(screen.getByLabelText('Map layers')); await settle(10);
   await fireEvent.press(screen.getByTestId('stack-topo')); await settle(10);
   expect(screen.getByText('Topo: on')).toBeTruthy(); // the stack stays open
   expect(new Set(seen())).toEqual(new Set(['visible']));
@@ -824,4 +907,59 @@ test('D36: Topo is off until switched on in the stack, then on both maps, always
   // Drawn first, so nothing of it covers the route, whenever it is switched on.
   const drawn = screen.getAllByTestId(/^layer-(topo-|route-)/, { includeHiddenElements: true }).map((l) => String(l.props.testID));
   expect(drawn.findIndex((id) => id.startsWith('layer-route-'))).toBe(drawn.filter((id) => id.startsWith('layer-topo-')).length);
+});
+
+test('N22: a closure on the route is drawn on the directions map, and a tap says so with Go around it', async () => {
+  const p = route.points[Math.floor(route.points.length / 2)];
+  mockS.roads = { fetched: T0, snapshot: { format: 1, fetched: T0, source: '', items: [{ id: 'x', road: 'TEST ROAD', type: 'Crash', subtype: 'Vehicle Collision', status: 'Active', impact: 'Road closed', description: 'Both directions.', updated: null, at: [[p.lon, p.lat]] }] } };
+  mockS.blocks = [{ id: 'cx', at: route.length / 2, text: 'Road closed', say: 'Road closed', road: 'TEST ROAD', off: [p] }];
+  await open();
+  await gps(1); await go(); await layout();
+  const src = screen.getByTestId('source-road-marks');
+  await act(async () => { (src.props.onPress as (e: unknown) => void)({ nativeEvent: { features: [{ geometry: { type: 'Point' }, properties: { id: 'cx' } }] } }); });
+  const bar = within(screen.getByTestId('mark-bar'));
+  expect(bar.getByText('Road closed: vehicle collision')).toBeTruthy();
+  expect(bar.getByText(/On the route Sizeup is giving$/)).toBeTruthy();
+  const asked = mockS.asked.length;
+  await fireEvent.press(bar.getByText('Go around it')); await settle(50);
+  expect(mockS.asked.length).toBe(asked + 1);
+  expect(mockS.asked.at(-1)!.exclude_locations).toHaveLength(1);
+});
+
+test('parked well off the road: directions are found and said once, and the warning stays put', async () => {
+  const p = route.points[Math.floor(route.points.length / 2)];
+  mockS.blocks = [{ id: 'cx', at: route.length / 2, text: 'Road closed', say: 'Road closed', road: 'TEST ROAD', off: [p] }];
+  await open();
+  const yard = { point: { lat: route.points[0].lat + 90 / 110540, lon: route.points[0].lon + 90 / 87500 }, speed: 0, heading: null };
+  await gps(1, 0, yard); await go();
+  for (let s = 2; s < 40; s++) { await gps(s, 0, yard); expect(screen.getByText(/^Road closed in /)).toBeTruthy(); }
+  expect(mockS.asked).toHaveLength(1);
+  expect(spoken.filter((t) => t.includes(route.depart))).toHaveLength(1);
+  expect(screen.queryByText(/Off the route/)).toBeNull();
+});
+
+test('Go around it, given the same way again, keeps the route and says there is no other', async () => {
+  const p = route.points[Math.floor(route.points.length / 2)];
+  mockS.blocks = [{ id: 'cx', at: route.length / 2, text: 'Changed conditions', say: 'Changed conditions', road: 'TEST ROAD', off: [p] }];
+  await open(); await gps(1); await go();
+  const said = spoken.length;
+  await tap('Go around it');
+  expect(mockS.asked).toHaveLength(2);
+  expect(screen.getByText('No other way found')).toBeTruthy();
+  expect(spoken).toHaveLength(said); // the same route isn't said again
+});
+
+test('a warning with no room under the wind goes in a band above the map', async () => {
+  mockS.blocks = [{ id: 'x', at: 1200, text: 'Road closed', say: 'Road closed', road: 'Test Street', off: [{ lat: 1, lon: 2 }] }];
+  await open(); await gps(1); await go();
+  expect(screen.queryByTestId('warning-band')).toBeNull();
+  const size = async (el: { parent: unknown }, height: number) => { await fireEvent(el as never, 'layout', { nativeEvent: { layout: { width: 390, height } } }); await settle(10); };
+  const words = screen.getByText(/^Road closed in /);
+  await size(words.parent as never, 220);                        // the warning's own box
+  await size(screen.getByTestId('directions-room') as never, 700); // plenty
+  expect(screen.queryByTestId('warning-band')).toBeNull();
+  await size(screen.getByTestId('directions-room') as never, 280); // a small phone
+  const band = within(screen.getByTestId('warning-band'));
+  expect(band.getByText(/^Road closed in /)).toBeTruthy();
+  expect(band.getByText('Go around it')).toBeTruthy();
 });

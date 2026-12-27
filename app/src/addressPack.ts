@@ -228,6 +228,16 @@ export class AddressPack {
     return [...this.idx.locs.keys()].sort();
   }
 
+  /** The locality whose centre is nearest, within `within` metres, for "Near X" (N17 grid references). */
+  nearestLocality(p: Pt, within = 20000): { name: string; m: number } | null {
+    let best: { name: string; m: number } | null = null;
+    for (const [name, l] of this.idx.locs) {
+      const m = dist(l.c, p);
+      if (m <= within && (!best || m < best.m)) best = { name, m };
+    }
+    return best;
+  }
+
   centre(locality: string): Pt | undefined {
     return this.idx.locs.get(locality)?.c;
   }

@@ -5,12 +5,14 @@ import { File } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import Routing from '../modules/sizeup-routing';
-import { districts, inBuiltIn } from './basemap.ts';
+import { districts, inBuiltIn, whereToGet } from './basemap.ts';
 import type { Point } from './location.ts';
 import { decode } from './nav/route.ts';
 import { packFor } from './packs.ts';
 import { fileOf, installed, onPacksChanged } from './packStore.ts';
-import { boxAround, byRoad, MAPPED_MAX_M, matrixRequest, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
+import { boxAround, byRoad, leavingOut, MAPPED_MAX_M, matrixRequest, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
+import { leaveOutMarked, type WaterNote } from './deployment.ts';
+import { useMarkedWater } from './markedWaterStore.ts';
 
 export type Query = (sql: string, params: number[]) => Promise<WaterPoint[]>;
 export type Engine = { open(tar: string): Promise<unknown>; matrix(json: string): Promise<string>; route?(json: string): Promise<string> };
@@ -71,9 +73,11 @@ class Stopped extends Error {}
  * checked. live: false once the answer is no longer wanted, so the engine is free for the next job.
  */
 export async function findWater(job: Point, q: Query, engine: Engine, tar: string,
-  onFirst?: (r: WaterResult) => void, live: () => boolean = () => true): Promise<WaterResult> {
+  onFirst?: (r: WaterResult) => void, live: () => boolean = () => true, marked: WaterNote[] = []): Promise<WaterResult> {
   const ask = (c: Ranked[]) => { if (!live()) throw new Stopped(); return legs(engine, tar, job, c); };
-  const near = nearest(job, (await around(q, job, MAPPED_MAX_M)).filter((w) => w.kind !== 'hydrant'), 20).filter((w) => w.line <= MAPPED_MAX_M);
+  // Water the crew marked on a deployment is left out before ranking, so the lists stay full (N17).
+  const out = leavingOut((w) => leaveOutMarked([w], marked).left > 0);
+  const near = nearest(job, out.keep(await around(q, job, MAPPED_MAX_M)).filter((w) => w.kind !== 'hydrant'), 20).filter((w) => w.line <= MAPPED_MAX_M);
   const m = await ask(near);
   const mOk = !!m && (!near.length || m.some((w) => w.road)); // no road to any: the straight-line order
   const mapped = mOk ? byRoad(m) : near;
@@ -85,9 +89,10 @@ export async function findWater(job: Point, q: Query, engine: Engine, tar: strin
       by: ok ? 'road' : 'line',
       why: ok ? null : 'Driving distances were not possible here, so this is by straight line. The nearest in a straight line is often not the nearest by road.',
       ...(partial ? { partial } : {}),
+      ...(marked.length ? { left: { hydrants: out.count('hydrants'), mapped: out.count('mapped') } } : {}),
     };
   };
-  const h = await searchHydrants(job, async (r) => (await around(q, job, r)).filter((w) => w.kind === 'hydrant'), ask,
+  const h = await searchHydrants(job, async (r) => out.keep(await around(q, job, r)).filter((w) => w.kind === 'hydrant'), ask,
     (list) => onFirst?.(result(list, true, true)));
   return result(h.list, h.ok);
 }
@@ -114,6 +119,31 @@ export function useHydrantsIn(job: Point | null, box: number[] | null): { list: 
       const l = f ? await hydrantsIn(await openDb(f.water), box) : [];
       if (live) setGot({ list: l ?? [], tooMany: !l });
     })().catch(() => { if (live) setGot({ list: [], tooMany: false }); }); // the water card says why
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return got;
+}
+
+/** Every water point in a box, hydrants, tanks and dams, for the deployment map (N17), or null when there are too many. */
+export async function waterIn(q: Query, [w, s, e, n]: number[]): Promise<WaterPoint[] | null> {
+  const e6 = (d: number) => Math.round(d * 1e6);
+  const got = await q(`${SQL} LIMIT ${DOTS + 1}`, [e6(s), e6(n), e6(w), e6(e)]);
+  return got.length > DOTS ? null : got;
+}
+
+/** All the water in view, from the pack that holds `at`. Nothing until `box` is given. */
+export function useWaterIn(at: Point | null, box: number[] | null): { list: WaterPoint[]; tooMany: boolean } {
+  const [got, setGot] = useState<{ list: WaterPoint[]; tooMany: boolean }>({ list: [], tooMany: false });
+  const key = at && box ? box.map((d) => d.toFixed(4)).join() : '';
+  useEffect(() => {
+    if (!at || !box) { setGot({ list: [], tooMany: false }); return; }
+    let live = true;
+    (async () => {
+      const f = await filesFor(at);
+      const l = f ? await waterIn(await openDb(f.water), box) : [];
+      if (live) setGot({ list: l ?? [], tooMany: !l });
+    })().catch(() => { if (live) setGot({ list: [], tooMany: false }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -161,6 +191,8 @@ export type WaterState = { result: WaterResult | null; busy: boolean; problem: s
 
 export function useWater(p: Point | null): WaterState {
   const [st, setSt] = useState<WaterState>({ result: null, busy: false, problem: null, source: null });
+  const marked = useMarkedWater();
+  const mk = marked.map((w) => `${w.kind}${w.id}`).sort().join();
   const [gen, setGen] = useState(0);
   useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
   const at = p ? `${p.lat.toFixed(5)},${p.lon.toFixed(5)}` : '';
@@ -170,15 +202,15 @@ export function useWater(p: Point | null): WaterState {
     setSt({ result: null, busy: true, problem: null, source: null }); // never the last job's water
     (async () => {
       const f = await filesFor(p);
-      if (!f) return { result: null, busy: false, problem: 'No water data on the phone for this place. Download its district in Offline maps.', source: null };
+      if (!f) return { result: null, busy: false, problem: `No water data on the phone for this place. ${whereToGet(p)}`, source: null };
       return { result: await findWater(p, await openDb(f.water), Routing, f.routing.uri,
-        (r) => { if (live) setSt({ result: r, busy: true, problem: null, source: f.source }); }, () => live), busy: false, problem: null, source: f.source };
+        (r) => { if (live) setSt({ result: r, busy: true, problem: null, source: f.source }); }, () => live, marked), busy: false, problem: null, source: f.source };
     })().then(
       (s) => { if (live) setSt(s); },
       (e) => { if (live) setSt({ result: null, busy: false, problem: `Could not read the water data: ${String(e)}`, source: null }); },
     );
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, gen]);
+  }, [at, gen, mk]);
   return st;
 }

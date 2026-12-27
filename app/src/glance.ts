@@ -4,9 +4,9 @@
 import { feedState, type HotspotFeed, nearJob } from './hotspots.ts';
 import { FEED_STALE_MS, type Incident, type IncidentFeed, incidentWords } from './incidents.ts';
 import type { Point } from './location.ts';
-import { ago as agoRoads, type NearClosure, type RoadSummary } from './roads.ts';
+import { ago as agoRoads, type NearClosure, roadClosed, type RoadSummary } from './roads.ts';
 import { ago, clock } from './time.ts';
-import { bearing, dist, metresBetween, mins, type WaterResult } from './water.ts';
+import { bearing, dist, metresBetween, metresTo, mins, roadOf, type WaterResult } from './water.ts';
 import { compass, type Forecast, STALE_MS, windChange } from './weather.ts';
 
 export type Line = {
@@ -24,8 +24,9 @@ export function waterLine(r: WaterResult | null, busy: boolean, problem: string 
   const h = r.hydrants;
   if (!h.length) return { big: 'No hydrants within 30 km', small: 'In the water data on this phone' };
   const w = h[0];
-  const big = w.road ? `${dist(w.road.metres)} by road, ${mins(w.road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
-  const far = h.slice(0, 3).reduce((m, x) => Math.max(m, x.road?.metres ?? x.line), 0);
+  const road = roadOf(w);
+  const big = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
+  const far = h.slice(0, 3).reduce((m, x) => Math.max(m, metresTo(x)), 0);
   const count = Math.min(3, h.length);
   const tank = mapped && r.mapped[0] ? ` · ${r.mapped[0].kind} ${dist(r.mapped[0].line)}, unverified` : '';
   return { big, small: `${count === 1 ? '1 hydrant' : `${count} hydrants`} within ${dist(far)}${tank}` };
@@ -38,7 +39,10 @@ export function roadsLine(r: RoadSummary | null, closures: NearClosure[] | null,
   const shut = closures === null ? (note ?? 'Closures not read yet')
     : !closures.length ? `No closures within 15 km${fetched ? `, read ${agoRoads(now - fetched)}` : ''}`
     : null;
-  const stop = near ? `${closures!.length === 1 ? '1 closure' : `${closures!.length} closures`}, nearest ${dist(near.metres)}` : null;
+  // In the same words as the count on the map: a hazard is not a closed road.
+  const shutN = closures?.filter(roadClosed).length ?? 0, hazards = (closures?.length ?? 0) - shutN;
+  const count = [shutN ? `${shutN} closed` : null, hazards ? `${hazards} hazard${hazards === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
+  const stop = near ? `${count}, nearest ${dist(near.metres)}` : null;
   const small = [warns ? `${warns} to know within 2 km` : null, shut].filter(Boolean).join(' · ') || null;
   return { big, small, stop };
 }

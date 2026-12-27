@@ -23,7 +23,21 @@ export type WaterResult = {
   why: string | null;
   /** True while hydrants further out are still being checked: the order may change. */
   partial?: boolean;
+  /** How many the crew marked empty or can't use on a deployment were left out (N17), of each list. */
+  left?: { hydrants: number; mapped: number };
 };
+
+/**
+ * Leaves marked water out of a search (N17 step 4), and counts each point left out once, however
+ * many times the search asks: hydrants are looked for further out until enough are found.
+ */
+export function leavingOut(marked: (w: WaterPoint) => boolean) {
+  const seen = new Set<string>();
+  return {
+    keep: (list: WaterPoint[]) => list.filter((w) => { if (!marked(w)) return true; seen.add(`${w.kind}:${w.id}`); return false; }),
+    count: (kind: 'hydrants' | 'mapped') => [...seen].filter((k) => (kind === 'hydrants') === k.startsWith('hydrant:')).length,
+  };
+}
 
 /** How many of the nearest in a straight line go to the routing engine first. Enough in towns; searchHydrants looks further when it has to. */
 export const CANDIDATES = 50;
@@ -87,9 +101,20 @@ export function withRoads(c: Ranked[], answer: string): Ranked[] {
   return out;
 }
 
+/**
+ * Routing starts at the nearest road, so for a job well off the road "by road" can come out
+ * shorter than the straight line. Then the straight line is the honest distance, everywhere it is shown.
+ */
+export const roadOf = (w: Ranked) => (w.road && dist(w.road.metres) === dist(Math.max(w.road.metres, w.line)) ? w.road : null);
+/** How far a water point is, as shown: by road, or in a straight line where that is all there is to say. */
+export const metresTo = (w: Ranked) => roadOf(w)?.metres ?? w.line;
+
+/** Driving times this close together are the same: the nearer goes first. */
+const SAME_S = 10;
+const slot = (s: number) => Math.floor(s / SAME_S);
 /** By driving time; anything routing could not reach goes after, by straight line. */
 export function byRoad(c: Ranked[]): Ranked[] {
-  return [...c].sort((a, b) => (a.road && b.road ? a.road.seconds - b.road.seconds : a.road ? -1 : b.road ? 1 : a.line - b.line));
+  return [...c].sort((a, b) => (a.road && b.road ? slot(a.road.seconds) - slot(b.road.seconds) || metresTo(a) - metresTo(b) : a.road ? -1 : b.road ? 1 : a.line - b.line));
 }
 
 /** Driving times from the job to each of these, or null when routing is not possible. */
@@ -166,7 +191,8 @@ export const kindLabel: Record<Kind, string> = { hydrant: 'Hydrant', tank: 'Tank
 /** One line for a water point: "1.2 km by road, 3 min · 600 m NE". */
 export function describe(w: Ranked): string {
   const line = `${dist(w.line)} ${compass(w.bearing)}`;
-  return w.road ? `${dist(w.road.metres)} by road, ${mins(w.road.seconds)} · ${line} in a straight line` : `${line} in a straight line`;
+  const road = roadOf(w);
+  return road ? `${dist(road.metres)} by road, ${mins(road.seconds)} · ${line} in a straight line` : `${line} in a straight line`;
 }
 
 /** "checked Mar 2025", for the strip on the map, or null. */

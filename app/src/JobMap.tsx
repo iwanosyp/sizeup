@@ -5,9 +5,8 @@ import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useSta
 import { ActivityIndicator, type NativeSyntheticEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { Point } from './location.ts';
 import { hydrantDistance, hydrantHow, type Picked } from './mapNotes.ts';
-import { MapCredit, NorthUp, Pin, useMapStyle } from './mapParts.tsx';
-import { arrowAt, type Box, boundsOf, dropFor, LABEL_H, labelWidth, placeLabels, type Side, type Size, startZoom, type View as MapView, viewOf } from './mapView.ts';
-import { label } from './packs.ts';
+import { MapCredit, NorthUp, Pin, useMapStyle, noMap } from './mapParts.tsx';
+import { arrowAt, type Box, boundsOf, dropFor, fitView, LABEL_H, labelWidth, placeLabels, type Side, type Size, startZoom, type View as MapView, viewOf } from './mapView.ts';
 import type { You } from './nav/useDrive.ts';
 import type { Marker as MarkerKind } from './settings.ts';
 import { font, themed } from './theme.ts';
@@ -17,13 +16,18 @@ import type { Forecast } from './weather.ts';
 import { WindLayer } from './WindLayer.tsx';
 import { HotspotLayer } from './HotspotLayer.tsx';
 import { IncidentLayer } from './IncidentLayer.tsx';
+import { countWords, reach, type RoadMark } from './roadMarks.ts';
+import { RoadMarksLayer } from './RoadMarksLayer.tsx';
 import { WaterGlyph } from './MapIcons.tsx';
-import { BESIDE_STACK, LocationButton, MapStack, type StackItem } from './MapStack.tsx';
+import { BESIDE_STACK, LocationButton, MapStack, ROUND, type StackItem } from './MapStack.tsx';
 import { feedRead, type Incident, type IncidentFeed, incidentWords } from './incidents.ts';
 import { type Hotspot, type HotspotFeed, hotspotWords } from './hotspots.ts';
 import { bearing, metresBetween, type Ranked, type WaterPoint } from './water.ts';
 import { useHydrantsIn, useRoadLines } from './waterStore.ts';
 import { You as YouMark } from './You.tsx';
+import { waterNote } from './deployment.ts';
+import { MarkedWaterLayer } from './MarkedWater.tsx';
+import { useMarkedWater } from './markedWaterStore.ts';
 
 /** Hydrants with a number and distance. The rest in view are plain dots. */
 export const NUMBERED = 2;
@@ -31,6 +35,7 @@ export const NUMBERED = 2;
 const CLOSE = 3, CLOSE_ZOOM = 17;
 /** Two taps this close together (ms) are one tap, heard twice. */
 const SAME_TAP = 300;
+const NO_MARKS: RoadMark[] = [];
 /** How high the close map is. Its three hydrants are labelled with number and distance, as on the job map (D24). */
 export const CLOSE_H = 240;
 
@@ -52,8 +57,14 @@ type Props = {
   arrows?: boolean;
   /** The Topo switch (D36). */
   topo?: boolean;
-  /** The wind and warnings, over the top left corner. */
+  /** The wind, over the top left corner. */
   children?: ReactNode;
+  /** Short words beside it. */
+  said?: ReactNode;
+  /** Closures, hazards, limits and fords (N22), and the one tapped, whose words are in the bar below. */
+  marks?: RoadMark[]; mark?: string | null; onMark?: (id: string | null) => void;
+  /** A route from the station or a chosen start (D54), what to call its start, and a count that goes up when it is asked for in full. */
+  way?: Point[]; wayFrom?: string; showWay?: number;
   /** The truck, once the phone knows where it is. */
   you?: You | null;
   marker?: MarkerKind;
@@ -75,7 +86,7 @@ type Props = {
   shown?: boolean;
 };
 
-export function JobMap({ point, start, original, hydrants, mapped, arrows = true, topo = false, children, you, marker = 'dot', wind, hotspots = null, incidents = null, picked, onPicked, onTouched, close = false, stack, shown = true }: Props) {
+export function JobMap({ point, start, original, hydrants, mapped, arrows = true, topo = false, children, said, marks = NO_MARKS, mark = null, onMark = () => {}, way, wayFrom = 'Start', showWay = 0, you, marker = 'dot', wind, hotspots = null, incidents = null, picked, onPicked, onTouched, close = false, stack, shown = true }: Props) {
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
   const job = point ?? start!;
@@ -96,6 +107,7 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
   const [view, setView] = useState(home); // follows the finger
   const [rest, setRest] = useState(home); // once the map has stopped
   const [dragged, setDragged] = useState(false);
+  const [wide, setWide] = useState(false); // moved out to show every road mark near the job
   const [touched, setTouched] = useState(0); // for the credit
   const [spot, setSpot] = useState<Hotspot | null>(null); // a satellite hotspot tapped
   const [inc, setInc] = useState<Incident | null>(null); // an incident tapped
@@ -107,9 +119,20 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
   const opening = useMemo(() => ({ center: [view.lon, view.lat] as [number, number], zoom: view.zoom }), [mode, !style]);
 
   const toHome = () => {
-    setView(home); setRest(home); setDragged(false);
+    setView(home); setRest(home); setDragged(false); setWide(false);
     camera.current?.easeTo({ center: [home.lon, home.lat], zoom: home.zoom, bearing: 0, duration: 300 });
   };
+  const near = countWords(marks);
+  const toAll = () => { if (point) { onTouched?.(); fit(reach(point, marks)); } };
+  const fit = (all: Point[]) => {
+    const v = fitView(all, size, (notes?.h ?? 0) + 40, 90);
+    setView(v); setRest(v); setDragged(true); setWide(true);
+    camera.current?.easeTo({ center: [v.lon, v.lat], zoom: v.zoom, bearing: 0, duration: 300 });
+  };
+  useEffect(() => {
+    if (showWay && way) fit(way);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showWay]);
   // Open wider once the nearest hydrant is known, unless the crew has already moved the map.
   useEffect(() => {
     if (!dragged && home !== opened) toHome();
@@ -132,7 +155,9 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
   const roads = useRoadLines(point, numbered);
 
   const labels = numbered.map((w) => ({ lat: w.lat, lon: w.lon, text: hydrantDistance(w) }));
-  const taken: Box[] = notes ? [{ x0: 0, y0: 0, x1: notes.w + 12, y1: notes.h + 12 }] : [];
+  // The boxes in the corner, and the buttons and the map's credit along the bottom.
+  const foot: Box = { x0: 0, y0: size.h - (stack ? 12 + ROUND : 36), x1: size.w, y1: size.h };
+  const taken: Box[] = notes ? [{ x0: 0, y0: 0, x1: notes.w + 12, y1: notes.h + 12 }, foot] : [foot];
   const live = placeLabels(view, size, job, labels, taken);
   const settled = placeLabels(rest, size, job, labels, taken);
 
@@ -140,15 +165,17 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
   const pickedAt = useRef(0);
   const pick = (w: WaterPoint | Ranked, n?: number) => { pickedAt.current = Date.now(); onTouched?.(); setSpot(null); setInc(null); onPicked({ point: w, n, line: metresBetween(job, w), bearing: bearing(job, w) }); };
   /** A tap on the map itself puts everything back (D33). */
-  const away = () => { if (Date.now() - pickedAt.current < SAME_TAP) return; setSpot(null); setInc(null); if (picked) onPicked(null); };
+  const away = () => { if (Date.now() - pickedAt.current < SAME_TAP) return; setSpot(null); setInc(null); if (picked) onPicked(null); if (mark) onMark(null); };
   // By kind as well: hydrants, tanks and dams are numbered separately, so two can share an id.
   const on = (w: WaterPoint | Ranked) => picked?.point.id === w.id && picked.point.kind === w.kind;
   const wayOn = picked?.point.kind === 'hydrant' && roads.find((r) => r.id === picked.point.id)?.line;
+  // Water the crew marked on a deployment is crossed out instead of drawn as a dot (N17).
+  const marked = useMarkedWater();
   const all = useMemo(() => {
-    const by = new globalThis.Map<number, WaterPoint>(inView.list.map((w) => [w.id, w]));
+    const by = new globalThis.Map<number, WaterPoint>(inView.list.filter((w) => !waterNote(marked, w)).map((w) => [w.id, w]));
     for (const w of numbered) by.set(w.id, w);
     return by;
-  }, [inView.list, numbered]);
+  }, [inView.list, numbered, marked]);
   const dots = useMemo(() => ({ type: 'FeatureCollection', features: [...all.values()].map((w) => ({ type: 'Feature', properties: { id: w.id }, geometry: { type: 'Point', coordinates: [w.lon, w.lat] } })) }), [all]);
   const dotPressed = (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
     e.stopPropagation?.(); // not also a tap away on the map
@@ -184,8 +211,14 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
             <Camera ref={camera} initialViewState={opening} />
             <TopoLayer on={topo} style={style} />
             {wind && <WindLayer on={arrows} f={wind.f} now={wind.now} anchor={job} centre={rest} zoom={view.zoom} reach={Math.hypot(size.w, size.h) / 2 + 120} under="address_label" />}
-            {wind && <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={(h) => { onTouched?.(); onPicked(null); setInc(null); setSpot(h); }} />}
-            {point && <IncidentLayer feed={incidents} under="address_label" onPick={(i) => { onTouched?.(); onPicked(null); setSpot(null); setInc(i); }} />}
+            {wind && <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={(h) => { onTouched?.(); onPicked(null); onMark(null); setInc(null); setSpot(h); }} />}
+            {point && <IncidentLayer feed={incidents} under="address_label" onPick={(i) => { onTouched?.(); onPicked(null); onMark(null); setSpot(null); setInc(i); }} />}
+            {way && (
+              <GeoJSONSource id="planned" data={lines([way]) as never}>
+                <Layer type="line" id="planned-edge" beforeId="address_label" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.white, 'line-width': 11 }} />
+                <Layer type="line" id="planned-line" beforeId="address_label" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.azure, 'line-width': 7 }} />
+              </GeoJSONSource>
+            )}
             <GeoJSONSource id="ways" data={lines(roads.map((r) => r.line)) as never}>
               <Layer type="line" id="way-edge" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.black, 'line-width': 8 }} />
               <Layer type="line" id="way" layout={{ 'line-join': 'round' }} paint={{ 'line-color': c.turquoise, 'line-width': 4, 'line-dasharray': [1.5, 1.2] }} />
@@ -210,14 +243,17 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
                 <Layer type="circle" id="picked-dot" paint={{ 'circle-radius': 10, 'circle-color': c.turquoise, 'circle-stroke-color': c.black, 'circle-stroke-width': 3 }} />
               </GeoJSONSource>
             )}
+            {point && !close && <RoadMarksLayer marks={marks} picked={mark} under="address_label" onPick={(id) => { pickedAt.current = Date.now(); onTouched?.(); setSpot(null); setInc(null); onMark(id); }} />}
             {moved && (
               <GeoJSONSource id="orig" data={{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [original.lon, original.lat] } } as never}>
                 <Layer type="circle" id="orig-ring" paint={{ 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': c.quiet, 'circle-stroke-width': 2 }} />
               </GeoJSONSource>
             )}
+            {way && <Marker id="from" lngLat={[way[0].lon, way[0].lat]}><View style={s.from}><Text style={ui.warningText} maxFontSizeMultiplier={1}>{wayFrom}</Text></View></Marker>}
             {/* First, so the pin and the hydrant labels are drawn over the truck, above all on arriving. */}
             {you && <Marker id="you" lngLat={[you.point.lon, you.point.lat]}><YouMark marker={marker} turn={you.heading} small /></Marker>}
-            {mapped.map((w) => (
+            <MarkedWaterLayer notes={marked} />
+            {mapped.filter((w) => !waterNote(marked, w)).map((w) => (
               <Marker key={`m${w.id}`} id={`m${w.id}`} lngLat={[w.lon, w.lat]} anchor="top" offset={[0, -15]} onPress={() => pick(w)}>
                 <Pressable style={s.unverified} onPress={() => pick(w)} accessibilityRole="button" accessibilityLabel={`Unverified ${w.kind}`} accessibilityState={{ selected: on(w) }}>
                   <View style={[s.ring, on(w) && s.ringOn]}><WaterGlyph kind={w.kind === 'dam' ? 'dam' : 'tank'} color={c.ink} /></View>
@@ -253,19 +289,31 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
         <NorthUp bearing={view.bearing} style={s.north} onPress={() => { camera.current?.easeTo({ center: [view.lon, view.lat], zoom: view.zoom, bearing: 0, duration: 300 }); setView({ ...view, bearing: 0 }); setRest({ ...rest, bearing: 0 }); }} />
       )}
       <View pointerEvents="box-none" style={s.corner}>
-        <View pointerEvents="box-none" style={s.notes} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (w !== notes?.w || h !== notes?.h) setNotes({ w, h }); }}>{children}</View>
+        <View pointerEvents="box-none" style={s.notes} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (w !== notes?.w || h !== notes?.h) setNotes({ w, h }); }}>
+          {children}
+          {(!!near || !!said) && (
+            <View style={s.said}>
+              {!!near && (
+                <Pressable style={s.count} onPress={wide ? toHome : toAll} accessibilityRole="button" accessibilityLabel={wide ? 'Back to the job' : `Roads near the job: ${near}. Show all`} testID="road-count">
+                  <Text style={ui.warningText}>{wide ? 'Back to the job' : `${near}. Show all`}</Text>
+                </Pressable>
+              )}
+              {said}
+            </View>
+          )}
+        </View>
       </View>
 
       {style && <MapCredit style={stack ? BESIDE_STACK : undefined} touched={touched} />}
       {stack && <MapStack items={stack} shown={shown} />}
       {stack && dragged && <LocationButton next="job" onPress={toHome} />}
       <View pointerEvents="box-none" style={s.foot}>
-        {src?.missing && <View style={s.solid}><Warning>No offline map here. Download {label(src.missing)}.</Warning></View>}
-        {inView.tooMany && !picked && <View style={s.small}><Text style={ui.small}>Zoom in to see every hydrant</Text></View>}
+        {noMap(src) && <View style={[s.solid, stack && { marginBottom: 12 + ROUND + 12 }]}><Warning>{noMap(src)}</Warning></View>}
+        {inView.tooMany && !picked && !mark && <View style={s.small}><Text style={ui.small}>Zoom in to see every hydrant</Text></View>}
         {dragged && !stack && (
           <Pressable style={[ui.btn, s.back]} onPress={toHome} accessibilityRole="button"><Text style={ui.btnText}>Back to the job</Text></Pressable>
         )}
-        {spot && !picked && (() => { const w = hotspotWords(spot, point, wind?.now ?? Date.now()); return (
+        {spot && !picked && !mark && (() => { const w = hotspotWords(spot, point, wind?.now ?? Date.now()); return (
           <View style={s.strip} accessibilityLiveRegion="polite">
             <View style={s.stripHead}>
               <View style={{ flex: 1 }}>
@@ -277,7 +325,7 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
             </View>
           </View>
         ); })()}
-        {inc && point && incidents && !picked && !spot && (() => { const w = incidentWords(inc, point), r = feedRead(incidents, wind?.now ?? Date.now()); return (
+        {inc && point && incidents && !picked && !mark && !spot && (() => { const w = incidentWords(inc, point), r = feedRead(incidents, wind?.now ?? Date.now()); return (
           <View style={s.strip} accessibilityLiveRegion="polite">
             <View style={s.stripHead}>
               <View style={{ flex: 1 }}>
@@ -295,6 +343,7 @@ export function JobMap({ point, start, original, hydrants, mapped, arrows = true
 }
 
 const sheet = themed((c) => StyleSheet.create({
+  from: { backgroundColor: c.page, borderWidth: 2, borderColor: c.azure, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
   wrap: { flex: 1, overflow: 'hidden', backgroundColor: c.page },
   msg: { color: c.ink, fontFamily: font.regular, fontSize: 17, padding: 16 },
   // The one tapped (D33): a white ring with a black edge, so it reads by night and by day.
@@ -316,6 +365,9 @@ const sheet = themed((c) => StyleSheet.create({
   unverifiedText: { color: c.ink, backgroundColor: c.page, fontFamily: font.bold, fontSize: 14, lineHeight: 18, paddingHorizontal: 4 },
   corner: { position: 'absolute', left: 12, right: 12, top: 12, flexDirection: 'row' },
   notes: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 },
+  // Beside the wind, not under it, to leave the middle of the map clear.
+  said: { flexShrink: 1, alignItems: 'flex-start', gap: 6 },
+  count: { minHeight: 48, justifyContent: 'center', backgroundColor: c.page, borderWidth: 2, borderColor: c.magenta, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, alignItems: 'center' },
   back: { backgroundColor: c.page, marginBottom: 12 },
   north: { position: 'absolute', right: 12, top: 12 },

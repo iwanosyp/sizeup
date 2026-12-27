@@ -30,6 +30,15 @@ export function when(t: number, now = Date.now()): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${clock(t)}`;
 }
 
+/** The day, never "today": "27 Dec", or "27 Dec 2025" in another year. For what must not read as current. */
+export function dayOf(t: number, now = Date.now()): string {
+  const d = new Date(t);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === new Date(now).getFullYear() ? '' : ` ${d.getFullYear()}`}`;
+}
+
+/** The day and the time, always both: "27 Dec, 14:10". */
+export const dated = (t: number, now = Date.now()): string => `${dayOf(t, now)}, ${clock(t)}`;
+
 /** Day of the month of the first Sunday in a month (month 1 to 12). */
 const firstSunday = (y: number, m: number) => 1 + ((7 - new Date(Date.UTC(y, m - 1, 1)).getUTCDay()) % 7);
 

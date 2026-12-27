@@ -58,7 +58,7 @@ const PAGES: [string, string, string, string][] = [
   ['no number, digits for the area', 'ALERT 01234 NOSTC1 BOAT FIRE GULL HEADS RD GULL HEADS', 'road', 'GULL HEADS ROAD, GULL HEADS'],
   ['no number, a count in the words', 'ALERT 01234 RESCC1 * VEHICLE ACCIDENT - 8 CARS GULL HEADS RD GULL HEADS', 'road', 'GULL HEADS ROAD, GULL HEADS'],
   ['road named after two suburbs', 'ALERT 01234 RESCC1 * VEHICLE ACCIDENT - POSS PERSON TRAPPED GULL HEADS-PELICAN GROVE RD PELICAN GROVE', 'road', 'GULL HEADS-PELICAN GROVE ROAD, PELICAN GROVE'],
-  ['corner', 'ALERT BANK7 G&SC1 GRASS AND SCRUB FIRE - SPREADING CNR CURLEW BRIDGE RD/STILTS RD BANKSIA', 'cross street', 'CURLEW BRIDGE ROAD, BANKSIA at STILTS ROAD'],
+  ['corner', 'ALERT BANK7 G&SC1 GRASS AND SCRUB FIRE - SPREADING CNR CURLEW BRIDGE RD/STILTS RD BANKSIA', 'cross street', 'CURLEW BRIDGE ROAD and STILTS ROAD, BANKSIA'],
 ];
 
 for (const [name, text, level, label] of PAGES) test(`page: ${name}`, async () => {

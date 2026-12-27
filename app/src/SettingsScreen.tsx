@@ -14,9 +14,9 @@ const MARKERS: Marker[] = ['arrow', 'dot'];
 const VIEWS: [ViewKind, string][] = [['ahead', 'Ahead'], ['overhead', 'Overhead']];
 const LOOKS: [Look, string][] = [['night', 'Night'], ['day', 'Day'], ['phone', 'Same as this phone']];
 
-type Props = { area: string | null; /** Missing while a job is open. */ onArea?: () => void; onSources?: () => void; view?: ViewKind; onView?: (v: ViewKind) => void; arrows?: boolean; onArrows?: (on: boolean) => void; topo?: boolean; onTopo?: (on: boolean) => void; look: Look; onLook: (l: Look) => void; marker: Marker; onMarker: (m: Marker) => void; truck?: Truck | null; onTruck?: (t: Truck | null) => void; onBack: () => void };
+type Props = { area: string | null; /** The station's name (D54). */ station?: string | null; onStation?: () => void; /** Missing while a job is open. */ onArea?: () => void; onSources?: () => void; view?: ViewKind; onView?: (v: ViewKind) => void; arrows?: boolean; onArrows?: (on: boolean) => void; topo?: boolean; onTopo?: (on: boolean) => void; look: Look; onLook: (l: Look) => void; marker: Marker; onMarker: (m: Marker) => void; truck?: Truck | null; onTruck?: (t: Truck | null) => void; onBack: () => void };
 
-export function SettingsScreen({ area, onArea, onSources = () => {}, view = 'ahead', onView = () => {}, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, look, onLook, marker, onMarker, truck = null, onTruck = () => {}, onBack }: Props) {
+export function SettingsScreen({ area, station = null, onStation = () => {}, onArea, onSources = () => {}, view = 'ahead', onView = () => {}, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, look, onLook, marker, onMarker, truck = null, onTruck = () => {}, onBack }: Props) {
   const { ui } = useLook();
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={ui.page}>
@@ -31,6 +31,14 @@ export function SettingsScreen({ area, onArea, onSources = () => {}, view = 'ahe
           </Pressable>
         ) : <Text style={ui.name}>{area ? nice(area) : 'Not set'}</Text>}
         <Text style={ui.small}>Addresses nearest your area are listed first. Kept on this phone.{onArea ? '' : ' Change it once this job is finished.'}</Text>
+      </View>
+
+      <View style={ui.section}>
+        <Text style={ui.h2}>Your station</Text>
+        <Pressable style={[ui.btn, s.choice]} onPress={onStation} accessibilityRole="button" accessibilityLabel={`Your station: ${station ?? 'not set'}. Change`}>
+          <Text style={ui.btnText}>{station ?? 'Not set'}</Text>
+        </Pressable>
+        <Text style={ui.small}>When the phone gives no position, the job map shows the way from here. Kept on this phone.</Text>
       </View>
 
       <View style={ui.section}>

@@ -76,6 +76,8 @@ Top to bottom:
 
 1. **Next turn.** A picture of the turn, the distance at 40, and the road at 22. Two turns close together show the second one small beside it.
 2. **The map**, tilted, turned the way the truck is going, with the route in azure and the job pin. Dragging it stops it following, and a Re-centre button appears.
+Since N22 (D46) the menu is on the strip, Stop is beside the time, and closures, hazards, limits and fords are marked on the map.
+
 Since N15 (D23, `docs/quiet-map.md`) the map has, instead of items 3 to 6 below: the wind box top left, with its age and any wind change in it; the stack of actions bottom left (Menu, Job page, Job map, Spoken turns, Wind arrows); and the location button bottom right (Re-centre, or Ahead / Overhead when on you). There is no small map, sound button, view switch, Job or More button. A warning on the way still shows in its strip, above the stack.
 
 3. **The wind**, bottom left (see Wind). A wind change sits on top of it as a solid warning.
@@ -93,7 +95,8 @@ Voice follows the old branch: the turn far out, then near, then warnings. A soun
 | Off the route | "Off the route. Finding a new way..." |
 | GPS lost for 10 seconds | An outlined warning: "No GPS. You may not be where this shows." The marker stops |
 | No route, or roads not on the phone | The job map, with "No directions from here" and a Google Maps button as the main action |
-| Location not allowed | The job map, with "Sizeup needs your location for directions" and an Allow button. Google Maps is beside it |
+| No position for 15 seconds, or only a rough one | The job map, with the way drawn from Your station: "From your station, not where you are", its time and distance, the first thing on the way, **Change start** and **Show the route**. Not spoken, and no truck shown. Directions take over when there is a position. No station set: **Choose a start** (D54) |
+| Location not allowed | The job map, with "Sizeup needs your location for directions" and an Allow button. Google Maps is beside it. The way from Your station shows here too (D54) |
 | Phone locked or app left | Directions pause. They pick up where the truck is on return |
 | Arrived | The job map opens by itself, once |
 
@@ -103,13 +106,15 @@ Decided while building step 3:
 
 - **Warnings say what the data says.** Vicmap gives a height limit, not whether it is a bridge, so it reads "Height limit 2.7 m in 800 m". Load limits, barriers and tracks closed for the season are treated the same way. When a second one is further on, it is in the small line: "then road closed in 3.2 km".
 - A limit belongs to the road it is on, so driving over a low underpass on another road says nothing.
-- The warning box keeps to the left of the truck and grows upwards.
-- **Go around it** shows on every warning. If there is no other way, it says "No other way found" and keeps the route.
+- The warning box keeps to the left of the truck and grows upwards. Where that would cover the wind and its change (a small phone, or a browser's bars), it goes in a band above the map instead. The layers list opens in two columns when one doesn't fit.
+- **Go around it** shows on every warning. If there is no other way, it says "No other way found" and keeps the route. A new route that still goes along the same bit of road counts as no other way.
+- A truck parked well off the road (a yard, a paddock) is shown where the phone is, and told the first turn once. A new way is found once it drives off the route, not while it hasn't reached it.
 - Going to the job map doesn't stop directions: they keep following and speaking until Finish job.
 - On arrival the turn says "At the job", or how far off the road the job is.
 - **Directions to the hydrant** go there in Sizeup. Directions on the job map then goes back to the job.
 - "Approximate" location is out by up to 2 km, so it counts as not allowed, and the words ask for the exact location.
 - With no position after 15 seconds: "No GPS yet. Directions start when there is one."
+- With only a rough one (over 75 m): "The phone only knows where it is to about 1.8 km. Directions start when it is closer." In a browser that stays silent, Sizeup asks again every few seconds, by Wi-Fi and phone towers when the GPS has nothing.
 - A route comes from the one district pack that holds the job. A truck more than 1 km outside it gets "No directions from here".
 - The voice is one that works on the phone, Australian first. The sound button is remembered.
 - Closures are asked for again every 5 minutes while directions are on. It is the one statewide file, so it says nothing about the job.
@@ -141,7 +146,7 @@ Decided while building step 2:
 
 - **More** is a button at the top right, beside the address, on both the job map and Check the point.
 - The wind is a still box at the top left until step 5. Warnings sit beside it, three at most, then "2 more". A tap on any of them opens More. If they reach the middle of the map, the job opens lower down so the pin is never covered.
-- Routing starts at the nearest road. For a job well off the road, "by road" can come out shorter than the straight line. The label and strip then give the straight line, and say so.
+- Routing starts at the nearest road. For a job well off the road, "by road" can come out shorter than the straight line. The label, the strip and the Job page then give the straight line, and say so. Hydrants within the same 10 seconds of driving are ranked nearest first.
 - With more than 600 hydrants in view, none are drawn and it says "Zoom in to see every hydrant".
 - Built in step 3: the bar shows time and distance once the phone knows where it is, with Google Maps beside the main button.
 
@@ -209,7 +214,7 @@ One list, in this order. Rows 60 high.
 
 Decided while building step 6:
 
-- Back on the job map brings up "Finish this job?" along the bottom, with Keep the job and Finish job. Back again keeps the job.
+- Back on the job map brings up "Finish this job?" along the bottom, with Keep the job and Finish job. Back again keeps the job. The browser's Back does the same. Reloading the page still loses the job, which is only ever in memory.
 - After Finish job, the address screen has a link, "How did that job go? (test group)", until the next job. It opens the same questions as under More. Only in the test build.
 - A hydrant under More gives "Directions to this hydrant", in Sizeup, in place of handing it to Google Maps.
 - "On the way" under More lists what the directions screen warns of on the route still ahead, only while directions run.

@@ -65,6 +65,14 @@ export function startZoom(job: Point, hydrant: Point | null, s: Size, drop = 0, 
   return Math.max(MIN_ZOOM, z);
 }
 
+/** The view that fits all of these on the screen, clear of `top` and `foot`, and no closer than `most`. */
+export function fitView(points: Point[], s: Size, top: number, foot: number, most = 16): View {
+  const at = points.map(world), xs = at.map((p) => p.x), ys = at.map((p) => p.y), side = 36;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const zoom = Math.min(most, Math.log2(Math.min(Math.max(40, s.w - side * 2) / Math.max(1e-12, x1 - x0), Math.max(40, s.h - top - foot) / Math.max(1e-12, y1 - y0)) / WORLD));
+  return { lat: latOf((y0 + y1) / 2 - (top - foot) / 2 / (WORLD * 2 ** zoom)), lon: ((x0 + x1) / 2) * 360 - 180, zoom };
+}
+
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
 export const LABEL_H = 48;

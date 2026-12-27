@@ -128,6 +128,13 @@ export function readPage(text: string): { text: string; assemble: boolean } | nu
   return { text: s, assemble: false };
 }
 
+/**
+ * A map book's page and square, "VICROADS 455 D3", "SVC 6432 B7" or "M 228 C5": Sizeup can't read one, and its
+ * letters must not be taken for a road ("D Road"). A page has its own cut in readPage.
+ */
+const MAP_REF = /\b(?:VIC\s?ROADS|MELWAYS?|MEL|SVC|MAP|M)\b\.?(?:\s+(?:MAP|REF|PAGE|P)\b\.?)*\s*\d{1,4}[\s,]+[A-Z]{1,2}\d{1,2}\b/gi;
+export const withoutMapRef = (text: string) => (readPage(text) ? text : text.replace(MAP_REF, ' ').replace(/[ \t]{2,}/g, ' ').trim());
+
 /** "CNR A RD/B RD SUBURB" -> "A RD & B RD SUBURB", and "A RD CNR B RD SUBURB" the same. */
 function corner(text: string): string {
   const m = /^(.*?)\b(?:cnr\b\.?|corner of\b|corner\b)\s*(.*)$/is.exec(text);
@@ -598,7 +605,7 @@ export function locate(idx: Index, text: string, near?: Pt): Match {
         }
         if (best) {
           const where = best.r.loc !== q.loc && best.x.loc !== q.loc && q.loc ? ` (in ${best.r.loc}, not ${q.loc})` : '';
-          return { level: 'cross street', point: best.p, label: `${label(best.r)} at ${best.x.name} ${best.x.type}`, how: tell(`Where the cross street meets the road${where}`), others: [] };
+          return { level: 'cross street', point: best.p, label: `${label(best.r).replace(/, [^,]*$/, '')} and ${best.x.name} ${best.x.type}, ${best.r.loc}`, how: tell(`Where the cross street meets the road${where}`), others: [] };
         }
       }
     }

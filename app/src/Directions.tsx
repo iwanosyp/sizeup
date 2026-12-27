@@ -21,9 +21,13 @@ import { BESIDE_STACK, LocationButton, MapStack, ROUND, type StackItem } from '.
 import { WindLayer } from './WindLayer.tsx';
 import { HotspotLayer } from './HotspotLayer.tsx';
 import { IncidentLayer } from './IncidentLayer.tsx';
+import type { RoadMark } from './roadMarks.ts';
+import { RoadMarksLayer } from './RoadMarksLayer.tsx';
 import type { IncidentFeed } from './incidents.ts';
 import type { HotspotFeed } from './hotspots.ts';
 import { You } from './You.tsx';
+import { MarkedWaterLayer } from './MarkedWater.tsx';
+import { useMarkedWater } from './markedWaterStore.ts';
 
 /** "8 min", "1 h 5 min" */
 export const minutes = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -61,30 +65,40 @@ type Props = {
   arrows?: boolean; onArrows?: (on: boolean) => void;
   /** The Topo switch (D36), in the stack. */
   topo?: boolean;
-  /** The actions, bottom left, the same as on the Job page (D33). */
+  /** Closures, hazards, limits and fords (N22), and the one tapped, whose words are in the bar below. */
+  marks?: RoadMark[]; mark?: string | null; onMark?: (id: string | null) => void;
+  /** The map's layers and controls, bottom left (D46). */
   stack: StackItem[];
   /** False while the Job page is over it. */
   shown?: boolean;
 };
 
+const NO_MARKS: RoadMark[] = [];
+
 /** Time and distance left, and the address and suburb, always there while directions run: nobody was made to check it. */
-export function DirectionsBar({ drive: d, title }: { drive: Drive; title: string }) {
+/** onStop ends directions and spoken turns; the job stays (D24). */
+export function DirectionsBar({ drive: d, title, onStop }: { drive: Drive; title: string; onStop: () => void }) {
   const { mode, ui } = useLook();
   const s = sheet(mode);
   return (
-    <View style={s.bar}>
-      {!d.progress!.arrived && <Text style={s.left} maxFontSizeMultiplier={1.2}>{left(d)}</Text>}
-      <Text style={ui.address} numberOfLines={2}>{title}</Text>
+    <View style={[s.bar, s.barRow]}>
+      <View style={[s.grow, s.barText]}>
+        {!d.progress!.arrived && <Text style={s.left} maxFontSizeMultiplier={1.2}>{left(d)}</Text>}
+        <Text style={ui.address} numberOfLines={2}>{title}</Text>
+      </View>
+      <Pressable style={[ui.btn, s.end]} onPress={onStop} accessibilityRole="button" accessibilityLabel="Stop directions"><Text style={ui.btnText}>Stop</Text></Pressable>
     </View>
   );
 }
 
-export function Directions({ drive: d, to, job, hydrants, blocks, forecast, windBusy, now, hotspots = null, incidents = null, marker, view = 'ahead', onView = () => {}, arrows = true, onArrows = () => {}, topo = false, stack, shown = true }: Props) {
+export function Directions({ drive: d, to, job, hydrants, blocks, forecast, windBusy, now, hotspots = null, incidents = null, marker, view = 'ahead', onView = () => {}, arrows = true, onArrows = () => {}, topo = false, marks = NO_MARKS, mark = null, onMark = () => {}, stack, shown = true }: Props) {
+  const marked = useMarkedWater();
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
   const { style, error } = useMapStyle(to, mode);
   const camera = useRef<CameraRef>(null);
   const [height, setHeight] = useState(0);
+  const markedAt = useRef(0); // a tap on a mark can also reach the map: that is not a tap away
   const [loaded, setLoaded] = useState(false);
   const [following, setFollowing] = useState(true);
   const [looking, setLooking] = useState<Point | null>(null); // where the map was left, once dragged
@@ -124,6 +138,31 @@ export function Directions({ drive: d, to, job, hydrants, blocks, forecast, wind
   );
   const step = d.step;
 
+  // The warning floats beside the truck where there is room under the wind. On a short screen (a small phone, or
+  // a browser's bars) it would cover the wind change, so it goes in a band above the map instead.
+  const [room, setRoom] = useState(0);
+  const [upperH, setUpperH] = useState(0);
+  const [lowerH, setLowerH] = useState(0);
+  const warning = next ? `${next.id}|${after?.id}|${room}|${upperH}` : '';
+  const [tight, setTight] = useState(''); // the warning that didn't fit
+  useEffect(() => { if (warning && room && lowerH && 12 + upperH + 8 + lowerH + ABOVE_STACK > room) setTight(warning); }, [warning, room, upperH, lowerH]);
+  const band = !!next && tight === warning;
+  const crowded = band && height > 0 && height < 12 + upperH + 8 + ABOVE_STACK; // the wind and the stack side by side
+  const went = next ? d.around(next.off) : null;
+  const words = next && (
+    <>
+      <Text style={ui.stopText}>{whole(blockText(next, p.along))}</Text>
+      {!!next.detail && <Text style={ui.stopDetail}>{next.detail}</Text>}
+      {!!next.keep && <Text style={ui.stopDetail}>{whole(`${next.keep}. ${went === 'finding' ? 'Finding another way...' : 'No other way found.'}`)}</Text>}
+      {!!small(next) && <Text style={ui.stopDetail}>{whole(small(next))}</Text>}
+    </>
+  );
+  const goAround = next && (
+    <Pressable style={[s.around, band && s.aroundBand]} onPress={() => d.goAround(next.off)} disabled={went === 'finding'} accessibilityRole="button">
+      <Text style={s.aroundText}>{went === 'finding' ? 'Finding another way...' : went === 'none' ? 'No other way found' : 'Go around it'}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={{ flex: 1 }}>
       {off ? top('Off the route. Finding a new way', null, <><ActivityIndicator color={c.ink} size="large" /><Text style={[s.road, s.grow]}>Off the route. Finding a new way...</Text></>)
@@ -140,9 +179,11 @@ export function Directions({ drive: d, to, job, hydrants, blocks, forecast, wind
           </>
         ))}
 
+      <View style={{ flex: 1 }} testID="directions-room" onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+      {band && <View style={s.band} testID="warning-band"><View style={[s.grow, { gap: 2 }]}>{words}</View>{goAround}</View>}
       <View style={s.map} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
         {error ? <Text style={s.msg}>The offline map did not load: {error}</Text> : !style ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} /> : (
-          <Map key={mode} style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution={false} compass={false}
+          <Map key={mode} style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution={false} compass={false} onPress={() => { if (mark && Date.now() - markedAt.current > 300) onMark(null); }}
             onDidFinishLoadingMap={() => setLoaded(true)}
             onRegionWillChange={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { if (e.nativeEvent.userInteraction) { setTouched((n) => n + 1); setTurned(e.nativeEvent.bearing); setFollowing(false); } }}
             onRegionIsChanging={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { bearingTo.current?.(e.nativeEvent.bearing); if (e.nativeEvent.userInteraction) { setTurned(e.nativeEvent.bearing); setFollowing(false); } }}
@@ -162,6 +203,9 @@ export function Directions({ drive: d, to, job, hydrants, blocks, forecast, wind
             <WindLayer on={arrows} f={forecast} now={now} anchor={job} centre={following || !looking ? you.point : looking} zoom={following || !looking ? zoom : looked} reach={Math.max(600, height * 2.2)} under={UNDER} />
             <HotspotLayer feed={hotspots} now={now} under={UNDER} />
             <IncidentLayer feed={incidents} under={UNDER} />
+            <RoadMarksLayer marks={marks} picked={mark} under={UNDER} onPick={(id) => { markedAt.current = Date.now(); onMark(id); }} />
+            {/* Water the crew marked on a deployment, crossed out (N17). */}
+            <MarkedWaterLayer notes={marked} />
             <Marker id="to" lngLat={[to.lon, to.lat]} anchor="bottom"><Pin /></Marker>
             {!following && <Marker id="you" lngLat={[you.point.lon, you.point.lat]}><You marker={marker} turn={you.heading === null ? null : you.heading - turned} /></Marker>}
           </Map>
@@ -172,7 +216,7 @@ export function Directions({ drive: d, to, job, hydrants, blocks, forecast, wind
           <View pointerEvents="none" style={[s.you, { top: height * at - 26 }]}><Following marker={marker} heading={you.heading} facing={facing} sink={bearingTo} /></View>
         )}
 
-        <View pointerEvents="box-none" style={s.upper}>
+        <View pointerEvents="box-none" style={[s.upper, crowded && { left: BESIDE_STACK.left }]} onLayout={(e) => setUpperH(e.nativeEvent.layout.height)}>
           <WindBox f={forecast} busy={windBusy} now={now} bearing={following ? facing : turned} arrows={arrows} full onPress={() => onArrows(!arrows)} />
           <View style={s.grow} pointerEvents="none">
             {d.lost && !p.arrived && <View style={s.back}><Warning>No GPS. You may not be where this shows.</Warning></View>}
@@ -181,27 +225,23 @@ export function Directions({ drive: d, to, job, hydrants, blocks, forecast, wind
         </View>
 
         {/* A warning on the way stays out of the stack, just above it. */}
-        {next && (
+        {next && !band && (
           <View pointerEvents="box-none" style={s.lower}>
-            <View style={s.stop}>
-              <Text style={ui.stopText}>{whole(blockText(next, p.along))}</Text>
-              {!!next.detail && <Text style={ui.stopDetail}>{next.detail}</Text>}
-              {!!next.keep && <Text style={ui.stopDetail}>{whole(`${next.keep}. ${d.around === 'finding' ? 'Finding another way...' : 'No other way found.'}`)}</Text>}
-              {!!small(next) && <Text style={ui.stopDetail}>{whole(small(next))}</Text>}
-              <Pressable style={s.around} onPress={() => d.goAround(next.off)} disabled={d.around === 'finding'} accessibilityRole="button">
-                <Text style={s.aroundText}>{d.around === 'finding' ? 'Finding another way...' : d.around === 'none' ? 'No other way found' : 'Go around it'}</Text>
-              </Pressable>
-            </View>
+            <View style={s.stop} onLayout={(e) => setLowerH(e.nativeEvent.layout.height)}>{words}{goAround}</View>
           </View>
         )}
-        {style && <MapCredit style={BESIDE_STACK} touched={touched} />}
-        <MapStack items={stack} shown={shown} />
+        {style && <MapCredit style={crowded ? { ...BESIDE_STACK, left: undefined, right: 12 + ROUND + 8 } : BESIDE_STACK} touched={touched + (crowded ? 1 : 0)} />}
         <LocationButton next={!following ? 'centre' : over ? 'ahead' : 'overhead'} onPress={() => { if (!following) setFollowing(true); else onView(over ? 'ahead' : 'overhead'); }} />
+      </View>
+      <MapStack items={stack} shown={shown} />
       </View>
 
     </View>
   );
 }
+
+/** The stack's button, and the space above and below it. */
+const ABOVE_STACK = 12 + ROUND + 12;
 
 const sheet = themed((c) => StyleSheet.create({
   grow: { flex: 1 },
@@ -217,9 +257,14 @@ const sheet = themed((c) => StyleSheet.create({
   // Above the stack, kept to the left, off the marker in the middle.
   lower: { position: 'absolute', left: 12, right: 12, bottom: 12 + ROUND + 12, alignItems: 'flex-start' },
   stop: { maxWidth: '41%', backgroundColor: c.magenta, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
+  band: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.magenta, paddingHorizontal: 16, paddingVertical: 8 },
+  aroundBand: { maxWidth: '40%', paddingHorizontal: 10 },
   around: { minHeight: 48, borderWidth: 2, borderColor: c.white, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   aroundText: { color: c.white, fontFamily: font.bold, fontSize: 17, textAlign: 'center' },
   bar: { backgroundColor: c.page, borderTopWidth: 1, borderTopColor: c.rule, paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  barText: { gap: 10 },
+  end: { minHeight: 56, minWidth: 84, justifyContent: 'center' },
   left: { color: c.ink, fontFamily: font.bold, fontSize: 28, lineHeight: 34 },
 }));
 

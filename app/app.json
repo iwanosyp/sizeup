@@ -75,7 +75,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sizeup uses your location for directions, only while a job is open."
+          "locationWhenInUsePermission": "Sizeup uses your location for directions while a job is open, and to show the truck while a deployment is open, only while it is on the screen."
         }
       ]
     ],

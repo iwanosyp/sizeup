@@ -60,6 +60,7 @@ It sets up its own tools in `~/sizeup-weekly` the first time, and writes one lin
 
 - `bash packs/weekly.sh 07 14`: only those districts.
 - `DRY=1`: build and compare, upload nothing, keep the files.
+- `python state.py OUT` joins the districts' zoomed-out tiles into the map of the whole state carried in the app (`app/README.md`, Build). After a `FULL=1` run of every district, build it again.
 - `FULL=1`: rebuild the basemap and topo too, for a new Protomaps build or new contours.
 
 Every upload leaves the old hashed files in the bucket; deleting the ones no manifest names is by

@@ -1,6 +1,6 @@
 # N17: strike team marks, the plan
 
-Status: plan, 25 Dec 2026. Nothing built. Idea and reasons: `docs/strike-team.md`. Mock-up: `docs/mockups/strike-team.html`. Decisions: D25 to D30.
+Status: planned 25 Dec 2026. All five steps built 26 and 27 Dec 2026: 1 (saving), 2 (the deployment map), 3 (marks), 4 (empty water) and 5 (grid references). Water is marked from the deployment map; a job's water list shows the count left out but has no Empty button. Steps 1 to 4 can go to Alex's phone before step 5. Find a place is the address screen, titled Find a place, with grid references read only while a deployment is open; outside one, six digits are searched as an address as before. Idea and reasons: `docs/strike-team.md`. Mock-up: `docs/mockups/strike-team.html`. Decisions: D25 to D30.
 
 ## Goal
 
@@ -24,13 +24,15 @@ No new dependency, data source or outside host is needed.
 
 ## How it behaves
 
-**One deployment at a time.** Start it from the address screen's Menu. While one is open, Sizeup opens on its map. End deployment is in the map's stack, asks first, then deletes the file.
+**One deployment at a time.** Start it from the address screen's Menu. While one is open, Sizeup opens on its map. Finish deployment is last in the menu, which is three bars on the strip along the bottom as on a job (D46), asks first, then moves it to Past deployments on the phone (N24, D51, `docs/deployment-history.md`). One with nothing marked isn't kept.
 
 **A job opens on top.** A page, a link or directions to a place opens as a normal job. Finish job goes back to the deployment. The deployment is never closed or changed by a job. Page data still isn't saved (G5, D27).
 
 **Topo (D36).** Always on, on the deployment map, with no switch. A job opened on top follows the member's own Topo switch.
 
 **Location.** Used while a deployment or a job is open and Sizeup is on the screen, and once on the address screen as now (D29), never in the background or logged. It is never sent, except the rounded area for the forecast below. What is saved is where a mark is, only when the crew makes one.
+
+**Closures, hazards, limits and fords (D47).** Drawn as on a job, with the closed length along its road, a count near the truck with Show all, and the same two switches in the layers button. They are DTP's and Vicmap's, never the crew's own marks, so they keep their own signs and always say their source. When closures are over 3 hours old, or there is no road data for the place, the map says they are not loaded.
 
 **Wind, incidents and hotspots (D30).** All three show on the deployment map, as on a job's. For the forecast, Open-Meteo is sent the area of the Staging mark, or of the truck if there is none, rounded to about 10 km. This is a new way for data to leave the phone, and goes on Sources and about in the same step. CFA's incidents and the hotspots are asked for the whole state, with nothing about the crew. With no signal, each shows what was last read, with its age.
 
@@ -42,7 +44,7 @@ No new dependency, data source or outside host is needed.
 
 **Age.** Fire marks turn to an outline at 10 minutes, others at an hour. Ages are worked out from the phone's clock when shown. If the clock has gone backwards, only the time shows, never a made-up age.
 
-**Crowding.** When tags would overlap, the newest keeps its words and the others show their icon only. Every mark can be tapped for its full words, Move and Remove. None is ever hidden.
+**Crowding.** When tags would overlap, the newest keeps its words and the others show their icon only. One right behind another's tag goes in that tag as an icon (three, then "+2"); tapping the tag lists each under "Also here". Every mark can be opened for its full words, Move and Remove. None is ever hidden, by another mark or by the water on the map.
 
 **Water.** Empty and Can't use are kept against the water point's Vicmap ID. The point is crossed out on every map, and left out of the nearest lists on any job opened during the deployment, which say "2 you marked empty, not listed". Marks end with the deployment.
 
@@ -68,7 +70,7 @@ One field takes all three, and says how it read what was typed.
 
 ## What is saved
 
-One file on the phone, `deployment.json`: a version number, when it started, the marks (kind, point, time, at the truck or placed) and the water notes (Vicmap ID, point, state, time). Nothing else.
+One file on the phone, `deployment.json`: a version number, when it started, the marks (kind, point, time, at the truck or placed) and the water notes (Vicmap ID, point, state, time). Since N24 step 1 it also keeps each mark and note as it was before it was moved, replaced or removed, with when and why. Undo leaves none. Nothing else.
 
 - Written after every change, to a second file that then replaces the first, so a flat battery mid-write can't leave half a file. The one before is kept.
 - **If the file can't be read, Sizeup says so and uses the one before.** It never quietly starts again, as settings do now.

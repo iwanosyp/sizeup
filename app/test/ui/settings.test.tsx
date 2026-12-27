@@ -39,6 +39,14 @@ test('D21: Wind arrows are on unless switched off, and Settings switches them', 
   expect(screen.getByText(/not the wind at the fire/)).toBeTruthy();
 });
 
+test('D54: no station by default; a kept one comes back, and a broken or interstate one is dropped', async () => {
+  const kept = async (station: unknown) => { await new File(Paths.document, 'settings.json').write(JSON.stringify({ station })); return (await loadSettings()).station; };
+  expect(await kept(undefined)).toBeNull();
+  const st = { name: '1 Made Up Street, Drysdale', point: { lat: -38.17, lon: 144.57 } };
+  expect(await kept(st)).toEqual(st);
+  for (const bad of ['x', { name: 'A' }, { name: 'A', point: { lat: 'x', lon: 1 } }, { name: 'A', point: { lat: -33.86, lon: 151.2 } }]) expect(await kept(bad)).toBeNull();
+});
+
 test('D18: no truck by default; a kept truck comes back, and a broken one is dropped', async () => {
   await new File(Paths.document, 'settings.json').write(JSON.stringify({ area: null }));
   expect((await loadSettings()).truck).toBeNull();

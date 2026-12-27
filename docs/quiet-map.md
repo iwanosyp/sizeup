@@ -1,5 +1,7 @@
 # N15: a quieter map, one stack of actions
 
+Changed since by D46 (N22): the menu is three bars on the strip, the stack holds only map layers and controls and isn't on the Job page, Finish job is in the menu and Stop directions is beside the time.
+
 Changed since by D33 (N19): Drive is now Map, the switch is a strip at the bottom, and the Job page has the same stack as the job map.
 
 Status: all three steps built, 25 Dec 2026, on the branch; not on `main` or a phone. From Alex's screen recording of the N13 and N14 test build. Chosen by Alex from `docs/mockups/n15.html`: P1 (D23).

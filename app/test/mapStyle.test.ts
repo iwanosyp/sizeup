@@ -54,3 +54,8 @@ test('what Sizeup draws on top stands out from the land: wind streaks, hydrants,
 test('night and day have the same layers, in the same order', () => {
   assert.deepEqual(night.layers.map((l) => l.id), day.layers.map((l) => l.id));
 });
+
+test('no map is not drawn as sea, and the road number signs, which are white, have dark numbers', () => {
+  assert.notEqual(colour('background', 'background-color'), colour('water', 'fill-color'));
+  for (const st of [night, day]) assert.ok(ratio(st.layers.find((l) => l.id === 'roads_shields')!.paint!['text-color'] as string, '#ffffff') > 4.5);
+});

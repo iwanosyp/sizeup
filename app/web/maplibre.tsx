@@ -202,7 +202,7 @@ export function Layer(p: LayerProps) {
 }
 
 type Anchor = 'center' | 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-export function Marker({ lngLat, anchor = 'center', offset, children }: { id?: string; lngLat: [number, number]; anchor?: Anchor; offset?: [number, number]; onPress?: () => void; children?: ReactNode }) {
+export function Marker({ lngLat, anchor = 'center', offset, style, children }: { id?: string; lngLat: [number, number]; anchor?: Anchor; offset?: [number, number]; style?: { zIndex?: number }; onPress?: () => void; children?: ReactNode }) {
   const { map } = useMap();
   const [el] = useState(() => { const d = document.createElement('div'); d.className = 'sz-marker'; return d; });
   const mk = useRef<GL.Marker | null>(null);
@@ -212,6 +212,7 @@ export function Marker({ lngLat, anchor = 'center', offset, children }: { id?: s
   }, [anchor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { mk.current?.setLngLat(lngLat); }, [lngLat[0], lngLat[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (offset) mk.current?.setOffset(offset); }, [offset?.[0], offset?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { el.style.zIndex = style?.zIndex ? String(style.zIndex) : ''; }, [el, style?.zIndex]);
   return createPortal(children, el);
 }
 

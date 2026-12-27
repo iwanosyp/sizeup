@@ -150,3 +150,17 @@ test('every arrow points the way its words say', () => {
   for (const t of ['right', 'slight right', 'sharp right', 'u-turn', 'roundabout'] as const) { const p = tip(turnPath(t)); assert.ok(p.out[0] > p.in[0], t); }
   assert.equal(tip(turnPath('straight')).out[0], 24);
 });
+
+test('parked well off the road: it waits, joins when it gets there, and finds a new way if it goes elsewhere', () => {
+  const r = get(13), [a, b] = r.points, t0 = 1000;
+  const L = Math.hypot((b.lat - a.lat) * 110540, (b.lon - a.lon) * 87000), side = (m: number) => ({ lat: a.lat + ((b.lon - a.lon) * 87000 / L) * m / 110540, lon: a.lon - ((b.lat - a.lat) * 110540 / L) * m / 87000 });
+  const fix = (point: { lat: number; lon: number }, s: number, speed = 0) => ({ ...pretend(r, 1, t0 + s * 1000), point, speed, heading: null, accuracy: 5 });
+  const yard = side(80);
+  let p = begin(r, t0, yard);
+  assert.ok(p.away);
+  for (let s = 1; s < 60; s++) { p = follow(r, p, fix(yard, s)); assert.ok(!p.offRoute && !p.say, `second ${s}`); }
+  const joined = follow(r, p, fix(side(5), 61, 5));
+  assert.ok(!joined.away && !joined.from && !joined.offRoute);
+  for (let s = 61; s < 66; s++) p = follow(r, p, fix(side(80 + (s - 58) * 20), s, 15));
+  assert.ok(p.offRoute, 'driven off the other way');
+});

@@ -142,7 +142,7 @@ function dms(text: string): Point | null {
 
 /** Decimal coordinates anywhere in text, such as "-38.17344, 144.57071". */
 function decimals(text: string): { point: Point; note?: string } | null {
-  const re = /(?<![\d.])([-+]?\d{1,2}\.\d{3,})\s*(?:°\s*([NS]))?\s*[,\s]\s*([-+]?\d{1,3}\.\d{3,})\s*(?:°\s*([EW]))?(?![\d.])/gi;
+  const re = /(?<![\d.])([-+]?\d{1,2}\.\d{3,})\s*(?:°?\s*([NS])\b)?\s*[,\s]\s*([-+]?\d{1,3}\.\d{3,})\s*(?:°?\s*([EW])\b)?(?![\d.])/gi;
   for (const m of text.matchAll(re)) {
     let lat = parseFloat(m[1]), lon = parseFloat(m[3]);
     if (m[2] && /s/i.test(m[2])) lat = -Math.abs(lat);
@@ -155,6 +155,14 @@ function decimals(text: string): { point: Point; note?: string } | null {
     return { point: round({ lat, lon }) };
   }
   return null;
+}
+
+/** Coordinates in or near Victoria with too few decimal places to be a place, typed alone: how far out they could be. Never used as the point. */
+export function tooCoarse(text: string): string | null {
+  const m = /^\s*(-?\d{2}(?:\.(\d+))?)\s*(?:°?\s*S)?\s*[,\s]\s*(1\d{2}(?:\.(\d+))?)\s*(?:°?\s*E)?\s*$/i.exec(text);
+  if (!m || (!m[2] && !m[4]) || !inVictoria({ lat: -Math.abs(parseFloat(m[1])), lon: parseFloat(m[3]) })) return null;
+  const places = Math.min(m[2]?.length ?? 0, m[4]?.length ?? 0);
+  return places >= 3 ? null : ['about 100 km', 'about 10 km', 'about 1 km'][places];
 }
 
 /** Everything Sizeup can be handed, in order of how exact it is. */

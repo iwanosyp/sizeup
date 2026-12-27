@@ -26,8 +26,8 @@ test('roads: the access road, then what to know and closures, a closure in magen
   assert.equal(none.big, 'High Street, sealed');
   assert.equal(none.small, '1 to know within 2 km · No closures within 15 km, read 5 min ago');
   assert.equal(none.stop, null);
-  const shut = roadsLine(sum, [{ metres: 2100 } as never, { metres: 9000 } as never], NOW, null, NOW);
-  assert.equal(shut.stop, '2 closures, nearest 2.1 km');
+  const shut = roadsLine(sum, [{ metres: 2100, impact: 'Changed conditions' } as never, { metres: 9000, impact: 'Road closed' } as never], NOW, null, NOW);
+  assert.equal(shut.stop, '1 closed, 1 hazard, nearest 2.1 km'); // as the map counts them
   assert.equal(roadsLine(null, null, null, 'Closures need signal', NOW).small, 'Closures need signal');
 });
 

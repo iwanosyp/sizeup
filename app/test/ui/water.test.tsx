@@ -179,3 +179,25 @@ test('the dotted line follows the road, is left off for a hydrant close by, and 
   expect(lines[0].id).toBe(b.id); // whose way it is, though the first one failed
   expect(lines[0].line).toHaveLength(2);
 });
+
+test('water marked on a deployment is left out before ranking, the lists stay full, and each says how many (N17)', async () => {
+  const p = (e: number, n: number) => at(e, n);
+  const marked = [
+    { id: 1, kind: 'hydrant' as const, point: p(80, 0), state: 'empty' as const, at: 0 },
+    { id: 5, kind: 'dam' as const, point: p(300, 300), state: 'cant-use' as const, at: 0 },
+    { id: 2, kind: 'dam' as const, point: p(0, 150), state: 'empty' as const, at: 0 }, // a dam 2, not hydrant 2
+  ];
+  const r = await findWater(job, WATER, engine(), 'x', undefined, () => true, marked);
+  assert(r.hydrants.map((w) => w.id), [2, 3, 4]);
+  assert(r.mapped.map((w) => w.id), [6]);
+  expect(r.left).toEqual({ hydrants: 1, mapped: 1 });
+  await render(<Water state={{ result: r, busy: false, problem: null, source: 'x' }} showMapped onDirections={() => {}} />);
+  expect(screen.getByTestId('left-hydrants').props.children).toBe("1 you marked empty or can't use, not listed");
+  expect(screen.getByTestId('left-mapped').props.children).toBe("1 you marked empty or can't use, not listed");
+  // No deployment: nothing left out, and no line.
+  const plain = await findWater(job, WATER, engine(), 'x');
+  expect(plain.left).toBeUndefined();
+  expect(plain.hydrants[0].id).toBe(1);
+});
+
+function assert(got: number[], want: number[]) { expect(got).toEqual(want); }

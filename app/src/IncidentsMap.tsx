@@ -25,7 +25,7 @@ const LISTED = 30;
 export function IncidentsMap({ job, now, state, onBack }: { job: Point; now: number; state: IncidentsState; onBack: () => void }) {
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
-  const { style, error } = useMapStyle(job, mode);
+  const { style, error } = useMapStyle(job, mode, true);
   const camera = useRef<CameraRef>(null);
   const win = useWindowDimensions();
   const [size, setSize] = useState<Size>({ w: win.width, h: Math.round(win.height * 0.45) });
@@ -73,7 +73,7 @@ export function IncidentsMap({ job, now, state, onBack }: { job: Point; now: num
         )}
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={ui.page}>
-        {feed && !shown.length && <Text style={ui.body}>No incidents in the CFA feed near here.</Text>}
+        {feed && !shown.length && <Text style={ui.body}>No incidents in the CFA feed in this view.</Text>}
         {shown.slice(0, LISTED).map((i) => {
           const w = incidentWords(i, job, now);
           return (

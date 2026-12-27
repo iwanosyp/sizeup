@@ -32,7 +32,8 @@ const night = flavour('dark', [
   [/^(sand|beach)$/, '#3b3b3d'],
   [/^(runway|pier)$/, '#4a4d52'],
 ], {
-  earth: '#2e3134', background: '#2f6f8c', water: '#2f6f8c', buildings: '#383b3f', railway: '#16181b',
+  // Where there is no map the ground is near black, not the blue of the sea, which is drawn as water.
+  earth: '#2e3134', background: '#070707', water: '#2f6f8c', buildings: '#383b3f', railway: '#16181b',
   roads_label_minor: '#e4e6e8', roads_label_major: '#eeeeee',
   subplace_label: '#e4e6e8', city_label: '#ffffff', state_label: '#c8cbcf', country_label: '#c8cbcf',
   address_label: '#c8cbcf', ocean_label: '#a9c7d4',
@@ -67,5 +68,7 @@ for (const [file, f] of [['style.json', night], ['style-day.json', day]]) {
   // The app's font folders have no spaces in their names.
   const made = JSON.parse(JSON.stringify(layers('protomaps', f, { lang: 'en' })).replace(/Noto Sans (Regular|Medium|Italic)/g, 'NotoSans$1'));
   places(made);
+  // The road number signs are white in both looks, so their numbers are dark in both.
+  made.find((l) => l.id === 'roads_shields').paint['text-color'] = '#262626';
   writeFileSync(new URL(file, dir), JSON.stringify({ ...base, layers: made }));
 }

@@ -2,7 +2,8 @@
 // height and load limits, fords, gates, barriers and tracks closed for the season. The route
 // is made from the same Vicmap lines as the roads, so it lies right on top of them. Pure.
 import type { Point } from '../location.ts';
-import { type Closure, type ClosureSnapshot, dayLabel, decodeLine, LOW_M, type Road, seasonallyClosed, type Spot } from '../roads.ts';
+import { current, type Closure, type ClosureSnapshot, dayLabel, decodeLine, LOW_M, type Road, seasonallyClosed, type Spot } from '../roads.ts';
+import { snap } from './follow.ts';
 import { metresBetween, offset, type Route, sayDistance, showDistance } from './route.ts';
 import { tooMuch, type Truck } from '../truck.ts';
 
@@ -83,7 +84,7 @@ function closuresOn(route: Route, items: Closure[]): Block[] {
   const [s, n, w, e] = [Math.min(...lats) - m, Math.max(...lats) + m, Math.min(...lons) - m, Math.max(...lons) + m];
   const out: Block[] = [];
   for (const c of items) {
-    if (c.status === 'Inactive' || !c.at.length) continue;
+    if (!current(c) || !c.at.length) continue;
     const x = c.at.map((p) => p[0]), y = c.at.map((p) => p[1]);
     if (Math.max(...y) < s || Math.min(...y) > n || Math.max(...x) < w || Math.min(...x) > e) continue;
     const line = lineOf(c.at), len = line.along[line.along.length - 1];
@@ -135,6 +136,17 @@ export function blocksOn(route: Route, roads: Road[], spots: Spot[], snap: Closu
     if (same) same.off.push(...b.off); else once.push(b);
   }
   return once;
+}
+
+/** The same points, on the route itself where it runs past them: a reported point can sit nearer a side road, and the router would keep off that instead. */
+export const onRoute = (route: Route, off: Point[]): Point[] => off.map((p) => { const h = snap(route, p); return h && h.d <= CLOSURE_M ? h.at : p; });
+
+/** Does a new route still go the old one's way past what it was asked to keep off? Crossing that road is not going along it. */
+export function sameWay(was: Route, now: Route, off: Point[]): boolean {
+  const hits = off.map((p) => snap(was, p)).filter((h) => h !== null && h.d <= CLOSURE_M);
+  // snap's bearing is from north; place wants the angle from east.
+  const still = hits.filter((h) => place(now, h!.at, ROAD_M, ((90 - h!.bearing) * Math.PI) / 180, 25) !== null);
+  return hits.length > 0 && still.length * 2 >= hits.length;
 }
 
 /** Still ahead, or only just passed. */

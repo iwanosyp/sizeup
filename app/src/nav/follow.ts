@@ -24,6 +24,10 @@ export type Progress = {
   /** Fixes in a row that were off the route, and when the first was. */
   offCount: number; offSince: number | null;
   offRoute: boolean;
+  /** Where the truck was when this route was found, until it is first on it: a yard or a paddock can be well off the road. */
+  from: Point | null;
+  /** Not on the route yet, and too far off it to be drawn there. */
+  away: boolean;
   t: number;
   /** What has been said: "3:far", "3:near". */
   said: string[];
@@ -68,14 +72,15 @@ function secsAt(r: Route, along: number): number {
 
 export const angle = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-export function begin(r: Route, t: number): Progress {
-  const s = snap(r, r.points[0])!;
-  return finish(r, { ...s, along: 0 }, null, t, 0, r.depart);
+/** from: where the truck is, which can be some way from the road the route starts on. */
+export function begin(r: Route, t: number, from: Point | null = null): Progress {
+  const s = snap(r, r.points[0])!, p = finish(r, { ...s, along: 0 }, null, t, 0, r.depart);
+  return from && metresBetween(from, r.points[0]) > OFF_M ? { ...p, from, away: true } : p;
 }
 
 /** The same place on the route, with everything to say again: directions were just turned on. */
 export function again(r: Route, p: Progress, t: number): Progress {
-  return finish(r, { along: p.along, at: p.at, bearing: p.bearing, d: 0 }, { ...p, said: [], arrived: false }, t, 0, p.along < 50 ? r.depart : null);
+  return { ...finish(r, { along: p.along, at: p.at, bearing: p.bearing, d: 0 }, { ...p, said: [], arrived: false }, t, 0, p.along < 50 ? r.depart : null), from: p.from, away: p.away };
 }
 
 function finish(r: Route, h: Hit, prev: Progress | null, t: number, speed: number, first: string | null = null): Progress {
@@ -105,7 +110,7 @@ function finish(r: Route, h: Hit, prev: Progress | null, t: number, speed: numbe
   }
   return {
     along: h.along, at: h.at, bearing: h.bearing, next, toNext, metresLeft, secsLeft: Math.max(0, r.time - secsAt(r, h.along)),
-    arrived, offCount: 0, offSince: null, offRoute: false, t, said, say,
+    arrived, offCount: 0, offSince: null, offRoute: false, from: null, away: false, t, said, say,
   };
 }
 
@@ -118,6 +123,11 @@ export function follow(r: Route, prev: Progress, fix: Fix): Progress {
   const h = snap(r, fix.point, prev.along - 60, prev.along + 200 + Math.max(speed, 15) * dt * 1.5);
   const allowed = OFF_M + Math.min(fix.accuracy, 40);
   const wrongWay = !!h && speed > 4 && fix.heading !== null && angle(fix.heading, h.bearing) > 120;
+  // Still where the route was found, off the road: it hasn't left the route, it hasn't got to it. Once it
+  // moves off some other way, a new route is found from there.
+  if (prev.from && (!h || h.d > allowed) && metresBetween(prev.from, fix.point) <= allowed) {
+    return { ...prev, offCount: 0, offSince: null, offRoute: false, away: true, say: null };
+  }
   if (!h || h.d > allowed || wrongWay) {
     const offCount = prev.offCount + 1, offSince = prev.offSince ?? fix.t;
     return { ...prev, offCount, offSince, offRoute: offCount >= 3 && fix.t - offSince >= 2000, say: null };

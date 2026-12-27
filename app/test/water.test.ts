@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearing, boxAround, byRoad, describe, dist, metresBetween, nearest, type Ranked, TIME_FACTOR, verifiedText, type WaterPoint, withRoads } from '../src/water.ts';
+import { bearing, boxAround, byRoad, describe, dist, metresBetween, metresTo, nearest, type Ranked, roadOf, TIME_FACTOR, verifiedText, type WaterPoint, withRoads } from '../src/water.ts';
 
 const job = { lat: -38.2, lon: 144.5 };
 const at = (east: number, north: number) => ({ lat: job.lat + north / 111320, lon: job.lon + east / (111320 * Math.cos((job.lat * Math.PI) / 180)) });
@@ -46,4 +46,15 @@ test('the words on the card', () => {
   assert.equal(describe({ ...w, road: null }), '600 m NE in a straight line');
   assert.equal(verifiedText('2026-08-14'), 'Listed by the water corporation, checked Aug 2026');
   assert.equal(verifiedText(null), null);
+});
+
+test('one distance everywhere: by road unless that is shorter than the straight line; near-equal times put the nearer first', () => {
+  const w = (id: number, line: number, metres: number, seconds: number): Ranked => ({ ...hyd(id, 0, line), line, bearing: 135, road: { metres, seconds } });
+  const paddock = w(1, 50, 40, 5);
+  assert.equal(roadOf(paddock), null);
+  assert.equal(describe(paddock), '50 m SE in a straight line');
+  assert.equal(metresTo(w(2, 60, 80, 12)), 80);
+  // Real drive times at one corner: 80 m came before 50 m, by a second or two.
+  assert.deepEqual(byRoad([w(2, 60, 80, 11), w(3, 30, 50, 14), w(4, 100, 300, 31)]).map((x) => x.id), [3, 2, 4]);
+  assert.deepEqual(byRoad([w(5, 100, 900, 60), w(6, 800, 1000, 45)]).map((x) => x.id), [6, 5], 'a real difference in time still decides');
 });

@@ -19,9 +19,10 @@ const toFix = (l: Location.LocationObject): Fix => ({
   speed: known(l.coords.speed), heading: known(l.coords.heading),
 });
 
-export async function watch(on: (f: Fix) => void): Promise<() => void> {
+/** `failed`: the phone or browser stopped giving positions, because location was turned off, say. */
+export async function watch(on: (f: Fix) => void, failed: () => void): Promise<() => void> {
   const sub = await Location.watchPositionAsync(
-    { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (l) => on(toFix(l)));
+    { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (l) => on(toFix(l)), failed);
   return () => sub.remove();
 }
 

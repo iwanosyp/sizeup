@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { type MapSource, mapSource, mapStyle } from './basemap';
+import { type MapSource, mapSource, mapStyle, stateStyle } from './basemap';
 import { onPacksChanged } from './packStore.ts';
+import { label } from './packs.ts';
 import type { Point } from './location.ts';
 import { font, type Mode, themed } from './theme.ts';
 import { useLook } from './ui.tsx';
@@ -12,10 +13,13 @@ import { useLook } from './ui.tsx';
 let styles: Record<string, object> = {};
 onPacksChanged(() => { styles = {}; });
 
-/** The offline map style for a point, from the pack that holds it. */
-export function useMapStyle(point: Point | null, mode: Mode) {
+/** In the browser the state map is fetched the first time: with poor signal, the district's map alone after this long. */
+const STATE_WAIT_MS = 6000;
+
+/** The offline map style for a point, from the pack that holds it. `state`: with the rest of Victoria round it. */
+export function useMapStyle(point: Point | null, mode: Mode, state = false) {
   const [src, setSrc] = useState<MapSource | null>(null);
-  const [style, setStyle] = useState<object | null>(null);
+  const [got, setGot] = useState<{ mode: Mode; style: object } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gen, setGen] = useState(0);
   useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
@@ -24,16 +28,21 @@ export function useMapStyle(point: Point | null, mode: Mode) {
     let live = true;
     (async () => {
       const m = await mapSource(point);
-      const key = `${m.key}:${mode}`;
-      const st = styles[key] ?? await mapStyle(m, mode);
-      styles[key] = st;
-      if (live) { setSrc(m); setStyle(st); setError(null); }
+      const key = `${m.key}:${mode}${state ? ':state' : ''}`;
+      const whole = state && !styles[key] ? await Promise.race([stateStyle(m, mode).catch(() => null), new Promise<null>((no) => setTimeout(() => no(null), STATE_WAIT_MS))]) : null;
+      const st = styles[key] ?? whole ?? await mapStyle(m, mode);
+      if (!state || whole) styles[key] = st; // without the state, it is tried again next time
+      if (live) { setSrc(m); setGot({ mode, style: st }); setError(null); }
     })().catch((e) => { if (live) setError(String(e)); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, gen, mode]);
-  return { style, error, src };
+  }, [at, gen, mode, state]);
+  // Never the other mode's: the browser's map keeps the style it was made with.
+  return { style: got?.mode === mode ? got.style : null, error, src };
 }
+
+/** Why the map is empty here, or null. */
+export const noMap = (src: MapSource | null) => (src?.missing ? `No offline map here. Download ${label(src.missing)}.` : src?.outside ? 'No map here. Sizeup covers Victoria only.' : null);
 
 /** A map pin, 34 x 41, its tip at the middle of the bottom edge. */
 export function Pin() {
@@ -101,7 +110,7 @@ export function MapCredit({ style, touched = 0 }: { style?: StyleProp<ViewStyle>
 
 const credit = themed((c) => StyleSheet.create({
   at: { position: 'absolute', left: 8, bottom: 8 },
-  full: { backgroundColor: c.page + 'B3', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
+  full: { alignSelf: 'flex-start', backgroundColor: c.page + 'B3', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
   text: { color: c.ink, fontFamily: font.regular, fontSize: 13, lineHeight: 17 },
   dot: { width: 24, height: 24, borderRadius: 12, backgroundColor: c.page + '99', borderWidth: 1, borderColor: c.rule, alignItems: 'center', justifyContent: 'center' },
   i: { fontFamily: font.bold, fontSize: 14, lineHeight: 17 },

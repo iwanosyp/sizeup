@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup past deployments mock-up</title>
+<meta name="claude:search" content="A mock-up of past deployments in Sizeup, an unofficial app for fire crews. A tappable phone and still screens show finishing a deployment, the list of past ones, and looking back at one as a night map and a timeline. Sample data only.">
+<style>
+@font-face{font-family:"Gentium Book Plus";font-weight:700;src:url(../../app/assets/fonts/GentiumBookPlus-Bold.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/400Regular/AtkinsonHyperlegible_400Regular.ttf)}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(../../app/node_modules/@expo-google-fonts/atkinson-hyperlegible/700Bold/AtkinsonHyperlegible_700Bold.ttf)}
+/*fonts*/
+:root{color-scheme:dark;--azure:#3454D1;--tq:#34D1BF;--mg:#D1345B;--page:#070707;--ink:#EFEFEF;--quiet:#B4B4B4;--rule:#3B3B3B;--fire:#E8742C}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1b;color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1300px;margin:0 auto;padding:24px 16px 60px}
+h1,h2{font-family:"Gentium Book Plus",Georgia,serif;line-height:1.1;margin:0 0 12px}
+h1{font-size:36px}h2{font-size:26px;margin-top:44px;border-top:1px solid #444;padding-top:24px}
+p{max-width:760px;margin:0 0 12px}li{max-width:740px;margin-bottom:8px}
+.top{display:flex;flex-wrap:wrap;gap:36px;align-items:center}.top>div:first-child{flex:1 1 300px}
+.row{display:flex;flex-wrap:wrap;gap:28px 24px}
+.cap{width:300px}.cap>b{display:block;font-size:18px;margin:10px 0 2px}.cap>span{color:#c4c4c4;font-size:15px;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ph{width:300px;height:640px;flex:none;border-radius:24px;border:6px solid #2c2c2c;background:var(--page);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:15px;line-height:1.3}
+.still{pointer-events:none}
+.head{padding:10px 14px 8px}.head b{display:block;font-family:"Gentium Book Plus",serif;font-size:22px;line-height:1.15}.head span{color:var(--quiet);font-size:14px}
+.map{position:relative;flex:1;overflow:hidden;background:#2E3134}.map>svg.land{position:absolute;left:0;top:0;width:288px;height:470px}
+.wind{position:absolute;left:8px;top:8px;background:#070707;border-radius:8px;padding:5px 9px;font-size:14px;line-height:1.2}.wind b{font-size:22px}
+.chg{display:block;background:var(--mg);color:#fff;font-weight:700;border-radius:4px;padding:1px 5px;margin-top:3px}
+.tag{position:absolute;transform:translate(-50%,-100%);background:#EFEFEF;color:#070707;border:2px solid #070707;border-radius:6px;padding:2px 7px 3px 5px;font-size:14px;line-height:1.1;white-space:nowrap;display:flex;gap:5px;align-items:center}
+.tag b{display:block}.tag:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top:7px solid #EFEFEF}
+.tag.old{background:#070707;color:#EFEFEF;border-color:#EFEFEF}
+.tag svg,.tile svg{flex:none}
+.you{position:absolute;transform:translate(-50%,-50%);line-height:0}
+.wat{position:absolute;transform:translate(-50%,-50%);line-height:0}
+.wat span{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:#070707;color:#EFEFEF;border-radius:4px;padding:2px 5px;font-size:14px;line-height:1.1;white-space:nowrap}
+.fab{position:absolute;bottom:12px;width:56px;height:56px;border-radius:50%;background:#070707;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.strip+.foot{border-top:0}.foot{padding:10px 12px 12px;border-top:1px solid var(--rule);background:var(--page)}
+.btns{display:flex;gap:8px}.btns>*{flex:1}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;border:2px solid var(--ink);border-radius:8px;font-weight:700;font-size:17px;text-align:center;line-height:1.1;padding:4px}
+.btn small{font-weight:400;font-size:14px}.btn.go{background:var(--azure);border-color:var(--azure);color:#fff;font-size:20px}
+.body{flex:1;padding:12px;overflow:hidden}
+.body h3{font-size:14px;color:var(--quiet);font-weight:400;margin:12px 0 6px}.body h3:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{display:flex;align-items:center;gap:8px;min-height:52px;border:2px solid var(--ink);border-radius:8px;padding:4px 8px;font-weight:700;font-size:16px;line-height:1.1}
+.strip{background:#070707;border-top:1px solid var(--rule);padding:8px 14px 0;display:flex;align-items:center;gap:8px}.strip div{flex:1}.strip u{font-weight:700;padding:8px 4px}
+.sheet{padding:14px 12px 12px;border-top:1px solid var(--rule)}.sheet>b{font-family:"Gentium Book Plus",serif;font-size:22px;display:block}.sheet p{color:var(--quiet);margin:2px 0 10px}
+.li{padding:9px 0;border-bottom:1px solid var(--rule)}.li b{font-size:17px;display:flex;justify-content:space-between;gap:8px}.li span{color:var(--quiet);font-size:14px}
+.banner{padding:10px 14px;border-bottom:1px solid var(--rule)}.banner b{font-size:22px;display:block;line-height:1.15}
+.gap{height:8px}
+@media(max-width:420px){.row,.top{justify-content:center}}
+.ph button,.ph input{color:inherit}.scr{flex:1;min-height:0;overflow-y:auto;padding:12px 14px}
+.warn{border:2px solid var(--mg);border-radius:4px;padding:5px 9px;font-weight:700;margin-top:6px}
+.nav{display:flex;height:50px;border-top:1px solid var(--rule);flex:none;background:var(--page)}
+.nav>*{flex:1;text-align:center;color:var(--quiet);font-size:16px;position:relative;display:flex;align-items:center;justify-content:center}
+.nav .on{color:var(--ink);font-weight:700}.nav .on:before{content:"";position:absolute;top:0;left:50%;width:56px;margin-left:-28px;height:4px;background:var(--ink)}
+.nav .bars{flex:0 0 72px;border-left:1px solid var(--rule)}
+.it{display:block;width:100%;min-height:56px;padding:10px 0;border-bottom:1px solid var(--rule)}.it b{display:block;font-size:17px}.it span{color:var(--quiet);font-size:14px;display:block}
+.ev{display:flex;gap:10px;align-items:center;width:100%;min-height:50px;border-bottom:1px solid var(--rule);font-size:16px}.ev time{width:44px;flex:none;color:var(--quiet)}.ev i{font-style:normal;flex:1}.ev svg{flex:none}
+.fix{color:var(--quiet)}.ph h4{font:700 22px/1.15 "Gentium Book Plus",serif;margin:0 0 4px}
+.ph .note{color:var(--quiet);font-size:14px}
+.inp{width:100%;min-height:50px;background:none;border:1px solid var(--quiet);border-radius:8px;font:inherit;font-size:17px;padding:0 12px;margin:4px 0 12px}
+.sheet p{color:var(--ink)}.tag.pick{border-width:4px;z-index:2}.pin{position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;border:3px dashed #EFEFEF;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#070707}
+.q{border-left:0;margin:0 0 18px}.q b{display:block;font-size:19px}
+</style></head>
+<body><main>
+<div class="top">
+<div><h1>Past deployments</h1>
+<p>When a crew finishes a deployment, it stays on the phone. They can look back at the map and what was marked when, until they delete it.</p>
+<p><b>Tap the phone to try it.</b> Finish the deployment, open it from the list, then tap something in its timeline.</p>
+<p style="color:#c4c4c4">A made-up deployment on a made-up map, in the night look. Nothing you do here is kept.</p></div>
+<div class="ph" id="live" aria-label="Tappable mock-up"></div>
+</div>
+<h2>Finishing</h2><div class="row" id="a"></div>
+<h2>Looking back</h2><div class="row" id="b"></div>
+<h2>Tidying up, and when something is missing</h2><div class="row" id="c"></div>
+<h2>Decided (D53)</h2>
+<p>Two pages. Tapping a timeline line goes to its spot on the map, and tapping a mark goes to its line in the timeline. The built app does both; this mock-up shows only the first.</p>
+<div class="row" id="d"></div>
+</main>
+<script>
+{
+const P={flame:'M12.6 2.2c.6 3.6 5.9 5.6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.9 1.6-4.9 3-6.6.2 2 1 3.3 2.3 3.6-.5-3.6.2-6.1 1.8-8.6z',
+flag:'M5 2h2v1h12l-3 4.5 3 4.5H7v10H5z',truck:'M2 6h12v9h2V9h3l3 4v5h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2z',drop:'M12 2c4 5.5 6.5 8.6 6.5 12.5a6.5 6.5 0 0 1-13 0C5.500 10.600 8 7.500 12 2z',
+gate:'M2 5h2v3h16V5h2v15h-2v-3H4v3H2zM4 10v1.500h16V10zM4 13.500V15h16v-1.500z',haz:'M12 2l11 19H1zM11 9v6h2V9zM11 16.500v2h2v-2z',spot:'M12 2a7.500 7.500 0 0 0-7.500 7.500C4.500 15 12 22 12 22s7.500-7 7.500-12.500A7.500 7.500 0 0 0 12 2zm0 4.500a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'};
+const ic=(k,c='currentColor',s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="${c}" d="${P[k]}"/></svg>`;
+const land=(extra='')=>`<svg class="land" viewBox="0 0 288 470" aria-hidden="true">
+<path d="M0 0h130l-20 150L0 170zM175 190l113-20v130l-95 20z" fill="#333a35"/>
+<g stroke="#44494d" stroke-width="1" fill="none"><path d="M130 0L95 470M0 170l288-40M210 0l-20 470M0 300l288-20"/></g>
+<path d="M288 40C230 70 250 120 200 150S150 210 90 230 40 330 0 350" fill="none" stroke="#3f5f78" stroke-width="3"/>
+<path d="M0 430C90 400 150 410 288 370" fill="none" stroke="#8b9095" stroke-width="7"/>
+<path d="M125 408C120 340 150 320 145 262" fill="none" stroke="#6d7276" stroke-width="5"/>
+<path d="M145 262C142 220 180 200 178 150" fill="none" stroke="#8b9095" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="196" y="398" fill="#b9bdc1" font-size="12" transform="rotate(-9 196 398)">Coopers Road</text><text x="146" y="342" fill="#b9bdc1" font-size="12" transform="rotate(-72 146 342)">Pit Lane</text>${extra}</svg>`;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const wat=(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#070707" stroke="#B4B4B4" stroke-width="2" stroke-dasharray="4 3"/><path d="M7 7l18 18M25 7L7 25" stroke="#EFEFEF" stroke-width="4"/></svg>`;
+// Every line of the timeline. x, y: where it was. still: on the final map. t: its tag's name.
+const EV=[
+ {id:1,at:'11:50',k:'flag',w:'Staging marked',x:96,y:425},
+ {id:2,at:'12:40',k:'water',w:'Unverified dam marked empty',x:216,y:212,still:1,t:'Empty'},
+ {id:3,at:'13:02',k:'flame',w:'Fire flank seen',x:76,y:178,still:1,t:'Flank'},
+ {id:4,at:'13:35',k:'truck',w:'Strike team seen',x:212,y:326,still:1,t:'Strike team'},
+ {id:5,at:'14:05',k:'haz',w:'Hazard marked',x:125,y:300},
+ {id:6,at:'14:10',k:'flame',w:'Fire front seen',x:210,y:158,still:1,t:'Front'},
+ {id:7,at:'14:40',k:'flag',w:'Staging moved',x:120,y:400,still:1,t:'Staging'},
+ {id:8,at:'15:05',k:'haz',w:'Hazard removed',x:125,y:300}];
+const fresh=()=>({scr:'open',done:false,ev:EV,name:'Wattle Creek',sel:null,gone:false});
+const n=(c,w)=>`${c} ${w}${c===1?'':'s'}`;
+const count=s=>{const m=s.ev.filter(e=>e.still&&e.k!=='water').length,w=s.ev.filter(e=>e.still&&e.k==='water').length;return n(m,'mark')+(w?`, ${n(w,'water note')}`:'')};
+const tag=(e,past,sel)=>e.k==='water'
+ ?`<div class="wat" style="left:${e.x}px;top:${e.y}px">${wat(32)}<span style="top:34px">Empty ${past?'27 Dec, ':''}${e.at}</span></div>`
+ :`<button class="tag old${sel===e.id?' pick':''}" data-ev="${e.id}" style="left:${e.x}px;top:${e.y}px">${ic(e.k,e.k==='flame'?'#E8742C':'currentColor')}<div><b>${e.t}</b>${past?'27 Dec, ':''}${e.at}</div></button>`;
+const marks=(s,past)=>s.ev.filter(e=>e.still).map(e=>tag(e,past,s.sel)).join('');
+const bars='<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="#EFEFEF" stroke-width="2.500"/></svg>';
+const nav=(on)=>`<div class="nav"><button data-go="map" class="${on==='map'?'on':''}">Map</button><button data-go="time" class="${on==='time'?'on':''}">Timeline</button><button class="bars" data-go="menu" aria-label="Menu">${bars}</button></div>`;
+const head=s=>`<div class="head"><b>${esc(s.name)}</b><div class="warn">Finished 27 Dec. Not current</div></div>`;
+const btn=(t,go,c='')=>`<button class="btn ${c}" data-go="${go}">${t}</button>`;
+const row=(b,u,go)=>`<button class="it" data-go="${go}"><b>${b}</b><span>${u}</span></button>`;
+const openHead='<div class="head"><b>Deployment</b><span>Started 11:40. Your marks, on this phone only.</span></div>';
+const openMap=s=>`<div class="map">${land()}${marks(s)}<div class="you" style="left:150px;top:262px"><svg width="34" height="34" viewBox="0 0 52 52"><circle cx="26" cy="26" r="25" fill="#fff" stroke="#070707" stroke-width="2"/><path d="M26 7L41 42 26 34 11 42Z" fill="#3454D1"/></svg></div></div>`;
+const ask=(t,p,no,noGo,yes,yesGo)=>`<div class="sheet"><b>${t}</b><p>${p}</p><div class="btns">${btn(no,noGo)}${btn(yes,yesGo)}</div></div>`;
+const S={
+open:s=>openHead+openMap(s)+`<div class="foot"><div class="btns">${btn('Mark','open','go')}${btn('Find a place','open')}</div></div><div class="nav"><button class="on" data-go="open">Map</button><button class="bars" data-go="openmenu" aria-label="Menu">${bars}</button></div>`,
+openmenu:s=>`<div class="scr"><h4>Menu</h4><b>Unofficial. Not a warning service.</b>${row('Find a place','An address, coordinates or grid reference','openmenu')}${row('Settings','Your area, truck, wind arrows, look','openmenu')}${row('Sources and about','Where each thing comes from','openmenu')}${row('Finish deployment','Asks first, then moves it to Past deployments','finish')}</div><div class="nav"><button data-go="open">Map</button><button class="bars" data-go="open" aria-label="Close menu">${bars}</button></div>`,
+finish:s=>openHead+openMap(s)+ask('Finish this deployment?',`It moves to Past deployments, with your ${count(s)}. It stays on this phone until you delete it.`,'Keep going','open','Finish','finished'),
+address:s=>`<div class="scr"><h4>Where's the job?</h4>${s.done&&!s.gone?`<button class="it" data-go="list" style="border-top:1px solid var(--rule)"><b>Deployment finished</b><span>Kept in Past deployments. <u>See it</u></span></button><div class="gap"></div>`:''}<div class="inp" style="display:flex;align-items:center;color:var(--quiet)">Address or place</div><p class="note">Your area: Wattle Creek</p></div><div class="foot"><button class="btn" data-go="addrmenu" style="width:100%">Menu</button></div>`,
+addrmenu:s=>`<div class="scr"><h4>Menu</h4>${row('Settings','Your area, truck, wind arrows, look','addrmenu')}${row('Offline maps','District 7, built 20 Dec','addrmenu')}${row('Sources and about','Where each thing comes from','addrmenu')}${row('Start a deployment','Strike team marks, kept on this phone','addrmenu')}${row('Past deployments',`${s.gone?2:3} kept on this phone`,'list')}</div><div class="foot"><button class="btn" data-go="address" style="width:100%">Close</button></div>`,
+list:s=>`<div class="head"><b>Past deployments</b><span>On this phone only, until you delete them.</span></div><div class="scr" style="padding-top:0">${s.gone?'':row(esc(s.name),`27 Dec, 11:40 to 17:25<br>${count(s)}`,'map')}${row('Pine Flat','2 to 3 Dec<br>11 marks, 4 water notes','list')}${row('Heron Bay','14 Nov, 09:10 to 13:45<br>3 marks','list')}</div><div class="foot"><button class="btn" data-go="address" style="width:100%">Back</button></div>`,
+none:()=>`<div class="head"><b>Past deployments</b></div><div class="scr" style="padding-top:4px"><p>None yet. When you finish a deployment, its map and timeline are kept here, on this phone only.</p></div><div class="foot"><button class="btn" style="width:100%">Back</button></div>`,
+map:s=>{const e=s.ev.find(x=>x.id===s.sel);return head(s)+`<div class="map">${land()}${e&&!e.still?`<div style="opacity:.45">${marks(s,1)}</div><div class="pin" style="left:${e.x}px;top:${e.y}px">${ic(e.k)}</div>`:marks(s,1)}</div>`+(e?`<div class="sheet"><b>${e.w}</b><p>27 Dec, ${e.at}.${e.id===8?' This is where it was.':e.id===5?' Removed at 15:05.':e.id===1?' Moved at 14:40.':''}</p><div class="btns">${btn('Delete','delev')}${btn('Close','unsel')}</div></div>`:'')+nav('map')},
+time:s=>head(s)+`<div class="scr" style="padding-top:0"><div class="ev fix"><time>11:40</time><i>Started</i></div>${s.ev.map(e=>`<button class="ev" data-ev="${e.id}"><time>${e.at}</time>${e.k==='water'?wat():ic(e.k,e.k==='flame'?'#E8742C':'currentColor')}<i>${e.w}</i></button>`).join('')}<div class="ev fix"><time>17:25</time><i>Finished</i></div></div>`+nav('time'),
+menu:s=>`<div class="scr"><h4>${esc(s.name)}</h4><p class="note">27 Dec, 11:40 to 17:25</p>${row('Carry on this deployment','Finished by mistake? Until 28 Dec, 17:25','carry')}${row('Rename','Only you see the name','rename')}${row('Delete','Asks first','del')}${row('Back to the list','Past deployments','list')}</div>${nav('')}`,
+rename:s=>`<div class="head"><b>Rename</b></div><div class="scr" style="padding-top:4px"><label for="nm">Name</label><input class="inp" id="nm" maxlength="40" value="${esc(s.name)}" autocomplete="off"><div class="btns">${btn('Cancel','menu')}${btn('Save','named','go')}</div></div>`,
+del:s=>head(s)+`<div class="map">${land()}${marks(s,1)}</div>`+ask(`Delete ${esc(s.name)}?`,"Its map and timeline are deleted from this phone, and can't be got back.",'Keep it','menu','Delete','deleted'),
+delev:s=>{const e=s.ev.find(x=>x.id===s.sel)||s.ev[0];return head(s)+`<div class="map">${land()}${marks(s,1)}</div>`+ask('Delete this line?',`"${e.at} ${e.w}" goes from the timeline${e.still?' and the map':''}, and can't be got back.`,'Keep it','map','Delete','evgone')},
+nomap:s=>head(s)+`<div class="map" style="display:flex;align-items:center;background:#070707"><div style="padding:14px"><div class="warn">No offline map here. Download District 7.</div><p style="margin-top:12px">The timeline still works without it.</p></div></div>`+nav('map'),
+both:s=>head(s)+`<div class="map" style="flex:0 0 235px"><div style="position:absolute;top:-130px;left:0;width:288px;height:470px">${land()}${marks(s,1)}</div></div><div class="scr" style="padding-top:0;border-top:1px solid var(--rule)">${s.ev.map(e=>`<div class="ev"><time>${e.at}</time>${e.k==='water'?wat():ic(e.k,e.k==='flame'?'#E8742C':'currentColor')}<i>${e.w}</i></div>`).join('')}</div><div class="nav"><button>Back to the list</button><button class="bars">${bars}</button></div>`
+};
+const cap=(k,t,d,o={})=>`<div class="cap"><div class="ph still" inert>${S[k]({...fresh(),done:true,...o})}</div><b>${t}</b><span>${d}</span></div>`;
+const put=(id,a)=>{document.getElementById(id).innerHTML=a.map(x=>cap(...x)).join('')};
+put('a',[['finish','Finish','Asks first. It says where the marks go, and that nothing leaves the phone.'],
+ ['address','Afterwards','Straight back to finding a job, with one line to look back. If nothing was marked, nothing is kept and this line is left out.'],
+ ['addrmenu','In the menu','The last row, so it is never in the way of a job.']]);
+put('b',[['list','The list','Newest first, named for the nearest place.'],
+ ['map','The final map','Every mark is an outline with its date. No truck, wind, incidents or hotspots, so it can\'t pass for today.'],
+ ['time','The timeline','Everything marked, moved and removed, in order. Undone mistakes aren\'t in it.'],
+ ['map','Tap a line','Shows where it was, even once moved or removed. The final marks fade back.',{sel:5}]]);
+put('c',[['menu','Its menu','Carry on is there for 24 hours after finishing, for one finished by mistake, and only with no other deployment open.'],
+ ['rename','Rename','Starts as the nearest place. Anything typed stays on this phone.'],
+ ['del','Delete it all','Asks first.'],
+ ['delev','Delete one line','For something the crew would rather not keep.',{sel:6}],
+ ['nomap','Map not on the phone','If that district was removed. It never shows a blank map without saying why.'],
+ ['none','Nothing yet','Says what will be kept, and where.']]);
+put('d',[['map','Two pages (chosen)','Map first. Timeline is one tap away on the strip.'],['both','One screen (not chosen)','Both at once, each half the size.']]);
+const live=document.getElementById('live');let s=fresh();
+const draw=()=>{live.innerHTML=S[s.scr](s)};
+live.addEventListener('click',e=>{
+ const b=e.target.closest('[data-go],[data-ev]');if(!b)return;
+ if(b.dataset.ev){if(s.done)s={...s,scr:'map',sel:+b.dataset.ev};draw();return}
+ const g=b.dataset.go;
+ if(g==='finished')s={...s,done:true,scr:'address'};
+ else if(g==='carry')s={...s,done:false,scr:'open',sel:null};
+ else if(g==='named')s={...s,name:document.getElementById('nm').value.trim()||s.name,scr:'menu'};
+ else if(g==='deleted')s={...s,gone:true,sel:null,scr:'list'};
+ else if(g==='evgone')s={...s,ev:s.ev.filter(x=>x.id!==s.sel),sel:null,scr:'time'};
+ else if(g==='unsel')s={...s,sel:null};
+ else s={...s,scr:g,sel:g==='delev'||(g==='map'&&s.scr==='delev')?s.sel:null};
+ draw()});
+self.claude?.hot?.snapshot?.(()=>s);
+const boot=d=>{if(d&&d.scr)s=d;draw()};
+self.claude?.hot?.ready?self.claude.hot.ready(boot):draw();
+}
+</script></body></html>

@@ -48,3 +48,15 @@ export function tileSvg(g: IncidentIcon, held: boolean, s = TILE): string {
   const e = k.edgeWidth / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><rect x="${e}" y="${e}" width="${s - 2 * e}" height="${s - 2 * e}" rx="6" fill="${k.fill}" stroke="${k.edge}" stroke-width="${k.edgeWidth}"/><g transform="translate(${s * 0.1} ${s * 0.1}) scale(${scale})">${shapes}</g></svg>`;
 }
+
+/** The road marks (N22, D46), 30 across, all drawn for Sizeup. Red for what DTP reports now or a track closed for the season; black for what is always there. */
+export const ROAD_MARK = 30;
+const TILE_BLACK = '<rect x="1.25" y="1.25" width="27.5" height="27.5" rx="5" fill="#070707" stroke="#fff" stroke-width="2.5"/>';
+const white = (d: string, w = 2.6) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+export const ROAD_SVG: Record<'closed' | 'hazard' | 'height' | 'load' | 'ford', string> = {
+  closed: '<rect x="1.25" y="1.25" width="27.5" height="27.5" rx="5" fill="#D1345B" stroke="#fff" stroke-width="2.5"/><rect x="6.5" y="12" width="17" height="6" rx="1" fill="#fff"/>',
+  hazard: '<path d="M15 3.5 L27 26 H3 Z" fill="#070707" stroke="#fff" stroke-width="5.5" stroke-linejoin="round"/><path d="M15 3.5 L27 26 H3 Z" fill="#070707" stroke="#D1345B" stroke-width="2.5" stroke-linejoin="round"/>' + white('M15 11 V18 M15 22.2 V22.3', 3),
+  height: TILE_BLACK + white('M7 7 H23 M7 23 H23 M15 10.5 V19.5 M12 13 L15 10.2 L18 13 M12 17 L15 19.8 L18 17', 2.2),
+  load: TILE_BLACK + '<path d="M9.500 12.500 H20.500 L23 23.500 H7 Z" fill="#fff"/><circle cx="15" cy="9.500" r="2.800" fill="none" stroke="#fff" stroke-width="2"/>',
+  ford: TILE_BLACK + white('M11 6 L9.500 12 M19 6 L20.500 12', 2.2) + white('M6 17 C8 15.400 10 15.400 12 17 S16 18.600 18 17 S22 15.400 24 17 M6 22.500 C8 20.900 10 20.900 12 22.500 S16 24.100 18 22.500 S22 20.900 24 22.500', 2.2),
+};

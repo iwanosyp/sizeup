@@ -6,18 +6,20 @@ import type { Point } from './location.ts';
 import { font, themed } from './theme.ts';
 import { useLook, Warning } from './ui.tsx';
 import { WaterGlyph } from './MapIcons.tsx';
-import { checkedText, describe, dist, kindLabel, mins, PARTIAL, type Ranked } from './water.ts';
+import { checkedText, describe, dist, kindLabel, mins, PARTIAL, roadOf, type Ranked } from './water.ts';
 import { compass } from './weather.ts';
 import type { WaterState } from './waterStore.ts';
+import { leftOutLine } from './deployment.ts';
 
 function Row({ w, n, unverified, onDirections }: { w: Ranked; n: number; unverified?: boolean; onDirections: (p: Point, name: string) => void }) {
   const { mode, c, ui } = useLook();
   const s = styles(mode);
   const [open, setOpen] = useState(false);
   // D24: two short lines, the way there first: "40 m by road, 1 min", then "Hydrant · 40 m NNE · checked Aug 2026".
-  const there = w.road ? `${dist(w.road.metres)} by road, ${mins(w.road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
+  const road = roadOf(w);
+  const there = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
   const checked = unverified ? 'mapped, never checked' : checkedText(w.verified);
-  const what = [unverified ? `Unverified ${kindLabel[w.kind].toLowerCase()}` : kindLabel[w.kind], w.road ? `${dist(w.line)} ${compass(w.bearing)}` : null, checked].filter(Boolean).join(' · ');
+  const what = [unverified ? `Unverified ${kindLabel[w.kind].toLowerCase()}` : kindLabel[w.kind], road ? `${dist(w.line)} ${compass(w.bearing)}` : null, checked].filter(Boolean).join(' · ');
   return (
     <View style={s.item}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={`${unverified ? 'Unverified ' : ''}${kindLabel[w.kind]} ${n}: ${describe(w)}`}>
@@ -60,12 +62,14 @@ export function Water({ state, showMapped, onDirections, head = true }: { state:
           {r.partial && <Text style={ui.small}>{PARTIAL}</Text>}
           {r.hydrants.length ? r.hydrants.slice(0, 3).map((w, i) => <Row key={w.id} w={w} n={i + 1} onDirections={onDirections} />)
             : <Text style={ui.body}>No hydrants in the data within 30 km.</Text>}
+          {!!r.left?.hydrants && <Text style={ui.name} testID="left-hydrants">{leftOutLine(r.left.hydrants)}</Text>}
           <Text style={ui.small}>Hydrants from Vicmap Hydro, as listed by the water corporations{source ? ` (${source})` : ''}, © State of Victoria, CC BY 4.0. Check one is there and working before you rely on it. Tap one for directions.</Text>
           {showMapped && (
             <View style={s.gap}>
               <Text style={ui.h2}>Unverified water{r.mapped.length ? `, ${r.mapped.length} within 5 km` : ', none within 5 km'}</Text>
               <Warning>Unverified: mapped from aerial photos and never checked. A dam may be dry or have no access; a tank may be private or empty.</Warning>
               {r.mapped.map((w, i) => <Row key={w.id} w={w} n={i + 1} unverified onDirections={onDirections} />)}
+              {!!r.left?.mapped && <Text style={ui.name} testID="left-mapped">{leftOutLine(r.left.mapped)}</Text>}
             </View>
           )}
         </>

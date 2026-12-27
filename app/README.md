@@ -53,9 +53,15 @@ python ../packs/build.py testarea 144.20,-38.40,144.75,-38.02 /tmp/testarea --zo
 cp /tmp/testarea/water.sqlite /tmp/testarea/routing.tar /tmp/testarea/roads.sqlite /tmp/testarea/topo.pmtiles assets/map/
 ```
 
+4. Build the map of the whole state for the incidents map (5 MB, under a minute, from the packs on `maps.sizeup.au`; needs `requests` and `pmtiles`):
+
+```sh
+python ../packs/state.py assets/map/state.pmtiles
+```
+
 If Vicmap is down, the published district 7 pack works too: copy its six files from `maps.sizeup.au` into `assets/map/` after checking each hash against `d07-manifest.json`. The app only uses the carried files for places in district 7.
 
-4. Then:
+5. Then:
 
 ```sh
 npm ci
@@ -78,6 +84,12 @@ The APK is in `android/app/build/outputs/apk/release/`. Test builds are signed w
 | `src/shortlink.ts` | Following a Google Maps short link |
 | `src/address.ts` | Finding an address: the matcher from spike S10 |
 | `src/addressPack.ts`, `src/addresses.ts` | Reading the area's address pack (SQLite), and opening it on the phone |
+| `src/deployment.ts`, `src/deploymentStore.ts`, `src/deploymentDisk.ts` | N17 strike team marks: the deployment, its marks and water notes (pure), and its file, saved whole with the one before kept |
+| `src/DeploymentScreen.tsx`, `src/DeploymentMap.tsx`, `src/useHere.ts` | N17: the deployment map, with topo, wind, incidents, hotspots and the truck; a job opens on top of it |
+| `src/marks.ts`, `src/MarkScreen.tsx`, `src/PlaceMark.tsx`, `src/MarkTag.tsx` | N17 marks: when one saves in one tap, Place it, the tags with their ages, and crowding |
+| `src/MarkedWater.tsx`, `src/markedWaterStore.ts` | N17 empty water: the crossed-out point on every map, and the marked water every map and nearest list reads while a deployment is open |
+| `src/grid.ts`, `src/GridScreen.tsx` | N17 grid references: MGA zones 54 and 55 written in the app, reading what was typed, every place in Victoria it fits, and the square on the map |
+| `src/pastDeployment.ts`, `src/pastStore.ts`, `src/PastScreen.tsx`, `src/PastMap.tsx` | N24 past deployments: what is kept and its timeline (pure), one file each on the phone, the list, and the map and timeline with nothing live on them |
 | `src/settings.ts`, `src/AreaPicker.tsx` | The member's settings (their area, straight through, notice read), kept on the phone |
 | `src/feedback.ts`, `src/Feedback.tsx` | N7: test group feedback, version |
 | `plugins/withReleaseSigning.js` | Signs release builds with the upload key from the build machine's Gradle properties |
@@ -97,9 +109,11 @@ The APK is in `android/app/build/outputs/apk/release/`. Test builds are signed w
 | `src/mapView.ts`, `src/mapNotes.ts`, `src/check.ts` | The job map's sums (opening zoom, where labels go), its short words, and when the point must be checked. Pure |
 | `src/wind.ts`, `src/WindLayer.tsx` | The wind moving on the maps: which way, how fast, where the arrows sit, and when they stay still |
 | `src/Directions.tsx`, `src/WindBox.tsx`, `src/You.tsx`, `src/TurnIcon.tsx` | The directions screen, the wind box on both maps, the arrow or dot, and the turn pictures |
+| `src/deploymentRoads.ts` | The same marks for the deployment map, from the truck and where the map is looking (D47) |
+| `src/roadMarks.ts`, `src/RoadMarksLayer.tsx`, `tools/road-icons.mjs` | Closures, hazards, limits and fords on the maps (D46): which and where, the drawing, and its images |
 | `src/MapStack.tsx`, `src/Motion.tsx` | The stack of map actions and the location button (D23), and the page slide and fade |
 | `src/glance.ts`, `src/SizeupMark.tsx` | The Job page's glance rows, one big line and one small line each (D24), and the Sizeup mark for the address screen |
-| `src/nav/` | Directions: `useDrive` runs them; `follow` keeps the place on the route and says turns; `way` finds what is on the way; `route` reads Valhalla's answer; `gps`, `voice` and `routing` are the phone's side |
+| `src/nav/` | Directions: `useDrive` runs them; `usePlan` finds the way from the station or a chosen start when the phone gives no position (D54), only to look at; `follow` keeps the place on the route and says turns; `way` finds what is on the way; `route` reads Valhalla's answer; `gps`, `voice` and `routing` are the phone's side |
 | `__mocks__/` | The phone's GPS, voice and screen lock, stood in for screen tests |
 | `modules/sizeup-intent` | Native module: the geo: link or shared text that opened the app |
 | `plugins/withMapAssets.js` | Copies the map fonts and icons into the Android app at prebuild |
@@ -166,9 +180,9 @@ The labels, dots and buttons have only been drawn in a browser stand-in, so look
 26. **Incidents on the job maps (N14):** with a job open near a real incident: is its icon where VicEmergency shows it, under the hydrants and the pin? Tap it: does the strip say CFA's words and when the feed was read? On the way, does it show on the directions map without getting in the way of the route?
 27. **Smaller marker and water icons (N14):** on scene, is the small marker still easy to find, in sun and at night, and does it keep off the pin and the nearest hydrant? With unverified water on, can you tell a tank from a dam on the map before tapping?
 28. **Transitions (N15):** driving, swap Ahead and Overhead a few times: does the dot stay on the route and in one spot while the map turns under it? Do Map and Job slide, and the swap to the job map fade, smoothly? With Remove animations on in the phone's settings, are they instant?
-29. **The stack (N15):** driving, with one thumb: open the stack bottom left, turn Spoken turns and Wind arrows off and on, open the job map and the Job page from it, and close it by tapping the map and with Back. Is every button easy to hit in a moving truck? Does the location button re-centre after a drag, then swap Ahead and Overhead? Does the menu close from where it opened? Is the map's "i" clear of the stack?
+29. **The stack (N15; Job page and Menu are on the strip since D46):** driving, with one thumb: open the stack bottom left, turn Spoken turns and Wind arrows off and on, open the job map and the Job page from it, and close it by tapping the map and with Back. Is every button easy to hit in a moving truck? Does the location button re-centre after a drag, then swap Ahead and Overhead? Does the menu close from where it opened? Is the map's "i" clear of the stack?
 30. **Disclaimer and credit (N15):** on a fresh install, and with a job shared to Sizeup before opening it: does the disclaimer come first, and the job open after I understand? Is "Unofficial. Not a warning service." on the address screen and the menu? On each map: does the credit show, then shrink to the i after 5 seconds or a touch, and can the i be tapped with a gloved finger?
-31. **Stop and finish (N16):** with directions running, open the stack: is Stop directions last before Close, and after it does the voice stop and the job map show with the job kept? On the job map, does Finish job in the stack ask Finish this job? first, and Finish job then go to the address screen? With gesture navigation and with three buttons: is there a little space above the status bar and above the bottom bar on every screen?
+31. **Stop and finish (N16; since D46 Stop is beside the time and Finish job is in the menu):** with directions running, open the stack: is Stop directions last before Close, and after it does the voice stop and the job map show with the job kept? On the job map, does Finish job in the stack ask Finish this job? first, and Finish job then go to the address screen? With gesture navigation and with three buttons: is there a little space above the status bar and above the bottom bar on every screen?
 32. **Address screen (N16):** is the Sizeup mark and name at the top with the short notice under them? Does Menu, bottom left, open Offline maps, Settings and Sources? Is Paste the job bottom right, above the keyboard while it is up, and easy to reach with one thumb?
 33. **Job card (N16):** on the Job page, do the three hydrant labels read at arm's length and stay clear of each other on the close map? Are the rows in the order water, roads, conditions, fires nearby, does Water start open, and do the others open and close with a gloved finger? Is a wind change in magenta in the Conditions row?
 34. **Map and Job strip (N19):** on the job map, the Job page and with directions running: does a swipe along the strip bring the other page with your finger, and a tap on a name too, with gloves on? With gesture navigation and with three buttons, does it ever set off the phone's own home, back or app switch? Do both maps move smoothly with the pages? With Remove animations on, is it instant?
@@ -176,6 +190,14 @@ The labels, dots and buttons have only been drawn in a browser stand-in, so look
 36. **Job page (N19):** are the time and Directions, and the bottom left button, in the same spots as on the map? Is there still enough room to read the rows, and are the three labels clear of each other on the shorter map (240, was 300)?
 37. **Topo (D36):** open a job in the hills and turn Topo on in the stack. Do the 50 m lines and their heights read at arm's length, by night and in full sun, and can you still pick out the roads? Zoom in: do the 10 m lines come in without stuttering? With directions running, is the route still clear over the lines, and does the map stay smooth? Close Sizeup and open another job: is Topo still on?
 38. **Downloads with the Sizeup label (N21):** with no pack host set in Offline maps, download or update your district, then open a job near a closure. Does the district finish and say it is ready offline, and do closures show with a fresh time?
+39. **Road marks (D46):** open a job near a closure, a hazard and a low bridge. Does the box at the top count them, does Show all fit them and Back to the job return? Can you tell the marks apart at arm's length, by night and in full sun, and does a tap give the reason, the words from DTP and the time? With directions running and a closure on the route, does the warning still show and does Go around it work? Turn off Road hazards and Limits and fords, then open another job: are both back on?
+40. **The menu on the strip (D46):** with one thumb, open the menu from the three bars and close it with the bars, Map, Job and Back. Does Finish job ask first, and is Stop beside the time easy to reach and hard to hit by accident? With no GPS yet, tap a hydrant and press Back: does it close the hydrant only? On a strike team deployment, are the menu bars in the same spot, and is Finish deployment in the menu asking first?
+41. **Road marks on a deployment (D47):** start a deployment and open its map. Are closures, hazards, low bridges and fords there, and does the count say what is near the truck? Move the map 20 km away: do that place's limits come in, and zoomed well out does it say to zoom in? Drive a few kilometres: do the map and the count keep up without stuttering? Turn both switches off, open and finish a job on top, then close and open Sizeup: off after the job, on after opening again?
+42. **Bug test fixes (27 Dec 2026):** parked in the station yard or a paddock, start directions: is the first turn said once, and do they carry on when you drive onto the road? With a warning up and a wind change forecast, on the phone's own screen and in its browser with the bars showing: can you see both, and reach Job map at the top of the layers list? Tap Go around it at a hazard with no other road: does it say No other way found? In the browser on Android and on an iPhone (a swipe from the edge), does Back ask before finishing the job? On a deployment, mark three things without moving, near a dam: does one tag show all three over the dam, and does a tap open each?
+43. **Past deployments (N24):** with a deployment open in the version before, install this one over it: are the marks still there? Move one, remove one, undo one, then Finish. Close Sizeup fully, turn on flight mode and open it from Past deployments in the menu. Does the map load, can it be mistaken for a current one, and does the timeline have the move and the removal but not the undone mark? Tap a line, then a mark: does each take you to the other, with the line in view on a long list? Then Carry on, finish again, rename it and delete it, and open a job where water had been marked empty: is it back in the list?
+44. **Smaller bug test fixes (27 Dec 2026):** at a job you know, do the hydrant distances match on the map, in the strip and on the Job page, and are they in the order you would drive to them? At night, can you read the road number signs? Is the map credit clear of the location button and the hydrant labels? Parked with directions running and not moving for a minute, in the app and in the browser: does "No GPS" come up when it shouldn't?
+45. **Location that stays silent, and the incidents map (27 Dec 2026):** in Firefox and Chrome on Android, and Safari on an iPhone, indoors and outside: open a job. Do directions come up within about 15 seconds? If not, which words show, and is Android's location icon on? Give the browser approximate location only: does it say how closely the phone knows where it is? Open the incidents map and zoom out: is the whole of Victoria drawn, with towns and main roads?
+46. **Your station (D54):** set Your station in Settings by its address: is the pin on the station, and is it still set after closing Sizeup? While choosing it, is there an empty band across the top of the map? (The test browser shows one; the map itself is whole.) Turn the phone's location off and open a job: after about 15 seconds, does it show the way "From your station, not where you are", and could anyone mistake it for live directions? Tap Show the route, then Change start. Turn location back on: do directions take over by themselves, and does the voice start only then?
 
 ## Phone test (water, gates and low bridges)
 

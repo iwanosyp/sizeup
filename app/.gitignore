@@ -48,3 +48,4 @@ assets/map/water.sqlite
 assets/map/routing.tar
 assets/map/roads.sqlite
 assets/map/topo.pmtiles
+assets/map/state.pmtiles

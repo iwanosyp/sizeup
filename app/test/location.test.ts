@@ -2,7 +2,7 @@
 // Run with: npm test (node's own test runner; no extra packages).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findLocation, inVictoria, metres, googleMapsUrl, type Found } from '../src/location.ts';
+import { findLocation, inVictoria, metres, googleMapsUrl, type Found, tooCoarse } from '../src/location.ts';
 
 const pt = (f: Found) => {
   assert.equal(f.kind, 'point', JSON.stringify(f));
@@ -78,4 +78,17 @@ test('helpers', () => {
   assert.ok(d > 8900 && d < 9000, String(d));
   assert.match(googleMapsUrl({ lat: -38.2, lon: 144.6 }), /destination=-38.2,144.6&travelmode=driving/);
   assert.match(googleMapsUrl('12 Collins St, Drysdale'), /destination=12%20Collins%20St%2C%20Drysdale/);
+});
+
+test('coordinates too rough to be a place are never read as one, and say how far out they are', () => {
+  for (const [t, far] of [['-38.17,144.56', 'about 1 km'], ['38.17 144.56', 'about 1 km'], ['-38.2, 144.561', 'about 10 km'], ['-38, 144.5612', 'about 100 km']]) {
+    assert.equal(findLocation(t).kind, 'none', t);
+    assert.equal(tooCoarse(t), far, t);
+  }
+  for (const t of ['-38.171, 144.561', '12 High St', '38 144', '12.50, 100.25', '737 964', '']) assert.equal(tooCoarse(t), null, t);
+});
+
+test('a letter after the number needs no degree sign', () => {
+  const f = findLocation('38.17123S 144.56123E');
+  assert.deepEqual(f.kind === 'point' && f.point, { lat: -38.17123, lon: 144.56123 });
 });

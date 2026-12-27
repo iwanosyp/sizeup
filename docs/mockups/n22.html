@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sizeup road hazards mock-up</title>
+<meta name="claude:search" content="A mock-up for Sizeup, an unofficial app for fire crews. Tappable phones show road closures and hazards drawn on the map, a menu button beside Map and Job, and a layers button with only map layers in it. Night colours, made-up hazards.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Gentium+Book+Plus:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--az:#3454D1;--tq:#34D1BF;--mg:#D1345B;--page:#070707;--ink:#EFEFEF;--quiet:#B4B4B4;--rule:#3B3B3B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1b1b1b;color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:0 auto;padding:24px 16px 60px}
+h1,h2{font-family:"Gentium Book Plus",Georgia,serif;line-height:1.1;margin:0 0 12px}
+h1{font-size:36px}h2{font-size:27px;margin-top:44px;border-top:1px solid #444;padding-top:24px}
+p,li{max-width:740px}p{margin:0 0 12px}.note,.cap p{color:#c4c4c4}
+.row{display:flex;flex-wrap:wrap;gap:32px 36px;margin-top:20px}
+.cap{width:340px;max-width:100%}.cap h3{font-size:20px;margin:0 0 2px}.cap p{font-size:16px}
+@media(min-width:780px){.cap p{min-height:70px}}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.ph{width:340px;max-width:100%;height:700px;border-radius:26px;border:6px solid #2c2c2c;background:var(--page);overflow:hidden;display:flex;flex-direction:column;font-size:16px;line-height:1.3;position:relative}
+.head{padding:10px 14px 8px;flex:none}.head b{display:block;font-size:23px;line-height:1.15}
+.turn{display:flex;gap:14px;align-items:center;padding:10px 14px;flex:none}.turn b{font-size:30px;display:block;line-height:1.1}.turn span{font-size:18px;font-weight:700}
+.map{flex:1;position:relative;overflow:hidden;background:#2E3134 top center/390px auto no-repeat}
+.map>svg.lines{position:absolute;left:50%;top:0;margin-left:-195px;width:390px;height:489px;pointer-events:none}
+.at{position:absolute;transform:translate(-50%,-50%)}
+.hz{width:48px;height:48px;display:grid;place-items:center;z-index:3}.hz.on svg{outline:4px solid #fff;outline-offset:2px;border-radius:6px}
+.hy{height:34px;display:flex;align-items:center;gap:6px;border-radius:17px;background:var(--tq);border:3px solid #070707;color:#070707;font-weight:700;padding:0 9px 0 2px;white-space:nowrap}
+.hy i{font-style:normal;width:25px;height:25px;border-radius:50%;background:#070707;color:var(--tq);display:grid;place-items:center}
+.pin{position:absolute;transform:translate(-50%,-100%);line-height:0;pointer-events:none;z-index:2}
+.wind{position:absolute;left:10px;top:10px;background:var(--page);border-radius:4px;padding:6px 10px;font-size:14px;line-height:1.25}.wind b{font-size:21px}
+.chip{position:absolute;right:10px;top:10px;width:172px;min-height:48px;background:var(--page);border:2px solid var(--mg);border-radius:4px;padding:6px 10px;font-weight:700;font-size:15px;line-height:1.25}
+.stop{position:absolute;left:12px;bottom:78px;width:150px;background:var(--mg);color:#fff;border-radius:4px;padding:8px 10px;font-weight:700}.stop span{display:grid;place-items:center;height:44px;border:2px solid #fff;border-radius:8px;margin-top:6px}
+.fab{position:absolute;left:12px;bottom:12px;width:54px;height:54px;border-radius:50%;background:var(--page);border:1.5px solid #777;display:grid;place-items:center;z-index:7}
+.shade{position:absolute;inset:0;background:rgba(7,7,7,.6);z-index:6;width:100%}
+.items{position:absolute;left:12px;bottom:76px;display:grid;gap:10px;z-index:7}.items button{display:flex;align-items:center;gap:10px}
+.items span{width:54px;height:54px;border-radius:50%;background:var(--page);border:1.5px solid #777;display:grid;place-items:center}.items b{background:var(--page);border-radius:4px;padding:5px 10px}
+.foot{padding:10px 12px;border-top:1px solid var(--rule);height:160px;display:flex;flex-direction:column;justify-content:space-between;flex:none}
+.foot .t{font-size:20px;font-weight:700;line-height:1.2}.foot.say{justify-content:flex-start;gap:4px}.foot.say .t{font-size:17px;padding-right:58px}.foot.say em{font-style:normal;font-size:15px;line-height:1.3}.foot.say .t+em{padding-right:54px}.foot.say small{font-size:14px;color:var(--quiet)}
+.x{position:absolute;right:12px;bottom:148px;height:44px;width:54px;text-align:center;font-weight:700;z-index:2}
+.btn{display:grid;place-items:center;width:100%;height:56px;border-radius:8px;background:var(--az);color:#fff;font-weight:700;font-size:20px}
+.two{display:flex;justify-content:space-between;align-items:center;gap:12px}.out{height:52px;padding:0 18px;border:1.5px solid #777;border-radius:8px;font-weight:700}
+.strip{height:50px;display:flex;border-top:1px solid var(--rule);flex:none}
+.strip button{flex:1;text-align:center;color:var(--quiet);font-size:17px;position:relative}.strip .m{flex:0 0 84px;display:grid;place-items:center;border-left:1px solid var(--rule)}
+.strip [aria-selected=true]{color:var(--ink);font-weight:700}.strip [aria-selected=true]:before{content:"";position:absolute;top:-1px;left:50%;width:52px;margin-left:-26px;height:4px;border-radius:2px;background:var(--ink)}
+.sys{height:14px;display:grid;place-items:center;flex:none}.sys:before{content:"";width:96px;height:4px;border-radius:2px;background:#555}
+.list{flex:1;overflow-y:auto;padding:14px}.list h3{font:700 28px/1.1 "Gentium Book Plus",Georgia,serif;margin:0 0 8px}.list>div{border-top:1px solid var(--rule);padding:10px 0}.list b{display:block;font-size:18px}.list span{color:var(--quiet);font-size:15px}
+.key{display:grid;grid-template-columns:44px 1fr;gap:12px 14px;align-items:center;max-width:740px;margin:16px 0}
+table{border-collapse:collapse;max-width:740px;width:100%}td,th{text-align:left;padding:9px 14px 9px 0;border-top:1px solid #444;vertical-align:top}
+</style></head>
+<body><main>
+<h1>Road hazards on the map</h1>
+<p>Tap a mark to read what it is. Tap the box at the top right to see all of them. Try the three bars beside Job, and the layers button.</p>
+<p class="note">The map is from the app. The closures, hazards, wind and times are made up. Map © OpenStreetMap contributors, Protomaps. Hydrants: Vicmap, State of Victoria, CC BY 4.0.</p>
+<div class="row" id="main"></div>
+
+<h2>The marks</h2>
+<div class="key" id="key"></div>
+<p>A closed length of road is drawn along the road itself. The mark never says which way to go: the crew decides, and Go around it stays a tap.</p>
+
+<h2>How much to draw</h2>
+<div class="row" id="opts"></div>
+
+<h2>While driving</h2>
+<div class="row" id="drive"></div>
+
+<h2>Where each button goes</h2>
+<table><tr><th>Now in the layers button</th><th>Would be</th></tr>
+<tr><td>Menu</td><td>The three bars beside Job, on every job screen</td></tr>
+<tr><td>Wind arrows, Topo</td><td>Stay in layers, with Road hazards added</td></tr>
+<tr><td>Finish job</td><td>In the menu, still asking first</td></tr>
+<tr><td>Stop directions</td><td>Its own button beside the time, so it's one tap</td></tr>
+<tr><td>Spoken turns, Job map</td><td>Stay in layers while driving, as map controls</td></tr></table>
+</main>
+<script>
+{
+const ln=(d,s=26)=>`<svg width="${s}" height="${s}" viewBox="0 0 30 30" aria-hidden="true"><path d="${d}" fill="none" stroke="#EFEFEF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const I={stack:'M15 4 L26 10 L15 16 L4 10 Z M4 15 L15 21 L26 15 M4 20 L15 26 L26 20',close:'M8 8 L22 22 M22 8 L8 22',menu:'M6 9 H24 M6 15 H24 M6 21 H24',wind:'M4 11 H19 A4 4 0 1 0 15 7 M4 17 H23 A4 4 0 1 1 19 21 M4 23 H12',topo:'M15 5 C22 4 27 10 26 16 C25 23 19 26 12 25 C6 24 3 19 4 13 C5 8 9 6 15 5 Z M15 11 C19 11 21 13 20 16 C19 19 16 20 13 19 C10 18 9 16 10 14 C11 12 13 11 15 11 Z',hazard:'M15 4 L27 25 H3 Z M15 12 V17 M15 21 V21.1',sound:'M4 11 H9 L16 5 V25 L9 19 H4 Z M20 11 Q23 15 20 19',map:'M4 8 L11 5 L19 8 L26 5 V22 L19 25 L11 22 L4 25 Z M11 5 V22 M19 8 V25'};
+const off=d=>d+' M4 4 L26 26';
+const mark=k=>k==='closed'?'<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.500" y="1.500" width="29" height="29" rx="5" fill="#D1345B" stroke="#fff" stroke-width="2.500"/><rect x="7" y="13" width="18" height="6" rx="1" fill="#fff"/></svg>':'<svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 3 L31.500 29 H2.500 Z" fill="#070707" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M17 3 L31.500 29 H2.500 Z" fill="#070707" stroke="#D1345B" stroke-width="2.500" stroke-linejoin="round"/><path d="M17 12 V20 M17 24.500 V24.600" stroke="#fff" stroke-width="3.200" stroke-linecap="round"/></svg>';
+const Z=[
+{k:'closed',t:'Road closed: flood on road',r:'Clifton Springs Road, 90 m from the job',d:'Water over the road between Hancock Street and Wyndham Street.',u:'10:05',close:[302,122],wide:[221,214],lc:'M313 60 L290 190',lw:'M224 200 L219 231'},
+{k:'open',t:'Changed conditions: road damage',r:'High Street, 270 m from the job',d:'Bridge load limit cut to 2.5 t.',u:'09:40',wide:[203,290]},
+{k:'closed',t:'Road closed: tree down',r:'Murradoc Road, 800 m from the job',d:'Both directions.',u:'08:52',wide:[326,290],lw:'M287 285 L366 295'},
+{k:'open',t:'Lanes closed: crash',r:'High Street, 500 m from the job',d:'One lane blocked, southbound.',u:'10:11',wide:[150,337]}];
+const line=d=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#D1345B" stroke-width="6" stroke-linecap="round"/>`;
+const X=([x,y])=>`left:calc(50% + ${x-195}px);top:${y}px`;
+const pin=p=>`<div class="pin" style="${X(p)}"><svg width="32" height="41" viewBox="0 0 30 38"><path d="M15 37C15 37 2 23 2 14a13 13 0 0 1 26 0C28 23 15 37 15 37Z" fill="#D1345B" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="4.500" fill="#fff"/></svg></div>`;
+const marks=(v,st)=>!st.haz?'':(st.opt==='icons'?'':`<svg class="lines" viewBox="0 0 390 489">${Z.map(z=>z[v==='close'?'lc':'lw']).filter(Boolean).map(line).join('')}</svg>`)+Z.map((z,i)=>z[v]?`<button class="at hz${st.sel===i?' on':''}" data-z="${i}" aria-label="${z.t}. ${z.r}" style="${X(z[v])}">${mark(z.k)}</button>`:'').join('');
+const items=st=>st.drive?[['hazard','Road hazards','haz'],['wind','Wind arrows','wind'],['topo','Topo','topo'],['sound','Spoken turns','sound'],['map','Job map']]:[['hazard','Road hazards','haz'],['wind','Wind arrows','wind'],['topo','Topo','topo']];
+const layers=st=>st.open?`<button class="shade" data-o="0" aria-label="Close the layers"></button><div class="items">${items(st).map(([i,n,k])=>`<button ${k?`data-l="${k}"`:'data-o="0"'}><span>${ln(k&&!st[k]?off(I[i]):I[i])}</span><b>${n}${k?': '+(st[k]?'on':'off'):''}</b></button>`).join('')}</div><button class="fab" data-o="0" aria-label="Close">${ln(I.close)}</button>`:`<button class="fab" data-o="1" aria-label="Map layers">${ln(I.stack)}</button>`;
+const strip=st=>`<div class="strip" role="tablist" aria-label="Pages">${['Map','Job'].map((n,i)=>`<button role="tab" aria-selected="${st.p===i}" data-p="${i}">${n}</button>`).join('')}<button class="m" role="tab" aria-label="Menu" aria-selected="${st.p===2}" data-p="2">${ln(I.menu,28)}</button></div><div class="sys"></div>`;
+const head='<div class="head"><b>12 Hancock Street</b>Drysdale</div>';
+const say=st=>{const z=Z[st.sel];return `<button class="x" data-c style="bottom:176px">Close</button><div class="foot say" aria-live="polite"><div class="t">${z.t}</div><em>${z.r}</em><em>"${z.d}"</em><small>DTP, updated ${z.u} today</small></div>`};
+const foot=st=>st.sel!=null?say(st):'<div class="foot"><div class="t">4 min, 3.3 km</div><button class="btn">Directions</button></div>';
+const rows=a=>a.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+const draw=(el,st)=>{
+ let h;
+ if(st.p===2)h=`<div class="list"><h3>Menu</h3>${rows([['Incidents map','Live CFA incidents near the job'],['Warnings','Near the job'],['This job','Move the point'],['Settings','Truck, wind arrows, look'],['Sources and about','Where each thing comes from'],['Finish job','Asks first']])}</div>`;
+ else if(st.p===1)h=head+`<div class="list">${rows([['Hydrant 40 m','70 m next'],['Road closed 90 m away','3 more within 15 km. DTP, read 2 min ago'],['ESE 6 km/h, gusts 14','No change forecast'],['No fires within 5 km','CFA, read 2 min ago']])}</div>`+foot({});
+ else if(st.drive)h=`<div class="turn">${ln('M22 26 V12 H8 M14 5 L7 12 L14 19',52)}<div><b>30 m</b><span>Bridge Street</span></div></div><div class="map" style="background-image:url(img/n22-drive.webp)">${st.haz?`<svg class="lines" viewBox="0 0 390 489">${line('M52 371 L122 366')}</svg><div class="at" style="${X([87,369])};z-index:3">${mark('closed')}</div>`:''}<div class="at" style="${X([195,386])}"><svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#fff" stroke="#070707" stroke-width="2"/><path d="M22 7 L32 33 L22 27 L12 33 Z" fill="#3454D1"/></svg></div><div class="wind"><b>↖ 6</b> km/h<br>gusts 14</div><button class="stop" style="bottom:auto;top:190px">Road closed in 90 m, Bridge Street<span>Go around it</span></button>${layers(st)}</div><div class="foot" style="height:88px;justify-content:center"><div class="two"><div class="t" style="font-size:25px">2 min, 1.2 km</div><button class="out">Stop</button></div></div>`;
+ else {const v=st.v,n=v==='close';h=head+`<div class="map" style="background-image:url(img/n22-${v}.webp)">${marks(v,st)}${n?`<div class="at hy" style="${X([130,288])}"><i>1</i>40 m</div><div class="at hy" style="${X([296,318])}"><i>2</i>70 m</div>`:''}${pin(n?[195,247]:[195,243])}<div class="wind"><b>↖ 6</b> km/h<br>gusts 14</div>${st.haz?`<button class="chip" data-v>${n?'2 closed, 2 hazards. Show all':'Back to the job'}</button>`:''}${layers(st)}</div>`+foot(st)}
+ el.innerHTML=h+strip(st)};
+const phone=(box,title,text,st)=>{const c=document.createElement('div');c.className='cap';c.innerHTML=`<h3>${title}</h3><p>${text}</p><div class="ph"></div>`;document.getElementById(box).append(c);
+ const el=c.lastChild,s={p:0,v:'close',sel:null,open:false,haz:true,wind:true,topo:false,sound:true,...st};draw(el,s);
+ el.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.dataset;if(!b){if(e.target.closest('.map')){s.sel=null;draw(el,s)}return}
+  if(d.z)s.sel=+d.z;else if(d.o)s.open=d.o==='1';else if(d.l){s[d.l]=!s[d.l];s.sel=null}else if(d.p){s.p=+d.p;s.open=false;s.sel=null}else if('c' in d)s.sel=null;else if('v' in d){s.v=s.v==='close'?'wide':'close';s.sel=null}else return;draw(el,s)})};
+phone('main','Opens like this','The map opens close, on the job and its water. A box counts what is further out.',{});
+phone('main','Show all, one mark tapped','The map moves out to fit them. A tap gives the road, the reason, DTP\'s own words and the time.',{v:'wide',sel:0});
+phone('main','Layers button','Only things drawn on the map. Road hazards is on again for each new job.',{open:true});
+phone('opts','A. Marks and the closed length','Shows which streets are cut, not just that something is. My pick.',{v:'wide'});
+phone('opts','B. Marks only','Less on the map, but you can\'t see how far a closure runs.',{v:'wide',opt:'icons'});
+phone('drive','Directions','The closure shows on the route ahead. The warning and Go around it work as they do now.',{drive:true});
+phone('drive','Layers while driving','Stop directions moves out to its own button beside the time.',{drive:true,open:true});
+document.getElementById('key').innerHTML=[['closed','<b>Road closed.</b> DTP says the road is closed.'],['open','<b>Hazard, road still open.</b> Lanes closed, changed conditions, damage or delays.']].map(([k,t])=>`<div>${mark(k)}</div><div>${t}</div>`).join('');
+}
+</script></body></html>

@@ -1,6 +1,6 @@
 # Strike team mode
 
-Status: draft from a brainstorm with Alex, 25 Dec 2026. Mock-up: `docs/mockups/strike-team.html`. Not built. The first version, marks and empty water, is N17: `docs/strike-team-plan.md`, which wins where the two differ. Fill and Last spot are B10. What Alex has decided is D25 to D30. Everything marked **Proposed** still needs a decision.
+Status: draft from a brainstorm with Alex, 25 Dec 2026. Mock-up: `docs/mockups/strike-team.html`. Not built. The first version, marks and empty water, is N17: `docs/strike-team-plan.md`, which wins where the two differ. Fill and Last spot are B10. Sharing marks and truck positions is N23, planned: `docs/strike-team-sharing.md` (D48). What Alex has decided is D25 to D30. Everything marked **Proposed** still needs a decision.
 
 ## The problem
 
@@ -73,7 +73,7 @@ By opsec Alex means the crew's own safety and awareness on the fireground, more 
 - **Marks never leave the phone**, except the rounded area for the forecast below. No live positions, no accounts, no server. They are not in "How did it go?". Sharing is a separate backlog item (B11).
 - **Phone backup is off (Alex, 25 Dec 2026).** Expo turns Android's backup on unless told not to, which can copy an app's saved files to the member's Google account. `allowBackup` is now `false` in `app/app.json`. It covers the whole app, so settings no longer come back on a new phone either. Moving straight from one phone to another may still copy files on some phones: check before any mark is saved.
 - **Only what the crew marks is saved:** the mark, its place and its time. No page text, no trail of where the truck went.
-- **End deployment** asks first, then deletes the marks. A deployment left open asks after some time whether it is over; it never deletes by itself.
+- **Finish deployment** asks first, then moves it to Past deployments, on the phone only, until deleted there (N24, D51, `docs/deployment-history.md`). A deployment left open asks after some time whether it is over; it never deletes by itself.
 - **Nothing on the lock screen.**
 - **What leaves during a deployment (D30):** the area of the Staging mark, or of the truck, rounded to about 10 km, for the forecast. The incident and hotspot requests cover the whole state. Listed on Sources and about.
 

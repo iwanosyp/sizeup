@@ -21,6 +21,8 @@ export const ACCESS_M = 150;
 export const CLOSURE_M = 15000;
 /** A closures snapshot older than this is not shown: it could be wrong either way. */
 export const CLOSURES_STALE_MS = 3 * 3600_000;
+/** Closures are asked for again this often while a job or a deployment is open: one file for the whole state. */
+export const CLOSURES_MS = 5 * 60_000;
 export const SHOW_NOTES = 6;
 /** Height limits from this up are left out: trucks without a permit are 4.3 m at most. */
 export const LOW_M = 4.6;
@@ -174,16 +176,21 @@ export function checkSnapshot(x: unknown): ClosureSnapshot | string {
 
 export type NearClosure = Closure & { metres: number };
 
+/** Still in force: DTP keeps some for a while after the road has reopened. */
+export const current = (c: Closure) => c.status !== 'Inactive' && c.status !== 'Reopened';
 
 /** Current closures near the job, nearest first; null if the snapshot is too old to trust. */
 export function closuresNear(job: Point, snap: ClosureSnapshot, now: number): NearClosure[] | null {
   if (now - snap.fetched > CLOSURES_STALE_MS) return null;
   return snap.items
-    .filter((c) => c.status !== 'Inactive' && c.at.length)
+    .filter((c) => current(c) && c.at.length)
     .map((c) => ({ ...c, metres: metresToLine(job, c.at) }))
     .filter((c) => c.metres <= CLOSURE_M)
     .sort((a, b) => a.metres - b.metres);
 }
+
+/** Closed only when DTP says the road is closed; anything else is a hazard. */
+export const roadClosed = (c: Closure) => /^road closed/i.test(c.impact || c.subtype || c.type || '');
 
 export function closureTitle(c: Closure): string {
   const what = c.impact || c.subtype || c.type || 'Disruption';

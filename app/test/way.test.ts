@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { offset, parseRoute, type Route } from '../src/nav/route.ts';
-import { ahead, type Block, blocksOn, blockText, warn } from '../src/nav/way.ts';
+import { ahead, type Block, blocksOn, blockText, onRoute, sameWay, warn } from '../src/nav/way.ts';
 import { pickVoice } from '../src/nav/pickVoice.ts';
 import { checkTruck, tooMuch, typical } from '../src/truck.ts';
 import type { Closure, ClosureSnapshot, Road, Spot } from '../src/roads.ts';
@@ -111,4 +111,17 @@ test('the truck setting only keeps sensible numbers', () => {
   assert.equal(tooMuch(null, 3, 2), null);
   assert.equal(tooMuch(typical('pumper'), null, 3.4), 'Too low for it (truck 3.3 m)'); // under 3.3 + 0.2
   assert.equal(tooMuch(typical('pumper'), null, 3.6), null);
+});
+
+test('go around it: the same way back is no way around, and crossing the road is not going along it', () => {
+  const off = [at(1000, 12)];
+  assert.ok(sameWay(r, r, off));
+  assert.ok(sameWay(r, r, [at(900), at(1000), at(1100)]));
+  const on = onRoute(r, off)[0], [x, y] = offset(on, at(1000));
+  assert.ok(Math.hypot(x, y) < 8, 'kept off on the route itself, not on a road beside it');
+  const line = (points: { lat: number; lon: number }[]): Route => ({ ...r, points, along: points.map((_, i) => i * 100) });
+  assert.ok(!sameWay(r, line([at(1000, 300), at(1100, 300)]), off), 'another road');
+  assert.ok(!sameWay(r, line([at(1000, 200), at(1000, -200)]), off), 'straight across');
+  assert.ok(sameWay(r, line([at(950), at(1050)]), off), 'along it');
+  assert.ok(!sameWay(r, r, [{ lat: 1, lon: 2 }]), 'nothing to go on: never said');
 });

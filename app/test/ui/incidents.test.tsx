@@ -59,7 +59,7 @@ test('not read yet, no signal, no signal with a last read, an old read, and none
   await a.rerender(<LookProvider value="night"><IncidentsMap job={job} now={T} state={{ feed, failed: true }} onBack={() => {}} /></LookProvider>);
   expect(screen.getByText(/^CFA feed · read \d\d:\d\d, 40 min ago\. It may be out of date\.$/)).toBeTruthy();
   expect(screen.getByText(/Showing the last read/)).toBeTruthy();
-  expect(screen.getByText('No incidents in the CFA feed near here.')).toBeTruthy();
+  expect(screen.getByText('No incidents in the CFA feed in this view.')).toBeTruthy();
 });
 
 test('D22: the icons: building, vehicle, washaway, anything else; large ones bigger on the map but not in the list', async () => {

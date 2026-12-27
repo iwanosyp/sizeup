@@ -1,5 +1,5 @@
 // Address search across the packs on the phone. Pure, so tests can run it.
-import { type Match, readPage } from './address.ts';
+import { type Match, readPage, withoutMapRef } from './address.ts';
 import { readTyped } from './typeahead.ts';
 import { type AddressPack, byRow, RANK, type Row } from './addressPack.ts';
 
@@ -12,7 +12,8 @@ export const allLocalities = (all: Opened[]) => [...new Set(all.flatMap((o) => o
  * Look for the job in every pack; the best match wins. On a tie the pack that has
  * the member's area comes first, so "nearest your area" still holds across districts.
  */
-export async function searchPacks(all: Opened[], text: string, area: string | null, exact = false): Promise<Match> {
+export async function searchPacks(all: Opened[], typed: string, area: string | null, exact = false): Promise<Match> {
+  const text = withoutMapRef(typed);
   const home = area ? all.find((o) => o.pack.centre(area)) : undefined;
   const near = home && area ? home.pack.centre(area) : undefined;
   const order = home ? [home, ...all.filter((o) => o !== home)] : all;
@@ -34,7 +35,9 @@ export const SHOWN = 20;
  * always two rows; the same street and suburb in two packs (a district's edge) is one.
  */
 /** here: where the phone is, if known (D29). It comes before the member's area for the order. */
-export async function suggestPacks(all: Opened[], text: string, area: string | null, here?: { lat: number; lon: number } | null): Promise<Row[]> {
+export async function suggestPacks(all: Opened[], typed: string, area: string | null, here?: { lat: number; lon: number } | null): Promise<Row[]> {
+  const text = withoutMapRef(typed);
+  if (!text) return [];
   const near = here ?? (area ? all.map((o) => o.pack.centre(area)).find(Boolean) : undefined);
   const rows = (await Promise.all(all.map(async (o) => (await o.pack.suggest(text, near)).map((r) => ({
     ...r, match: async () => { const m = await r.match(); return o.source ? { ...m, source: o.source } : m; },

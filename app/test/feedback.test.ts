@@ -7,7 +7,7 @@ test('feedback carries answers and the version only', () => {
   const t = feedbackText({ point: 'Had to nudge it', water: 'Right' }, 'Wind change was spot on');
   assert.equal(t.split('\n')[0], `Sizeup feedback (test group), version ${VERSION}`);
   assert.match(t, /Was the point on the job\? Had to nudge it/);
-  assert.match(t, /Did you use Go\? not answered/);
+  assert.match(t, /Did you use Sizeup's directions\? not answered/);
   assert.match(t, /Comment: Wind change was spot on$/);
   assert.equal(t.split('\n').length, QUESTIONS.length + 2);
 });

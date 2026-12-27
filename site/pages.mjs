@@ -13,10 +13,10 @@ const part = (h, body, id = '') => `<section${id ? ` id="${id}"` : ''}><h2>${h}<
 
 /** What each thing is, where it starts, and both halves of "how fresh": the source's side and the phone's. */
 export const FRESH = [
-  ['Road closures', 'Every 2 minutes, from the Department of Transport and Planning', 'Every 5 minutes with a job open. Hidden once the copy is over 3 hours old'],
-  ['CFA incidents', 'By CFA, as they change', 'Every 2 minutes with a job or the incidents map open'],
+  ['Road closures', 'Every 2 minutes, from the Department of Transport and Planning', 'Every 5 minutes with a job or a deployment open. Hidden once the copy is over 3 hours old'],
+  ['CFA incidents', 'By CFA, as they change', 'Every 2 minutes with a job, a deployment or the incidents map open'],
   ['Wind and weather', 'By Open-Meteo, as new forecasts are run', 'When a forecast is over 30 minutes old. Greyed after 3 hours'],
-  ['Satellite hotspots', 'As satellites pass over. A new one can be hours old', 'Every 10 minutes with a job open. Shows the last 12 hours'],
+  ['Satellite hotspots', 'As satellites pass over. A new one can be hours old', 'Every 10 minutes with a job or a deployment open. Shows the last 12 hours'],
   ['Map, addresses, hydrants, roads and contours', 'Rebuilt by hand during testing. The plan is weekly', 'Once a day on Wi-Fi with no job open'],
 ];
 
@@ -68,7 +68,7 @@ ${store('iPhone', LINKS.apple, 'Android comes first, and there is no iPhone app 
 ${LINKS.browser ? store('your browser', LINKS.browser) : ''}
 </div>
 <p class="flag">Only install Sizeup from a link on this page or in your own invitation.</p>
-${part('Before your first job', `<ol><li>Open Sizeup and read what it is and isn't.</li><li>In the menu, open Offline maps and download your district on Wi-Fi. They run from about 23 to 116 MB.</li><li>In Settings, choose your area and your truck.</li><li>Type an address you know, and check the point and the directions look right.</li></ol><p><a href="help.html">More help</a></p>`)}
+${part('Before your first job', `<ol><li>Open Sizeup and read what it is and isn't.</li><li>In the menu, open Offline maps and download your district on Wi-Fi. They run from about 23 to 116 MB.</li><li>In Settings, choose your area, your station and your truck.</li><li>Type an address you know, and check the point and the directions look right.</li></ol><p><a href="help.html">More help</a></p>`)}
 ${part('On a job', `<p>Set it going before you leave, or have someone other than the driver use it. Use it alongside what you do now, not instead of it.</p>`)}`,
   },
   {
@@ -93,7 +93,7 @@ ${part('Permissions', `<p>Location, only while Sizeup is on the screen and never
 ${part('Sharing and selling', `<p>Nothing about you is sold, rented or shared for advertising.</p>`)}
 ${part('If you get in touch', `<p>If you email, we get your address and whatever you write. It is used to answer you and fix the problem, then deleted within 12 months. Please don't send names, addresses or page details from a job.</p><p>Members of the test group can also share answers from How did it go? through an app they choose. They are kept without names.</p>`)}
 ${part('This website', `<p>It has no cookies, ads or analytics, and loads nothing from other companies.</p>`)}
-${part('Deleting your data', `<p>Finishing a job clears it from the phone. Uninstalling Sizeup, or clearing its storage in Android's settings, removes its settings and maps. In the browser version, clearing the site's data for app.sizeup.au does the same. There is no account and no copy held elsewhere. To have an email deleted sooner, ask at ${privacy}.</p>`)}
+${part('Deleting your data', `<p>Finishing a job clears it from the phone. A finished deployment stays on the phone, in Past deployments, until you delete it there. Uninstalling Sizeup, or clearing its storage in Android's settings, removes its settings and maps. In the browser version, clearing the site's data for app.sizeup.au does the same. There is no account and no copy held elsewhere. To have an email deleted sooner, ask at ${privacy}.</p>`)}
 ${part('Questions and changes', `<p>Ask or complain at ${privacy}. If you aren't happy with the answer, you can contact the <a href="https://www.oaic.gov.au/">Office of the Australian Information Commissioner</a>.</p><p>If a new kind of data starts leaving the phone, this page and the list in the app will say so in the same release.</p>`)}`,
   },
   {

@@ -55,7 +55,7 @@ const ROADS = table([
   { name: 'Way Out Rd', feature: 'ford', north: 5000 } as Partial<Road>,
 ]);
 
-const base: RoadsState = { summary: null, source: 'District 13 pack, 2026-12-24', problem: null, closures: null, fetched: null, closureNote: null, busy: false, snapshot: null, refresh: () => {} };
+const base: RoadsState = { summary: null, source: 'District 13 pack, 2026-12-24', problem: null, closures: null, fetched: null, closureNote: null, busy: false, snapshot: null, limits: null, refresh: () => {} };
 
 test('the job road and what is near it, from the pack; far things left out', async () => {
   const summary = await findRoads(job, ROADS, new Date(2026, 6, 1));

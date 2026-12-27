@@ -10,11 +10,13 @@ const swaps = {
   '@maplibre/maplibre-react-native': 'maplibre.tsx',
   'expo-file-system': 'fileSystem.ts',
   'expo-sqlite': 'sqlite.ts',
+  'expo-location': 'geolocation.ts',
 };
 config.resolver.resolveRequest = (context, name, platform) => {
   if (platform === 'web' && !context.originModulePath.startsWith(WEB + path.sep)) {
     if (swaps[name]) return { type: 'sourceFile', filePath: path.join(WEB, swaps[name]) };
     if (name === './App' && context.originModulePath === path.join(__dirname, 'index.ts')) return { type: 'sourceFile', filePath: path.join(WEB, 'App.tsx') };
+    if (/^react-native-web\/dist\/(?:.*\/)?exports\/BackHandler/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'back.ts') };
     if (/modules\/sizeup-intent$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'intent.ts') };
     if (/modules\/sizeup-routing$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'routing.ts') };
   }

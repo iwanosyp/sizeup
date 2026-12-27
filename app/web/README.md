@@ -8,7 +8,9 @@ The same app as on the phone, built with Expo for the web and served at `app.siz
 | `@maplibre/maplibre-react-native` | maplibre-gl 6, with the same Map, Camera, GeoJSONSource, Layer, Marker and Images | `maplibre.tsx` |
 | `expo-file-system` | Files as Blobs in IndexedDB; the list of files kept in memory so the sync calls work | `fileSystem.ts` |
 | `expo-sqlite` files | expo-sqlite's web version, each database read into memory (the app only reads them) | `sqlite.ts` |
+| `expo-location` | The browser's own location. A position that came through counts as allowed, since some browsers go on answering "prompt"; asks for the GPS, not a rough position; remembers that it was allowed, never where | `geolocation.ts` |
 | `modules/sizeup-routing` | Valhalla 3.9.3 in WebAssembly (`../modules/sizeup-routing/web/`), one call at a time | `routing.ts` |
+| The Back button (`BackHandler`) | The browser's Back, through one spare history entry: it closes what is open and asks before finishing a job, as on Android. A reload still loses the job, which is only ever in memory | `back.ts` |
 | `modules/sizeup-intent` | A link such as `app.sizeup.au/?text=…`, read once | `intent.ts` |
 
 - **Start:** `App.tsx` opens storage and loads maplibre-gl, then starts the app. maplibre-gl and the routing
@@ -21,6 +23,8 @@ The same app as on the phone, built with Expo for the web and served at `app.siz
   browser version reads the Worker's copy, `live.sizeup.au/incidents.json` (`incidentsStore.ts`, `../../worker/README.md`).
 - **expo-sqlite fix:** its browser worker returned BLOBs as views that the next row overwrote, which put
   street-only addresses in the wrong place. `patch-expo-sqlite.mjs` copies them, on install and in the build.
+- **More than one tab:** the same worker locked storage files that only one tab can hold, so a second Sizeup
+  tab had no addresses, water or roads. The patch stops it opening them; the databases are in memory anyway.
 - **Wi-Fi:** a browser can't tell Wi-Fi from mobile data, so a download always asks first, and the daily
   update on Wi-Fi doesn't run.
 

@@ -1,37 +1,23 @@
-// The short words on the job map (docs/directions-first.md): warnings that change what the
-// crew does, and the strip for one water point. Facts only. Pure.
-import { away, closureTitle, type NearClosure, type RoadSummary } from './roads.ts';
-import { clock } from './time.ts';
-import { checkedText, dist, kindLabel, mins, PARTIAL, type Ranked, type WaterPoint } from './water.ts';
+// The short words on the job map (docs/directions-first.md): the job's own road, and the strip for one water point. Facts only. Pure.
+import type { RoadSummary } from './roads.ts';
+import { checkedText, dist, kindLabel, metresTo, mins, PARTIAL, roadOf, type Ranked, type WaterPoint } from './water.ts';
 import type { WaterState } from './waterStore.ts';
-import { compass, type Forecast, windChange } from './weather.ts';
-
-export type MapNote = { key: string; text: string; /** Solid: it changes what you do. */ stop: boolean };
+import { compass } from './weather.ts';
 
 /** Is this road access ordinary: a sealed road at the job? Then the map says nothing about it. */
 const ordinary = (text: string) => /\bsealed\b/.test(text) && !/\bunsealed\b/.test(text);
 
-/** Warnings, most pressing first. Anything normal says nothing. The full lists are on the Job page. */
-export function mapNotes(f: Forecast | null, roads: { summary: RoadSummary | null; closures: NearClosure[] | null }): MapNote[] {
-  const out: MapNote[] = [];
-  const change = f ? windChange(f) : null;
-  if (change) out.push({ key: 'wind', text: `${compass(change.to)} ${change.speed} at ${clock(change.t)}`, stop: true });
-  for (const x of roads.closures ?? []) out.push({ key: `c${x.id}`, text: `${closureTitle(x)}, ${away(x.metres)}`, stop: true });
-  const r = roads.summary;
-  for (const n of r?.notes ?? []) if (n.warn) out.push({ key: n.key, text: `${n.text}, ${away(n.metres)}`, stop: false });
-  if (r?.access && !ordinary(r.access.text)) out.push({ key: 'access', text: r.access.text, stop: false });
-  if (r && !r.access) out.push({ key: 'access', text: 'No road mapped within 150 m', stop: false });
-  return out;
+/** The job's own road, when it is worth knowing about. Closures and limits are drawn where they are (roadMarks.ts). */
+export function accessNote(r: RoadSummary | null): string | null {
+  if (!r) return null;
+  if (!r.access) return 'No road mapped within 150 m';
+  return ordinary(r.access.text) ? null : r.access.text;
 }
 
-/**
- * Routing starts at the nearest road, so for a job well off the road "by road" can come out
- * shorter than the straight line. Then the straight line is the honest distance.
- */
-const byRoad = (w: WaterPoint | Ranked) => ('road' in w && w.road && dist(w.road.metres) === dist(Math.max(w.road.metres, w.line)) ? w.road : null);
+const byRoad = (w: WaterPoint | Ranked) => ('road' in w ? roadOf(w) : null);
 
 /** The label on a numbered hydrant, and which way it was measured. */
-export const hydrantDistance = (w: Ranked) => dist(byRoad(w)?.metres ?? w.line);
+export const hydrantDistance = (w: Ranked) => dist(metresTo(w));
 export const hydrantHow = (w: Ranked) => `${hydrantDistance(w)} ${byRoad(w) ? 'by road' : 'in a straight line'}`;
 
 export type Picked = { point: WaterPoint | Ranked; /** Hydrant 1 or 2, when it has a number. */ n?: number; line: number; bearing: number };

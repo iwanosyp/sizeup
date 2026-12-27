@@ -46,3 +46,13 @@ export async function suggest(text: string, area: string | null, here: { lat: nu
 export async function findAddress(text: string, area: string | null, exact = false): Promise<Match> {
   return searchPacks(await addressPacks(), text, area, exact);
 }
+
+/** The nearest locality in any pack on the phone, or null when none is near enough to say. */
+export async function nearestLocality(p: { lat: number; lon: number }): Promise<string | null> {
+  let best: { name: string; m: number } | null = null;
+  for (const o of await addressPacks()) {
+    const n = o.pack.nearestLocality(p);
+    if (n && (!best || n.m < best.m)) best = n;
+  }
+  return best?.name ?? null;
+}

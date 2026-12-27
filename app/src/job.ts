@@ -63,7 +63,7 @@ export function makeJob(text: string, source: Source, now = Date.now()): Job {
 
 /** "120 PORTARLINGTON ROAD, DRYSDALE" -> "120 Portarlington Road, Drysdale". */
 export function nice(label: string): string {
-  return label.toLowerCase().replace(/(^|[\s(\/-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  return label.toLowerCase().replace(/(^|[\s(\/-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/ And /g, ' and ');
 }
 
 /** Is the matched point good enough to put on the card and Go to? A locality's centre is not. */

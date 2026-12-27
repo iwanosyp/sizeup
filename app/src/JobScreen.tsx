@@ -6,25 +6,30 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { checkPoint } from './check.ts';
-import { Directions, DirectionsBar, left } from './Directions.tsx';
+import { Directions, DirectionsBar, left, minutes } from './Directions.tsx';
 import { type Job, nice } from './job.ts';
 import { JobMap, NUMBERED } from './JobMap.tsx';
 import { formatPoint, googleMapsUrl, type Point } from './location.ts';
-import { mapNotes, type Picked, strip, waterNote } from './mapNotes.ts';
+import { accessNote, type Picked, strip, waterNote } from './mapNotes.ts';
 import type { StackItem } from './MapStack.tsx';
 import { Feedback } from './Feedback.tsx';
 import { JobPage, Top } from './JobPage.tsx';
 import { IncidentsMap } from './IncidentsMap.tsx';
 import { FadeIn } from './Motion.tsx';
-import { PageStrip, Slid, useSlide } from './PageStrip.tsx';
+import { PageStrip, Slid, STRIP_H, useSlide } from './PageStrip.tsx';
 import { Menu, type MenuPage, type Page, Sources, ThisJob, Warnings } from './Pages.tsx';
 import { useDrive } from './nav/useDrive.ts';
-import { type Block, blockText } from './nav/way.ts';
+import { type Start, usePlan } from './nav/usePlan.ts';
+import { showDistance } from './nav/route.ts';
+import { ahead, type Block, blockText } from './nav/way.ts';
+import { closureMarks, limitMarks, markWords, withRoute } from './roadMarks.ts';
+import { CLOSURES_MS, CLOSURES_STALE_MS } from './roads.ts';
 import { useOnWay, useRoads } from './roadsStore.ts';
 import type { Marker, View as ViewKind } from './settings.ts';
 import type { Truck } from './truck.ts';
 import { firesOn } from './incidents.ts';
 import { useIncidents } from './incidentsStore.ts';
+import { dist } from './water.ts';
 import { useHotspots } from './hotspotsStore.ts';
 import { hotspotsOn } from './hotspots.ts';
 import { font, themed } from './theme.ts';
@@ -43,7 +48,7 @@ type Props = {
   /** Look again for one of the other places that fit. */
   onPick: (text: string) => void;
   onFinish: () => void;
-  /** Ask Finish this job? first (D24), from the job map's stack. */
+  /** Ask Finish this job? first (D24), from the menu. */
   onFinishAsk?: () => void;
   /** The map or the Job page (D21, D33). */
   page?: Page;
@@ -70,14 +75,18 @@ type Props = {
   /** The Topo switch (D36). */
   topo?: boolean;
   onTopo?: (on: boolean) => void;
+  /** The Road hazards and Limits and fords switches (N22): on again for every new job. */
+  hazards?: boolean;
+  onHazards?: (on: boolean) => void;
+  limits?: boolean;
+  onLimits?: (on: boolean) => void;
   /** Limits it can't use are kept off by themselves (D18). */
   truck?: Truck | null;
+  /** Where the way is shown from when the phone gives no position (D54): the station, or a start chosen for this job. */
+  from?: Start | null;
+  onStart?: () => void;
 };
 
-/** Warnings on the map at once. The rest are counted, and on the Job page. */
-const NOTES = 3;
-/** Closures are asked for again this often on the way: one file for the whole state. */
-const CLOSURES_MS = 5 * 60_000;
 
 /** Keeps the screen on. */
 function Awake() { useKeepAwake(); return null; }
@@ -86,14 +95,14 @@ function Awake() { useKeepAwake(); return null; }
 export function heading(job: Job): { top: string; under: string | null } {
   const m = job.match;
   if (m && m.level !== 'none' && (m.level !== 'locality' || !job.point)) {
-    const full = nice(m.label).replace(' And ', ' and '), i = full.lastIndexOf(', ');
+    const full = nice(m.label), i = full.lastIndexOf(', ');
     return i < 0 ? { top: full, under: null } : { top: full.slice(0, i), under: full.slice(i + 2) };
   }
   if (job.point) return { top: job.title === 'Job' && job.source === 'map' ? 'Picked on the map' : job.title, under: formatPoint(job.point) };
   return { top: job.address ?? job.title, under: null };
 }
 
-export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFinish, onFinishAsk = onFinish, page = 'drive', onPage = () => {}, menu = null, onMenu = () => {}, settings, view = 'ahead', onView = () => {}, driving, onDriving, onShowing, marker, sound, onSound, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, truck = null }: Props) {
+export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFinish, onFinishAsk = onFinish, page = 'drive', onPage = () => {}, menu = null, onMenu = () => {}, settings, view = 'ahead', onView = () => {}, driving, onDriving, onShowing, marker, sound, onSound, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, hazards = true, onHazards = () => {}, limits = true, onLimits = () => {}, truck = null, from = null, onStart = () => {} }: Props) {
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
   const [err, setErr] = useState<string | null>(null);
@@ -108,10 +117,19 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
   // The hydrant or other water tapped, on either page's map (D33): ringed there, in words in the bar.
   // It goes with a tap away, Back, or any change of page, job or directions.
   const [picked, setPicked] = useState<Picked | null>(null);
+  // The closure, hazard, limit or ford tapped, on either map (N22). One of these and a hydrant is open at a time.
+  const [marked, setMarked] = useState<string | null>(null);
+  const pickWater = useCallback((p: Picked | null) => { setPicked(p); if (p) setMarked(null); }, []);
+  const pickMark = useCallback((id: string | null) => { setMarked(id); if (id) setPicked(null); }, []);
   const [guide, setGuide] = useState(driving); // directions have been started, on whichever screen
   const to = other?.point ?? point;
   const drive = useDrive({ to, what: other ? 'the hydrant' : 'the job', guide, sound });
-  const onRoads = useOnWay(drive.route, to, roads.snapshot, now, truck);
+  // No position, or location not allowed: the way to the job from the station or a chosen start.
+  const lostNow = !drive.route && !other && (drive.trouble === 'gps' || drive.trouble === 'location' || (drive.rough !== null && drive.trouble !== 'route'));
+  const planned = usePlan(lostNow ? from : null, point), plan = planned.plan, planRoute = plan?.route ?? null;
+  const route = drive.route ?? planRoute;
+  const [wide, setWide] = useState(0); // Show the route, tapped
+  const onRoads = useOnWay(route, to, roads.snapshot, now, truck);
   // Fires near the route are flagged with everything else, never kept off by themselves (D19).
   // CFA's incidents, every 2 minutes while a job is open (D22) or the incidents map is: on the maps, and on the way.
   const incidents = useIncidents(!!point || guide || menu === 'incidents'), feed = incidents.feed;
@@ -119,17 +137,17 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
   const hot = useHotspots(!!point);
   const slot = Math.floor(now / 600_000); // the hotspots' ages, every 10 minutes
   const blocks = useMemo(() => {
-    const fires = drive.route ? [...firesOn(drive.route, feed, now), ...hotspotsOn(drive.route, hot, now)] : [];
+    const fires = route ? [...firesOn(route, feed, now), ...hotspotsOn(route, hot, now)] : [];
     if (onRoads === undefined && !fires.length) return onRoads;
     if (onRoads === null && !fires.length) return null;
     return [...(onRoads ?? []), ...fires].sort((a, b) => a.at - b.at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onRoads, feed, hot, slot, drive.route]);
-  const { warnOf, progress, goAround } = drive;
+  }, [onRoads, feed, hot, slot, route]);
+  const { warnOf, progress } = drive, live = !!drive.route, goAround = live ? drive.goAround : planned.goAround;
   // What the truck can't use is kept off with no tap, once each; the Job page says what was kept off.
   const tried = useRef(new Set<string>());
   const [keptOff, setKeptOff] = useState<Block[]>([]);
-  useEffect(() => { tried.current = new Set(); setKeptOff([]); }, [to, truck]);
+  useEffect(() => { tried.current = new Set(); setKeptOff([]); }, [to, truck, live, plan?.from]);
   useEffect(() => {
     const bad = (blocks ?? []).filter((b) => b.keep && !tried.current.has(b.id));
     if (!bad.length) return;
@@ -146,14 +164,25 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
   useEffect(() => { if (arrived) onDriving(false); }, [arrived, onDriving]);
   // Not one about to be kept off: the route is about to change.
   useEffect(() => { if (guide && progress) warnOf(blocks?.filter((b) => !b.keep || tried.current.has(b.id))); }, [guide, progress, blocks, warnOf]);
-  const { refresh } = roads;
-  useEffect(() => { if (!guide) return; const t = setInterval(refresh, CLOSURES_MS); return () => clearInterval(t); }, [guide, refresh]);
+  // Closures and limits on both maps (N22). DTP's are for the whole state, so none is missing where the map is moved to.
+  const old = !roads.fetched || now - roads.fetched > CLOSURES_STALE_MS;
+  const reported = useMemo(() => (point && hazards && !old ? closureMarks(point, roads.snapshot?.items ?? roads.closures ?? [], now) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [point, hazards, old, roads.snapshot, roads.closures, new Date(now).toDateString()]);
+  const mapped = useMemo(() => (point && limits ? withRoute(point, limitMarks(point, roads.limits?.roads ?? [], roads.limits?.spots ?? [], now, truck, roads.source), onRoads, roads.source) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [point, limits, roads.limits, roads.source, onRoads, truck, new Date(now).toDateString()]);
+  const marks = useMemo(() => [...mapped, ...reported], [mapped, reported]);
+  const mark = marks.find((m) => m.id === marked) ?? null;
+  const markOn = mark && drive.ahead(blocks).find((b) => b.id === mark.id); // it is on the route, still ahead
+  const { refresh } = roads, asking = guide || !!point;
+  useEffect(() => { if (!asking) return; const t = setInterval(refresh, CLOSURES_MS); return () => clearInterval(t); }, [asking, refresh]);
 
   const open = async (url: string) => {
     setErr(null);
     try { await Linking.openURL(url); } catch { setErr('Could not open the navigation app. Is it installed?'); }
   };
-  const go = (p: { point: Point; name: string } | null) => { setPicked(null); setOther(p); setGuide(true); onDriving(true); if ((p?.point ?? point) === to) drive.restart(); };
+  const go = (p: { point: Point; name: string } | null) => { setPicked(null); setMarked(null); setOther(p); setGuide(true); onDriving(true); if ((p?.point ?? point) === to) drive.restart(); };
   const windNow = useMemo(() => ({ f: wind.forecast, now }), [wind.forecast, now]);
   const toMap = useCallback(() => onDriving(false), [onDriving]);
   const hydrants = useMemo(() => water.result?.hydrants.slice(0, NUMBERED) ?? [], [water.result]);
@@ -165,19 +194,20 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
   const head = heading(job);
   const check = looking ? null : checkPoint(job);
   const others = looking ? [] : job.match?.others ?? [];
-  // The wind change is in the wind box (D23).
-  const notes = point ? mapNotes(wind.forecast, roads).filter((n) => n.key !== 'wind') : [];
-  const rest = notes.length - NOTES;
+  // No marks because there is nothing to go by is not the same as no closures: the map says which.
+  const notes = point ? [hazards && old && (roads.fetched || roads.closureNote) ? 'Road closures not loaded' : null, accessNote(roads.summary)].filter((t) => t !== null) : [];
   const about = point ? waterNote(water) : null;
   const small = check?.detail ?? job.note;
 
   // What the bar says about directions, and what its main button does.
   const { trouble } = drive;
-  const time = left(drive), waiting = guide && !drive.route && !trouble;
+  const time = left(drive), waiting = guide && !drive.route && !trouble && !drive.rough;
   // The one way to Google Maps (D21): only when Sizeup can't give directions itself.
   const fallback = point ? (trouble === 'route' && !time ? googleMapsUrl(point) : null) : address ? googleMapsUrl(address) : shortlink;
   const says = !point ? null
+    : planRoute ? `${minutes(planRoute.time)}, ${showDistance(planRoute.length)}`
     : trouble === 'location' ? null : trouble === 'route' && !time ? 'No directions from here'
+    : drive.rough && !time ? `The phone only knows where it is to about ${dist(drive.rough)}. Directions start when it is closer.`
     : trouble === 'gps' && !time ? 'No GPS yet. Directions start when there is one.'
     : time ? `${time}${other && !progress?.arrived ? ` to ${other.name.toLowerCase()}` : ''}` : waiting ? 'Finding the way...' : null;
 
@@ -192,29 +222,35 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
   const jobPage = page === 'job' && !!point;
   const slide = useSlide(jobPage ? 'job' : 'drive');
   const covered = jobPage || !!menu;
-  useEffect(() => { setPicked(null); }, [jobPage, showing, point]);
-  const chosen = !!picked && !menu;
+  useEffect(() => { setPicked(null); setMarked(null); }, [jobPage, showing, point]);
+  const chosen = (!!picked || !!mark) && !menu;
   useEffect(() => {
     if (!chosen) return;
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { setPicked(null); return true; });
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { setPicked(null); setMarked(null); return true; });
     return () => h.remove();
   }, [chosen]);
   const toMenu = () => onMenu('menu');
-  const onWay = drive.progress ? drive.ahead(blocks).map((b) => blockText(b, drive.progress!.along) + (b.keep ? `. ${b.keep}. No other way found.` : '') + (b.detail ? `. ${b.detail}` : '')) : [];
+  const coming = drive.progress ? drive.ahead(blocks) : planRoute ? ahead(blocks, 0) : [];
+  const onWay = coming.map((b) => blockText(b, drive.progress?.along ?? 0) + (b.keep ? `. ${b.keep}. No other way found.` : '') + (b.detail ? `. ${b.detail}` : ''));
   const kept = keptOff.map((b) => `Kept off: ${b.text.replace(/^./, (x) => x.toLowerCase())}${b.road ? `, ${b.road}` : ''} (${b.keep!.replace(/^.*\((.*)\)$/, '$1')})`);
   const where = other ? `${other.name}, for ${head.top}` : [head.top, head.under].filter(Boolean).join(', ');
 
-  // One stack for both pages (D33).
-  const windItem: StackItem = { key: 'wind', label: 'Wind arrows', icon: 'wind', on: arrows, onPress: () => onArrows(!arrows) };
-  const topoItem: StackItem = { key: 'topo', label: 'Topo', icon: 'topo', on: topo, onPress: () => onTopo(!topo) };
-  const stack: StackItem[] = [{ key: 'menu', label: 'Menu', icon: 'menu', onPress: toMenu }, ...(showing ? [
-    { key: 'map', label: 'Job map', icon: 'map' as const, onPress: () => { onPage('drive'); toMap(); } },
-    { key: 'sound', label: 'Spoken turns', icon: 'sound' as const, on: sound, onPress: () => onSound(!sound) },
-    windItem,
-    topoItem,
-    // Ends directions and spoken turns; the job stays, on the job map (D24).
-    { key: 'stop', label: 'Stop directions', icon: 'stop' as const, onPress: stopFor(() => {}) },
-  ] : [...(point ? [windItem] : []), topoItem, { key: 'finish', label: 'Finish job', icon: 'finish' as const, onPress: onFinishAsk }])];
+  // Only what is drawn on the map and how it is shown (D46). The menu is on the strip.
+  const stack: StackItem[] = [
+    ...(showing ? [
+      { key: 'map', label: 'Job map', icon: 'map' as const, onPress: () => { onPage('drive'); toMap(); } },
+      { key: 'sound', label: 'Spoken turns', icon: 'sound' as const, on: sound, onPress: () => onSound(!sound) },
+    ] : []),
+    ...(point ? [
+      { key: 'hazards', label: 'Road hazards', icon: 'hazards' as const, on: hazards, onPress: () => onHazards(!hazards) },
+      { key: 'limits', label: 'Limits and fords', icon: 'limits' as const, on: limits, onPress: () => onLimits(!limits) },
+      { key: 'wind', label: 'Wind arrows', icon: 'wind' as const, on: arrows, onPress: () => onArrows(!arrows) },
+    ] : []),
+    { key: 'topo', label: 'Topo', icon: 'topo', on: topo, onPress: () => onTopo(!topo) },
+  ];
+  const said = mark ? markWords(mark, !!markOn) : null;
+  /** From the strip: whatever is open in the menu closes. */
+  const toPage = (p: Page) => { onMenu(null); onPage(p); };
   const words = picked ? strip(picked) : null;
 
   return (
@@ -226,30 +262,24 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
       {showing ? (
         <View style={{ flex: 1 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={covered}>
           <Directions key={`${to.lat},${to.lon}`} drive={drive} to={to} job={point!} hydrants={hydrants} blocks={blocks} forecast={wind.forecast} windBusy={wind.busy} now={now} hotspots={hot} incidents={feed}
-            marker={marker} view={view} onView={onView} arrows={arrows} onArrows={onArrows} topo={topo} stack={stack} shown={!covered} />
+            marker={marker} view={view} onView={onView} arrows={arrows} onArrows={onArrows} topo={topo} marks={marks} mark={mark?.id ?? null} onMark={pickMark} stack={stack} shown={!covered} />
         </View>
       ) : (
       <View style={{ flex: 1 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={covered}>
         <Top title={looking && !point ? { top: job.locating ? 'Finding the address...' : 'Reading the shared link...', under: null } : head}
-          onMenu={point || start ? undefined : () => onMenu('menu')} />
+          onMenu={point ? undefined : () => onMenu('menu')} />
 
         {point || start ? (
           <JobMap key={point ? `${point.lat},${point.lon}` : 'suburb'} point={point} start={start} original={original}
             hydrants={water.result?.hydrants ?? []} mapped={showMapped ? water.result?.mapped ?? [] : []}
-            you={drive.you} marker={marker} wind={point ? windNow : undefined} arrows={arrows} topo={topo} hotspots={hot} incidents={feed} picked={picked} onPicked={setPicked}
+            way={planRoute?.points} wayFrom={plan?.from.station ? 'Station' : 'Start'} showWay={wide}
+            you={drive.you} marker={marker} wind={point ? windNow : undefined} arrows={arrows} topo={topo} hotspots={hot} incidents={feed} picked={picked} onPicked={pickWater} marks={marks} mark={mark?.id ?? null} onMark={pickMark}
+            said={notes.map((t) => (
+              <Pressable key={t} style={s.note} onPress={() => onPage('job')} accessibilityRole="button"><Text style={ui.warningText} numberOfLines={3}>{t}</Text></Pressable>
+            ))}
             onTouched={driving ? toMap : undefined}
             stack={stack} shown={!covered}>
             {point && <WindBox f={wind.forecast} busy={wind.busy} now={now} arrows={arrows} full onPress={() => onArrows(!arrows)} />}
-            {notes.length > 0 && (
-              <View style={s.notes}>
-                {notes.slice(0, NOTES).map((n) => (
-                  <Pressable key={n.key} style={[s.note, n.stop && ui.stop]} onPress={() => onPage('job')} accessibilityRole="button">
-                    <Text style={n.stop ? s.stopText : ui.warningText} numberOfLines={3}>{n.text}</Text>
-                  </Pressable>
-                ))}
-                {rest > 0 && <Pressable style={s.note} onPress={() => onPage('job')} accessibilityRole="button"><Text style={ui.warningText}>{rest} more</Text></Pressable>}
-              </View>
-            )}
           </JobMap>
         ) : looking ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} /> : (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
@@ -274,15 +304,15 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
         <Slid slide={slide} which="job" testID="slide-job" importantForAccessibility={jobPage && !menu ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!jobPage || !!menu}>
           <JobPage title={head} point={point} original={original} now={now} water={water} roads={roads} hotspots={hot} incidents={feed} you={drive.you} marker={marker}
             onWay={onWay} keptOff={kept} showMapped={showMapped} onShowMapped={setShowMapped}
-            onDirections={(p, name) => { onPage('drive'); go({ point: p, name }); }} picked={picked} onPicked={setPicked} stack={stack} />
+            onDirections={(p, name) => { onPage('drive'); go({ point: p, name }); }} picked={picked} onPicked={pickWater} />
         </Slid>
       )}
       </View>
       {/* Below both pages, so nothing in it moves when they do (D33). */}
-      <View importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!menu}>
       <View>
-      {showing ? !picked && <DirectionsBar drive={drive} title={where} /> : (
-        <View style={[s.bar, point && s.footH, picked && s.unseen]} pointerEvents={picked ? 'none' : 'auto'} importantForAccessibility={picked ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!picked}>
+      <View importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!menu}>
+      {showing ? !picked && <DirectionsBar drive={drive} title={where} onStop={stopFor(() => {})} /> : (
+        <View style={[s.bar, point && s.footH, (picked || mark) && s.unseen]} pointerEvents={picked || mark ? 'none' : 'auto'} importantForAccessibility={picked || mark ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!picked || !!mark}>
           {check && <Warning stop={check.stop}>{check.text}</Warning>}
           {others.length > 0 && (
             <View style={ui.buttons}>
@@ -296,6 +326,18 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
           {small && <Text style={ui.small}>{small}</Text>}
           {about && <Text style={ui.name}>{about}</Text>}
           {says && <Text style={s.time} accessibilityLiveRegion="polite">{says}</Text>}
+          {point && plan && (
+            <View testID="planned">
+              <Text style={ui.name}>{planRoute
+                ? plan.from.station ? 'From your station, not where you are' : 'From the start you chose, not where you are'
+                : plan.from.station ? 'No way from your station on the maps on this phone' : 'No way from that start on the maps on this phone'}</Text>
+              {page === 'drive' && <Text style={ui.small}>{plan.from.name}. {trouble === 'location' ? '' : !planRoute ? '' : drive.rough ? `The phone only knows where it is to about ${dist(drive.rough)}. ` : 'No GPS yet. '}{planRoute && trouble !== 'location' ? 'Directions take over when there is a position.' : ''}</Text>}
+            </View>
+          )}
+          {page === 'drive' && planRoute && onWay.length > 0 && <Warning>{`On the way: ${onWay[0]}${onWay.length > 1 ? `, and ${onWay.length - 1} more on the Job page` : ''}`}</Warning>}
+          {page === 'drive' && point && lostNow && (
+            <Pressable style={ui.link} onPress={onStart} accessibilityRole="button"><Text style={ui.linkText}>{from ? 'Change start' : 'Choose a start'}</Text></Pressable>
+          )}
           {point && drive.lost && <Text style={ui.name}>No GPS. You may not be where this shows.</Text>}
           {point && trouble === 'location' && <Text style={ui.name}>Sizeup needs your {drive.access === 'settings' ? 'exact location for directions. Allow it in the phone\'s settings.' : 'location for directions'}</Text>}
           {err && <Warning>{err}</Warning>}
@@ -306,7 +348,7 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
                   {check && button('Move it', onMove, false)}
                   {trouble === 'location' ? button('Allow', drive.allow, true, 'Allow location')
                     : trouble === 'route' && !time ? null
-                    : button(check ? 'Go' : 'Directions', () => { onPage('drive'); go(null); }, true)}
+                    : button(check && !guide ? 'Go' : planRoute ? 'Show the route' : check ? 'Go' : 'Directions', () => { onPage('drive'); go(null); if (planRoute) setWide((n) => n + 1); }, true)}
                 </>
               )
                 : address ? button('Place it', onMove, true, 'Place the job on the map')
@@ -335,15 +377,31 @@ export function JobScreen({ job, now, onMove, onReset, onAddress, onPick, onFini
           <View style={s.row}>{button(`Directions to ${picked.point.kind === 'hydrant' ? 'the hydrant' : `the ${picked.point.kind}`}`, () => { onPage('drive'); go({ point: picked.point, name: words.title }); }, true)}</View>
         </View>
       )}
+      {mark && said && (
+        <View style={[s.bar, s.footH, s.pickedOver]} accessibilityLiveRegion="polite" testID="mark-bar">
+          <View style={s.pickedHead}>
+            <View style={s.markWords}>
+              <Text style={ui.name}>{said.title}</Text>
+              <Text style={ui.body}>{said.where}</Text>
+              {said.detail && <Text style={ui.body} numberOfLines={6}>{said.detail}</Text>}
+              <Text style={ui.small}>{said.source}</Text>
+            </View>
+            <Pressable style={s.close} onPress={() => setMarked(null)} accessibilityRole="button" accessibilityLabel="Close"><Text style={ui.btnText}>Close</Text></Pressable>
+          </View>
+          {showing && markOn && (
+            <View style={s.row}>{button(({ finding: 'Finding another way...', none: 'No other way found' } as const)[drive.around(markOn.off)!] ?? 'Go around it', () => { if (drive.around(markOn.off) !== 'finding') goAround(markOn.off); }, false)}</View>
+          )}
+        </View>
+      )}
       </View>
-      {point && <PageStrip page={jobPage ? 'job' : 'drive'} onPage={onPage} slide={slide} />}
+      {point && <PageStrip page={jobPage ? 'job' : 'drive'} onPage={toPage} slide={slide} menu={!!menu} onMenu={() => onMenu(menu === 'menu' ? null : 'menu')} />}
       </View>
       {menu && (
-        <View style={s.over}>
-          {menu === 'menu' ? <Menu onOpen={onMenu} onClose={() => onMenu(null)} placed={!!point} />
+        <View style={[s.over, !!point && s.overStrip]}>
+          {menu === 'menu' ? <Menu onOpen={onMenu} onClose={point ? undefined : () => onMenu(null)} onFinish={onFinishAsk} placed={!!point} />
             : menu === 'incidents' ? <IncidentsMap job={point!} now={now} state={incidents} onBack={toMenu} />
             : menu === 'warnings' ? <Warnings onBack={toMenu} />
-            : menu === 'job' ? <ThisJob job={job} now={now} onBack={toMenu} onMove={onMove} onReset={stopFor(onReset)} onFinish={onFinish} />
+            : menu === 'job' ? <ThisJob job={job} now={now} onBack={toMenu} onMove={onMove} onReset={stopFor(onReset)} />
             : menu === 'sources' || menu === 'about' ? <Sources now={now} onBack={menu === 'about' ? () => onMenu('settings') : toMenu} back={menu === 'about' ? 'Back to Settings' : 'Back'} live={{ job, water: water.source, roads, firesAt: feed?.fetched ?? null, hotspots: hot, forecastAt: wind.forecast?.fetchedAt ?? null }} />
             : menu === 'settings' ? settings?.(toMenu, () => onMenu('about'))
             : <ScrollView contentContainerStyle={ui.page}><Feedback startOpen onDone={toMenu} /></ScrollView>}
@@ -366,9 +424,10 @@ const sheet = themed((c) => StyleSheet.create({
   wide: { flex: 2 },
   narrow: { flex: 1 },
   time: { color: c.ink, fontFamily: font.bold, fontSize: 22, lineHeight: 28 },
-  // Beside the wind, not under it, to leave the middle of the map clear.
-  notes: { flexShrink: 1, alignItems: 'flex-start', gap: 6 },
   note: { minHeight: 48, justifyContent: 'center', backgroundColor: c.page, borderWidth: 2, borderColor: c.magenta, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
   stopText: { color: c.white, fontFamily: font.bold, fontSize: 17, lineHeight: 23 },
+  markWords: { flex: 1, gap: 4 },
+  // The strip stays below the menu, to close it from (D46).
+  overStrip: { bottom: STRIP_H },
   over: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.page },
 }));

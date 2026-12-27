@@ -11,7 +11,7 @@ export type Question = { key: string; ask: string; options: string[] };
 
 export const QUESTIONS: Question[] = [
   { key: 'point', ask: 'Was the point on the job?', options: ['Yes', 'Had to nudge it', 'Wrong place', 'No point'] },
-  { key: 'go', ask: 'Did you use Go?', options: ['Google Maps', 'Waze', 'Straight through', 'No'] },
+  { key: 'go', ask: "Did you use Sizeup's directions?", options: ['Yes', 'Part of the way', 'Another app', 'No'] },
   { key: 'water', ask: 'The nearest hydrant', options: ['Right', 'Not there or not working', 'A nearer one was missing', 'Did not look'] },
   { key: 'card', ask: 'Wind, water and roads on the card', options: ['Helped', 'Did not help', 'Wrong', 'Did not look'] },
   { key: 'speed', ask: 'Did Sizeup slow you down?', options: ['No', 'A little', 'Yes'] },

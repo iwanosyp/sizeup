@@ -1,7 +1,7 @@
 // The pages of a job (D21, docs/pages-wind-map.md): the menu and its
 // pages: This job, and Sources and about. The Job page is JobPage.tsx; Settings is its own screen.
 import type { ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { movedBy } from './check.ts';
 import { TEST_BUILD, VERSION } from './feedback.ts';
 import { SOURCES } from './sources.ts';
@@ -11,6 +11,7 @@ import { type Job, sourceLabel, usable } from './job.ts';
 import { ICON_NAMES, Tile } from './MapIcons.tsx';
 import { formatPoint } from './location.ts';
 import { ago as since } from './roads.ts';
+import { ROAD_IMAGES } from './RoadMarksLayer.tsx';
 import type { RoadsState } from './roadsStore.ts';
 import { ROUND, RoundButton } from './MapStack.tsx';
 import { BROWSER_PRIVACY, CHECK, LIMITS, NOT_WARNINGS, PAGE_TEXT, PRIVACY, PRIVACY_URL, SHORT, UNOFFICIAL, VICEMERGENCY_URL } from './safety.ts';
@@ -39,14 +40,15 @@ export function MenuButton({ onPress, style }: { onPress: () => void; style?: ob
 const ROWS: [MenuPage, string, string][] = [
   ['incidents', 'Incidents map', 'Live CFA incidents near the job'],
   ['warnings', 'Warnings', 'Near the job'],
-  ['job', 'This job', 'Move the point, finish job'],
+  ['job', 'This job', 'Move the point'],
   ['settings', 'Settings', 'Truck, wind arrows, look'],
   ['sources', 'Sources and about', 'Where each thing comes from'],
 ];
 
 /** The menu: one row for each page, with a line under it. Close goes back to the page it came from. */
 /** placed: the job has a point, so there is somewhere for the incidents map to open on. */
-export function Menu({ onOpen, onClose, placed = true }: { onOpen: (p: MenuPage) => void; onClose: () => void; placed?: boolean }) {
+/** onClose: only where the strip and its bars aren't there to close it. onFinish asks first (D24). */
+export function Menu({ onOpen, onClose, onFinish, placed = true }: { onOpen: (p: MenuPage) => void; onClose?: () => void; onFinish: () => void; placed?: boolean }) {
   const { mode, ui } = useLook();
   const s = sheet(mode);
   const rows = (TEST_BUILD ? [...ROWS, ['feedback', 'How did it go?', 'Test group'] as [MenuPage, string, string]] : ROWS).filter(([p]) => placed || p !== 'incidents');
@@ -61,9 +63,12 @@ export function Menu({ onOpen, onClose, placed = true }: { onOpen: (p: MenuPage)
             <Text style={ui.small}>{under}</Text>
           </Pressable>
         ))}
+        <Pressable style={s.row} onPress={onFinish} accessibilityRole="button" accessibilityLabel="Finish job. Asks first">
+          <Text style={ui.name}>Finish job</Text>
+          <Text style={ui.small}>Asks first</Text>
+        </Pressable>
       </ScrollView>
-      {/* Close where the menu was opened, bottom left (D23). */}
-      <RoundButton icon="close" label="Close" onPress={onClose} style={{ position: 'absolute', left: 12, bottom: 12 }} testID="menu-close" />
+      {onClose && <RoundButton icon="close" label="Close" onPress={onClose} style={{ position: 'absolute', left: 12, bottom: 12 }} testID="menu-close" />}
     </View>
   );
 }
@@ -94,8 +99,8 @@ export function Warnings({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** This job: the point, how it was found, moving it, and finishing the job. */
-export function ThisJob({ job, now, onBack, onMove, onReset, onFinish }: { job: Job; now: number; onBack: () => void; onMove: () => void; onReset: () => void; onFinish: () => void }) {
+/** This job: the point, how it was found, and moving it. */
+export function ThisJob({ job, now, onBack, onMove, onReset }: { job: Job; now: number; onBack: () => void; onMove: () => void; onReset: () => void }) {
   const { mode, ui } = useLook();
   const s = sheet(mode);
   const { point, match: m } = job;
@@ -113,10 +118,6 @@ export function ThisJob({ job, now, onBack, onMove, onReset, onFinish }: { job: 
         <Text style={ui.detail}>{sourceLabel[job.source]} · {clock(job.receivedAt)} · {ago(job.receivedAt, now)}</Text>
         {moved >= 1 ? <Text style={ui.body}>Moved {Math.round(moved)} m by you.</Text> : m && m.level !== 'none' ? <Text style={ui.body}>{m.how}</Text> : job.note ? <Text style={ui.body}>{job.note}</Text> : null}
       </View>
-      <View style={ui.section}>
-        {row('Finish job', onFinish)}
-        <Text style={ui.small}>It is cleared from this phone, and can't be got back.</Text>
-      </View>
     </ScrollView>
   );
 }
@@ -126,6 +127,9 @@ export type Live = {
   job: Job; water: string | null; roads: RoadsState;
   firesAt: number | null; hotspots: HotspotFeed | null; forecastAt: number | null;
 };
+
+/** The key to the road marks (N22). */
+const ROAD_NAMES: [keyof typeof ROAD_IMAGES, string][] = [['road-closed', 'Road closed'], ['road-hazard', 'Hazard, not closed'], ['road-height', 'Height limit'], ['road-load', 'Load limit'], ['road-ford', 'Ford']];
 
 /** For each source, what this job's screen is using, with its date. */
 function liveLines(l: Live, now: number): Record<string, string> {
@@ -171,6 +175,12 @@ export function Sources({ now, live = null, onBack, back }: { now: number; live?
             <View style={s.icon}><Tile g="fire" /><Text style={ui.detail}>Going</Text></View>
             <View style={s.icon}><Tile g="fire" held /><Text style={ui.detail}>Under control or contained</Text></View>
             <View style={s.icon}><Tile g="fire" big /><Text style={ui.detail}>Large</Text></View>
+          </View>
+        </View>
+        <View style={s.item} accessible accessibilityLabel={`Road marks: ${ROAD_NAMES.map(([, n]) => n).join(', ')}.`}>
+          <Text style={ui.name}>Road marks</Text>
+          <View style={s.icons}>
+            {ROAD_NAMES.map(([k, n]) => <View key={k} style={s.icon}><Image source={ROAD_IMAGES[k]} style={{ width: 30, height: 30 }} /><Text style={ui.detail}>{n}</Text></View>)}
           </View>
         </View>
         <Pressable style={ui.link} onPress={() => Linking.openURL(CFA_URL).catch(() => {})} accessibilityRole="link"><Text style={ui.linkText}>CFA incidents and warnings</Text></Pressable>

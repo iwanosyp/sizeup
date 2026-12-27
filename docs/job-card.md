@@ -1,5 +1,7 @@
 # N16 The job card and one rule for every screen
 
+Changed since by D46 (N22): the menu is three bars on the strip, the stack holds only map layers and controls and isn't on the Job page, Finish job is in the menu and Stop directions is beside the time.
+
 Changed since by D33 (N19): the switch is a strip at the bottom, the time and Directions show on the Job page too, its close map is 240 high (was 300) to make room for them, and its bottom left button is the same stack as on the job map.
 
 Spec for N16 (D24). Mock-up: `docs/mockups/n16.html`, and the claude.ai canvas "Sizeup N16 job card mock-up" (pages Job card and Navigation). Made-up job and data throughout.

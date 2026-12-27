@@ -1,6 +1,7 @@
 // The member's own settings, kept on this phone only.
 import { File, Paths } from 'expo-file-system';
 import type { Look } from './theme.ts';
+import { inVictoria, type Point } from './location.ts';
 import { checkTruck, type Truck } from './truck.ts';
 
 /** What marks the truck on the maps. */
@@ -12,6 +13,8 @@ export type View = 'ahead' | 'overhead';
 export type Settings = {
   /** The locality the member's brigade covers, for "nearest your area first". */
   area: string | null;
+  /** The member's station (D54): where the way to a job is shown from when the phone gives no position. */
+  station: { name: string; point: Point } | null;
   /** The version of the "unofficial, not a warning service" notice last read. */
   notice: number;
   /** Night, day, or the same as the phone. */
@@ -29,8 +32,12 @@ export type Settings = {
 };
 
 /** Bump when the notice's wording changes enough to show again. */
-export const NOTICE = 4; // 2: location, for directions. 3: the first-launch disclaimer, with the map's small print (D23). 4: location also orders the address list (D29)
-export const DEFAULTS: Settings = { area: null, notice: 0, look: 'night', marker: 'arrow', view: 'ahead', sound: true, arrows: true, contours: false, truck: null };
+// 2: location, for directions. 3: the first-launch disclaimer, with the map's small print (D23). 4: location also orders the address list (D29).
+// 5: location on a deployment, and the forecast's rounded area (N17, D28, D30).
+// 6: a mark's place is kept until you delete it, not until the deployment ends (N24, D51).
+export const NOTICE = 6;
+export const DEFAULTS: Settings = { area: null, station: null, notice: 0, look: 'night', marker: 'arrow', view: 'ahead', sound: true, arrows: true, contours: false, truck: null };
+const checkStation = (s: Settings['station']) => (s && typeof s.name === 'string' && Number.isFinite(s.point?.lat) && Number.isFinite(s.point?.lon) && inVictoria(s.point) ? { name: s.name, point: { lat: s.point.lat, lon: s.point.lon } } : null);
 const file = () => new File(Paths.document, 'settings.json');
 
 export async function loadSettings(): Promise<Settings> {
@@ -40,7 +47,7 @@ export async function loadSettings(): Promise<Settings> {
       // Older builds kept Go and Topo, since taken out (D21): they are dropped here.
       const { go: _go, topo: _topo, ...st } = { ...DEFAULTS, ...JSON.parse(await f.text()) } as Settings & { go?: unknown; topo?: unknown };
       // Early test builds could keep a fire truck, since taken out (D17).
-      return { ...st, marker: st.marker === 'dot' ? 'dot' : 'arrow', view: st.view === 'overhead' ? 'overhead' : 'ahead', arrows: st.arrows !== false, contours: st.contours === true, truck: checkTruck(st.truck) };
+      return { ...st, station: checkStation(st.station), marker: st.marker === 'dot' ? 'dot' : 'arrow', view: st.view === 'overhead' ? 'overhead' : 'ahead', arrows: st.arrows !== false, contours: st.contours === true, truck: checkTruck(st.truck) };
     }
   } catch { /* a broken file: start again */ }
   return { ...DEFAULTS };

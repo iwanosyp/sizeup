@@ -4,8 +4,7 @@ import { Camera, GeoJSONSource, Layer, Map, type MapRef } from '@maplibre/maplib
 import { type ComponentProps, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Point } from './location.ts';
-import { MapCredit, Pin, useMapStyle } from './mapParts.tsx';
-import { label } from './packs.ts';
+import { MapCredit, Pin, useMapStyle, noMap } from './mapParts.tsx';
 import { font, themed } from './theme.ts';
 import { Tick, useLook, Warning } from './ui.tsx';
 
@@ -17,11 +16,13 @@ type Props = {
   start: Point | null;
   /** Where the point came in, marked with a ring once it has been moved. */
   original?: Point | null;
+  /** What the pin is for: the job unless told otherwise. */
+  what?: string;
   onDone: (p: Point) => void;
   onCancel: () => void;
 };
 
-export function PlacePoint({ point, start, original, onDone, onCancel }: Props) {
+export function PlacePoint({ point, start, original, what = 'the job', onDone, onCancel }: Props) {
   const now = useLook();
   // It keeps the look it opened with: a new map would lose the member's place.
   const mode = useRef(now.mode).current;
@@ -55,8 +56,8 @@ export function PlacePoint({ point, start, original, onDone, onCancel }: Props) 
       {/* The bar covers the foot of the map here, so the credit goes top left. */}
       {style && <MapCredit style={{ top: 8, bottom: undefined }} />}
       <View style={s.bar}>
-        {src?.missing && <Warning>No offline map here. Download {label(src.missing)}.</Warning>}
-        <Text style={ui.body}>Move the map until the pin is on the job.</Text>
+        {noMap(src) && <Warning>{noMap(src)}</Warning>}
+        <Text style={ui.body}>Move the map until the pin is on {what}.</Text>
         <View style={s.row}>
           <Pressable style={[ui.btn, s.grow]} onPress={onCancel} accessibilityRole="button"><Text style={ui.btnText}>Cancel</Text></Pressable>
           <Pressable style={[ui.btn, s.grow, ui.main]} onPress={done} accessibilityRole="button"><Text style={[ui.btnText, ui.mainText]}>Done</Text></Pressable>

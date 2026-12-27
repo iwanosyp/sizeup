@@ -19,7 +19,7 @@ const mockState = {
   water: null as unknown,
   inView: { list: [] as unknown[], tooMany: false },
   roads: { summary: null as unknown, closures: null as unknown },
-  settings: { area: null as string | null, notice: 1, view: 'ahead' as 'ahead' | 'overhead', look: 'night' as 'night' | 'day' | 'phone', marker: 'arrow' as 'arrow' | 'dot', sound: true },
+  settings: { station: undefined as unknown, area: null as string | null, notice: 1, view: 'ahead' as 'ahead' | 'overhead', look: 'night' as 'night' | 'day' | 'phone', marker: 'arrow' as 'arrow' | 'dot', sound: true },
 };
 
 jest.mock('@expo-google-fonts/atkinson-hyperlegible', () => ({ useFonts: () => [true], AtkinsonHyperlegible_400Regular: 1, AtkinsonHyperlegible_700Bold: 2 }));
@@ -35,7 +35,7 @@ jest.mock('../../src/basemap.ts', () => ({
   mapSource: async () => ({ key: 'built-in', pack: null, missing: null }),
   mapStyle: async () => ({ version: 8, sources: {}, layers: [] }),
 }));
-jest.mock('../../src/roadsStore.ts', () => ({ useRoads: () => ({ ...mockState.roads, source: null, problem: null, fetched: null, closureNote: null, busy: false, snapshot: null, refresh: () => {} }), useOnWay: () => undefined }));
+jest.mock('../../src/roadsStore.ts', () => ({ useRoads: () => ({ source: null, problem: null, fetched: null, closureNote: null, busy: false, snapshot: null, limits: null, refresh: () => {}, ...mockState.roads }), useOnWay: () => undefined }));
 jest.mock('../../modules/sizeup-routing', () => ({}));
 const mockNoLines: never[] = [];
 jest.mock('../../src/waterStore.ts', () => ({
@@ -90,7 +90,7 @@ let opened: string[] = [];
 beforeEach(() => {
   mockState.clip = '';
   mockState.launch = null;
-  mockState.settings = { area: null, notice: 1, view: 'ahead', look: 'night', marker: 'arrow', sound: true };
+  mockState.settings = { station: null, area: null, notice: 1, view: 'ahead', look: 'night', marker: 'arrow', sound: true };
   opened = [];
   mockState.eased = [];
   mockState.water = null;
@@ -141,8 +141,8 @@ const share = (text: string) => { mockState.launch = { action: 'android.intent.a
 async function go() { await screen.findAllByTestId('marker-job', { includeHiddenElements: true }); }
 
 /** Open the menu's This job page, where the point is moved and the job finished (D21), and close it again. */
-async function more() { await screen.findAllByLabelText(/^(Menu|Map actions)$/); await press('Menu'); await fireEvent.press(screen.getByLabelText(/^This job/)); await screen.findByRole('header', { name: 'This job' }); }
-async function less() { await fireEvent.press(screen.getByText('Back')); await press('Close'); }
+async function more() { await screen.findAllByLabelText(/^(Menu|Map layers)$/); await press('Menu'); await fireEvent.press(screen.getByLabelText(/^This job/)); await screen.findByRole('header', { name: 'This job' }); }
+async function less() { await fireEvent.press(screen.getByText('Back')); await fireEvent.press(screen.getByLabelText('Menu')); }
 /** The Job page: conditions, hydrants in detail, on the way and roads (D21). */
 async function jobPage() { await fireEvent.press(await screen.findByRole('tab', { name: 'Job' })); await screen.findByText('Conditions'); }
 
@@ -320,6 +320,26 @@ test('14. Your area lists the nearest place first, and is kept', async () => {
   expect(screen.getByLabelText('Your area: Newcomb. Change')).toBeTruthy();
 });
 
+test('D54: Your station is set from an address, its pin looked at first, and kept; Clear takes it away', async () => {
+  await render(<App />);
+  await fireEvent.press(await screen.findByLabelText('Menu'));
+  await press('Settings');
+  await fireEvent.press(screen.getByLabelText('Your station: not set. Change'));
+  await fireEvent.changeText(screen.getByLabelText(/^Your station\. Address/), '12 high st drysdale');
+  await fireEvent.press(await screen.findByLabelText('12 High Street, Drysdale'));
+  expect(await screen.findByText('Move the map until the pin is on your station.')).toBeTruthy();
+  expect(mockState.settings.station ?? null).toBeNull(); // not until the pin is checked
+  await fireEvent.press(screen.getByText('Cancel'));
+  await fireEvent.press(await screen.findByText('Pick on the map'));
+  mockState.centre = [144.6, -38.21];
+  await fireEvent.press(await screen.findByText('Done'));
+  expect(mockState.settings.station).toEqual({ name: '-38.21000, 144.60000', point: { lat: -38.21, lon: 144.6 } });
+  await fireEvent.press(screen.getByLabelText('Your station: -38.21000, 144.60000. Change'));
+  await fireEvent.press(await screen.findByText('Clear your station'));
+  expect(mockState.settings.station).toBeNull();
+  expect(screen.getByLabelText('Your station: not set. Change')).toBeTruthy();
+});
+
 test('15. a rural number not in the data follows the road, not a straight line', async () => {
   await render(<App />);
   await find('101 banks rd wallington', '101 Banks Road, estimated, Wallington');
@@ -386,7 +406,7 @@ test('N6.4, D23: the disclaimer shows on first launch, before anything else, unt
   mockState.settings.notice = 0;
   const a = await render(<App />);
   expect(await screen.findByText('Before you use Sizeup')).toBeTruthy();
-  expect(screen.getByText(/never sent or saved/)).toBeTruthy();
+  expect(screen.getByText(/The point is never sent/)).toBeTruthy();
   expect(screen.getByText(/^Directions don't know traffic, turn bans or every closed road\./)).toBeTruthy();
   expect(screen.getByText(/^Page text stays on this phone\./)).toBeTruthy();
   expect(screen.queryByText("Where's the job?")).toBeNull();
@@ -405,7 +425,7 @@ test('N6.5, D23: unofficial and not a warning service on the address screen, the
   await render(<App />);
   expect(await screen.findByText('Unofficial. Not a warning service.')).toBeTruthy();
   await find('12 High St Drysdale', '12 High Street, Drysdale');
-  await screen.findAllByLabelText('Map actions');
+  await screen.findAllByLabelText('Map layers');
   expect(screen.queryByText(/Unofficial/)).toBeNull();
   await press('Menu');
   expect(screen.getByText('Unofficial. Not a warning service.')).toBeTruthy();
@@ -421,9 +441,9 @@ test('D23: a job shared before the disclaimer is agreed waits behind it, then op
   mockState.launch = GEO;
   await render(<App />);
   expect(await screen.findByText('Before you use Sizeup')).toBeTruthy();
-  expect(screen.queryByLabelText('Map actions')).toBeNull();
+  expect(screen.queryByLabelText('Map layers')).toBeNull();
   await fireEvent.press(screen.getByText('I understand'));
-  expect(await screen.findAllByLabelText('Map actions')).toBeTruthy();
+  expect(await screen.findAllByLabelText('Map layers')).toBeTruthy();
 });
 
 test('N6.6 page text stays on the phone: never sent, never written to storage (G5)', async () => {
@@ -634,18 +654,97 @@ test('N10.9 unverified water is off the map until switched on, then never number
   expect(screen.getByText(/never checked/)).toBeTruthy();
 });
 
-test('N10.10 what changes the job is on the map: a closure is solid, three show at most, and none within 30 km is said', async () => {
+test('N10.10 the job\'s own road is said on the map when it matters, and none within 30 km is said', async () => {
   mockState.launch = GEO;
   mockState.water = water([]);
-  mockState.roads = { closures: null, summary: { access: { name: 'Track', text: 'Track Road, unsealed', metres: 10 }, gates: null, notes: [
-    { key: 'a', text: 'Low bridge 2.7 m', metres: 800, warn: true }, { key: 'b', text: 'Load limit 5 t', metres: 900, warn: true },
-    { key: 'c', text: 'Ford', metres: 1200, warn: true }, { key: 'd', text: 'Quiet fact', metres: 5, warn: false }] } };
+  mockState.roads = { closures: null, summary: { access: { name: 'Track', text: 'Track Road, unsealed', metres: 10 }, gates: null, notes: [{ key: 'a', text: 'Quiet fact', metres: 800, warn: false }] } };
   await render(<App />);
-  expect(await screen.findByText('Low bridge 2.7 m, 800 m away')).toBeTruthy();
-  expect(screen.getByText('1 more')).toBeTruthy();
+  expect(await screen.findByText('Track Road, unsealed')).toBeTruthy();
   expect(screen.queryByText(/Quiet fact/)).toBeNull();
   expect(screen.getByText('No hydrant in the data within 30 km.')).toBeTruthy();
   expect(screen.getByText('No wind forecast')).toBeTruthy();
+});
+
+// ---- N22: closures and limits on the map (D46) ----
+
+/** Made-up closures and one low bridge near the job, as useRoads gives them. */
+const closure = (id: string, east: number, more = {}) => ({ id, road: 'TEST ROAD', type: 'Flooding', subtype: 'Flood On Road', status: 'Active', impact: 'Road closed', description: 'Water over the road.', updated: null, at: [offset([JOB.lon, JOB.lat], east, 0), offset([JOB.lon, JOB.lat], east + 400, 0)], ...more });
+const roadsWith = (items: unknown[], fetched = Date.now()) => ({ summary: null, closures: [], fetched, source: 'District 7 pack, 2026-12-01', snapshot: { format: 1, fetched, source: '', items },
+  limits: { roads: [], spots: [{ id: 5, kind: 'bridge', name: 'LOW ROAD', height: 2.7, load: null, lon: JOB.lon, lat: JOB.lat + 0.005, updated: '2019-03-01' }] } });
+const drawn = () => (screen.queryByTestId('source-road-marks', { includeHiddenElements: true })?.props.data.features ?? []) as { geometry: { type: string }; properties: { id: string; image: string } }[];
+const marksOn = () => drawn().filter((f) => f.geometry.type === 'Point').map((f) => f.properties.image).sort();
+
+test('N22.1 closures, hazards and limits are drawn and counted, a tap says what one is, and Show all fits them', async () => {
+  mockState.launch = GEO;
+  mockState.roads = roadsWith([closure('a', 300), closure('b', 900, { impact: 'Lanes closed', at: [offset([JOB.lon, JOB.lat], 900, 0)] }), closure('gone', 200, { status: 'Reopened' }), closure('far', 60000)]);
+  await render(<App />);
+  expect(await screen.findByText('1 closed, 1 hazard, 1 limit. Show all')).toBeTruthy();
+  expect(marksOn()).toEqual(['road-closed', 'road-closed', 'road-hazard', 'road-height']); // the far one is drawn, not counted; the reopened one is neither
+  expect(drawn().filter((f) => f.geometry.type === 'LineString')).toHaveLength(2);
+  const tapOn = (id: string) => act(async () => { screen.getByTestId('source-road-marks').props.onPress({ nativeEvent: { features: [{ geometry: { type: 'LineString' }, properties: { id } }] } }); });
+  await tapOn('ca');
+  expect(screen.getByText('Road closed: flood on road')).toBeTruthy();
+  expect(screen.getByText('Test Road, 300 m from the job')).toBeTruthy();
+  expect(screen.getByText('Water over the road.')).toBeTruthy();
+  await tapOn('p5h');
+  expect(screen.getByText('Height limit 2.7 m')).toBeTruthy();
+  expect(screen.getByText('Vicmap, record from 2019')).toBeTruthy();
+  await pressBack(); // Back closes it, not the job
+  expect(screen.queryByTestId('mark-bar')).toBeNull();
+  const n = mockState.eased.length;
+  await fireEvent.press(screen.getByTestId('road-count'));
+  expect(mockState.eased.length).toBe(n + 1);
+  await fireEvent.press(screen.getByTestId('road-count')); // now Back to the job
+  expect(screen.getByText('1 closed, 1 hazard, 1 limit. Show all')).toBeTruthy();
+});
+
+test('N22.2 each switch takes only its own marks off, lasts for the job, and is on again for the next one', async () => {
+  mockState.launch = GEO;
+  mockState.roads = roadsWith([closure('a', 300)]);
+  await render(<App />);
+  await screen.findByText('1 closed, 1 limit. Show all');
+  await press('Road hazards');
+  expect(marksOn()).toEqual(['road-height']);
+  expect(screen.getByText('Road hazards: off')).toBeTruthy();
+  await press('Limits and fords');
+  expect(marksOn()).toEqual([]);
+  await fireEvent.press(screen.getByLabelText('Close'));
+  // Still off after moving the point: it is the same job.
+  await more(); await fireEvent.press(screen.getByText('Move the point')); await fireEvent.press(await screen.findByText('Cancel'));
+  await screen.findByText('Directions');
+  expect(marksOn()).toEqual([]);
+  expect(JSON.stringify(mockState.settings)).not.toMatch(/hazards|limits/); // never kept
+  await press(/^Finish job/);
+  await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
+  await screen.findByText("Where's the job?");
+  mockState.clip = '-38.19406, 144.47178';
+  await act(async () => { for (const f of appState) f('active'); });
+  await fireEvent.press(await screen.findByLabelText(/^Paste/));
+  await screen.findByText('1 closed, 1 limit. Show all');
+  expect(marksOn()).toEqual(['road-closed', 'road-height']);
+});
+
+test('N22.3 closures over 3 hours old are not drawn, and the map says they are not loaded', async () => {
+  mockState.launch = GEO;
+  mockState.roads = roadsWith([closure('a', 300)], Date.now() - 4 * 3600_000);
+  await render(<App />);
+  expect(await screen.findByText('Road closures not loaded')).toBeTruthy();
+  expect(marksOn()).toEqual(['road-height']);
+  await press('Road hazards'); // switched off, there is nothing to say
+  expect(screen.queryByText('Road closures not loaded')).toBeNull();
+});
+
+test('N22.4 the strip has Map, Job and the menu\'s bars, and stays while the menu is open', async () => {
+  mockState.launch = GEO;
+  await render(<App />);
+  await screen.findByText('Directions');
+  await fireEvent.press(screen.getByTestId('strip-menu'));
+  await fireEvent.press(screen.getByLabelText(/^Settings\./));
+  await fireEvent.press(screen.getByTestId('strip-menu')); // from a page, back to its rows
+  expect(screen.getByRole('header', { name: 'Menu' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Job' }));
+  expect(screen.queryByRole('header', { name: 'Menu' })).toBeNull();
+  expect(screen.getByText('Conditions')).toBeTruthy();
 });
 
 test('N10.12 a job well off the road: the straight line is used when "by road" comes out shorter', async () => {
@@ -738,7 +837,7 @@ test('D21: the menu has This job, Settings and Sources and about, each with its 
   await render(<App />);
   await jobPage();
   await press('Menu');
-  for (const r of ['This job. Move the point, finish job', 'Settings. Truck, wind arrows, look', 'Sources and about. Where each thing comes from']) expect(screen.getByLabelText(r)).toBeTruthy();
+  for (const r of ['This job. Move the point', 'Settings. Truck, wind arrows, look', 'Sources and about. Where each thing comes from']) expect(screen.getByLabelText(r)).toBeTruthy();
   expect(screen.queryByText(/Google Maps|Waze/)).toBeNull();
   await fireEvent.press(screen.getByLabelText(/^Settings\./));
   expect(screen.getByRole('header', { name: 'Settings' })).toBeTruthy();
@@ -748,7 +847,7 @@ test('D21: the menu has This job, Settings and Sources and about, each with its 
   await pressBack(); // to Settings, where it came from
   expect(screen.getByRole('header', { name: 'Settings' })).toBeTruthy();
   await pressBack();
-  await press('Close');
+  await fireEvent.press(screen.getByLabelText('Menu')); // the same bars close it
   expect(screen.getByText('Conditions')).toBeTruthy(); // the page it came from
 });
 
@@ -756,8 +855,8 @@ test('N10.17 Finish job clears the job, then offers How did that job go?', async
   mockState.launch = GEO;
   await render(<App />);
   await screen.findByText('-38.19406, 144.47178');
-  await more();
-  await fireEvent.press(screen.getByLabelText('Finish job'));
+  await press(/^Finish job/);
+  await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
   expect(await screen.findByText("Where's the job?")).toBeTruthy();
   await fireEvent.press(screen.getByText('How did that job go? (test group)'));
   expect(screen.getByText('How did it go?')).toBeTruthy();
@@ -766,16 +865,16 @@ test('N10.17 Finish job clears the job, then offers How did that job go?', async
   expect(screen.queryByText('How did that job go? (test group)')).toBeNull();
 });
 
-test('D24: Finish job in the job map stack asks first; Keep the job keeps it, Finish job goes to the address screen', async () => {
+test('D24: Finish job in the menu asks first; Keep the job keeps it, Finish job goes to the address screen', async () => {
   mockState.launch = GEO;
   await render(<App />);
   await screen.findByText('-38.19406, 144.47178');
-  await press('Finish job');
+  await press(/^Finish job/);
   expect(await screen.findByRole('header', { name: 'Finish this job?' })).toBeTruthy();
   await fireEvent.press(screen.getByText('Keep the job'));
   expect(screen.queryByRole('header', { name: 'Finish this job?' })).toBeNull();
   expect(screen.getByText('-38.19406, 144.47178')).toBeTruthy();
-  await press('Finish job');
+  await press(/^Finish job/);
   await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
   expect(await screen.findByText("Where's the job?")).toBeTruthy();
 });

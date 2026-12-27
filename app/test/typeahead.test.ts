@@ -108,3 +108,9 @@ test('a big site says how far its units are, and a unit missing from it is not s
   assert.deepEqual([numberOn(l, q(101, '', '7'))!.sure, numberOn(l, q(101, '', '7'))!.p], [true, l[1].p]);
   assert.equal(numberOn(l, q(101, '', '8'))!.sure, false);
 });
+
+test('a map book reference is never offered as a road', async () => {
+  for (const t of ['VICROADS 455 D3', 'M 228 C5', 'SVC 6432 B7', 'Melway map 228 C5']) assert.deepEqual(await list(t), [], t);
+  assert.ok((await list('12 high st')).length > 0);
+  assert.deepEqual(await list('12 high st M 228 C5'), await list('12 high st')); // the address beside one still counts
+});

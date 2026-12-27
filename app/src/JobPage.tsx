@@ -10,7 +10,6 @@ import { age, feedState, type HotspotFeed, nearJob, satelliteName, within } from
 import { feedRead, type IncidentFeed, incidentWords } from './incidents.ts';
 import { useForecast } from './weatherStore.ts';
 import { CLOSE_H, JobMap } from './JobMap.tsx';
-import { MapStack, ROUND, type StackItem } from './MapStack.tsx';
 import type { Point } from './location.ts';
 import type { You } from './nav/useDrive.ts';
 import { showDistance } from './nav/route.ts';
@@ -38,11 +37,9 @@ type Props = {
   onDirections: (p: Point, name: string) => void;
   /** The hydrant tapped, on either map (D33). */
   picked: Picked | null; onPicked: (p: Picked | null) => void;
-  /** The actions, bottom left, the same as on the map (D33). */
-  stack: StackItem[];
 };
 
-export function JobPage({ title, point, original, now, water, roads, hotspots, incidents = null, you, marker, onWay, keptOff, showMapped, onShowMapped, onDirections, picked, onPicked, stack }: Props) {
+export function JobPage({ title, point, original, now, water, roads, hotspots, incidents = null, you, marker, onWay, keptOff, showMapped, onShowMapped, onDirections, picked, onPicked }: Props) {
   const { mode, ui } = useLook();
   const s = sheet(mode);
   const wind = useForecast(point);
@@ -61,7 +58,7 @@ export function JobPage({ title, point, original, now, water, roads, hotspots, i
         <JobMap close point={point} start={null} original={original} hydrants={r?.hydrants ?? []} mapped={showMapped ? r?.mapped ?? [] : []}
           you={you} marker={marker} incidents={incidents} picked={picked} onPicked={onPicked} />
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 + ROUND + 24 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
         {way && row('way', 'On the way', { big: onWay[0] ?? keptOff[0], small: onWay.length + keptOff.length > 1 ? `${onWay.length + keptOff.length - 1} more` : null }, (
           <>
             {onWay.map((t) => <Warning key={t} stop>{t}</Warning>)}
@@ -97,8 +94,6 @@ export function JobPage({ title, point, original, now, water, roads, hotspots, i
           </>
         ))}
       </ScrollView>
-      {/* The same button, spot and actions as on the map (D33). */}
-      <MapStack items={stack} />
     </View>
   );
 }
@@ -128,7 +123,7 @@ function Glance({ id, label, line, alert, open, onToggle, children }: { id: stri
 }
 
 /** The address, at the top of the job map and the Job page. */
-/** onMenu: only where there is no stack or round Menu button on the screen (D23). */
+/** onMenu: only where there is no strip, which has the menu (D46). */
 export function Top({ title, onMenu }: { title: { top: string; under: string | null }; onMenu?: () => void }) {
   const { mode } = useLook();
   const s = sheet(mode);

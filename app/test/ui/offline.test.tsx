@@ -3,7 +3,7 @@
 // with the phone's files in memory (fs.ts) and the pack host faked.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { OfflineMaps } from '../../src/OfflineMaps.tsx';
-import { mapSource } from '../../src/basemap.ts';
+import { mapSource, overState, whereToGet } from '../../src/basemap.ts';
 import { dailyUpdate, installed, saveState } from '../../src/packStore.ts';
 import { FORMAT, type Manifest, PACKS_URL } from '../../src/packs.ts';
 import * as fs from './fs.ts';
@@ -167,6 +167,15 @@ test('the map for a point comes from the pack whose district holds it', async ()
   // Nothing downloaded: the Bellarine test map, which does not reach Ballarat.
   expect(await mapSource(DRYSDALE)).toMatchObject({ key: 'built-in', missing: null });
   expect(await mapSource(BALLARAT)).toMatchObject({ key: 'built-in', missing: '15' });
+  // Interstate and out at sea there is no district to download; just off a beach is neither.
+  for (const p of [{ lat: -33.86, lon: 151.2 }, { lat: -38.6, lon: 144.5 }]) {
+    expect(await mapSource(p)).toMatchObject({ missing: null, outside: true });
+    expect(whereToGet(p)).toBe('Sizeup covers Victoria only.');
+  }
+  const offBeach = { lat: -38.2735, lon: 144.53 };
+  expect(await mapSource(offBeach)).toMatchObject({ missing: null, outside: false });
+  expect(whereToGet(offBeach)).toMatch(/just over Victoria's border or coast/);
+  expect(whereToGet(BALLARAT)).toMatch(/Download its district/);
   // In the box, but in districts 15 and 8, which the files carried in the app may not cover.
   expect(await mapSource({ lat: -38.05, lon: 144.22 })).toMatchObject({ key: 'built-in', missing: '15' });
   expect(await mapSource({ lat: -38.335, lon: 144.74 })).toMatchObject({ key: 'built-in', missing: '08' });
@@ -195,4 +204,18 @@ test('downloads from maps.sizeup.au carry the fixed Sizeup label; a host set by 
   await install(HOST, publish('15', 'v1', 'MAP-FIFTEEN', 'A15'));
   expect(sent()).toEqual(['1', undefined]);
   expect(fs.labels.slice(6)).toEqual(Array(6).fill({}));
+});
+
+test('the incidents map: the state under the district, each layer named once, and one set of labels', () => {
+  const st = JSON.parse(JSON.stringify(require('../../assets/map/style.json')));
+  const all = overState(st, 'pmtiles://state');
+  const ids = all.layers.map((l) => l.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(all.sources.state).toMatchObject({ url: 'pmtiles://state' });
+  // The state's land and water lie under the district's; the district starts where the state's tiles end.
+  expect(ids.indexOf('state-water')).toBeLessThan(ids.indexOf('earth'));
+  for (const l of all.layers) {
+    if (l.source === 'protomaps') expect(l.minzoom).toBeGreaterThanOrEqual(10);
+    if (l.source === 'state' && l.type === 'symbol' && !l.id.startsWith('state-places_')) expect(l.maxzoom).toBeLessThanOrEqual(10);
+  }
 });

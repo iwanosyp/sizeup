@@ -333,6 +333,7 @@ The labels, dots and buttons have only been drawn in a browser stand-in, so look
     - Update a phone that never downloaded District 7. It has no maps until you download it: is that clear?
 131. **Sources and about (D121):** open it from the menu, with a job open and without. Is it quick to find what you want? Open each row and come back with the phone's Back: does it return to Sources and about each time? With a job open, does Sources and licences say what this job uses? Do Help, Report a problem and What's new open the website?
 132. **One-way arrows and route numbers:** zoom in on a one-way street, by night and by day. Can you see which way it goes? Zoom out: do main roads show their numbers, such as A10?
+133. **A job from another app:** with Sizeup closed, then with it open behind another app, open a job from a shared map link. Does Finding the way turn into directions within seconds each time? Indoors with no GPS, does it say No GPS yet after about 15 seconds?
 
 ## Emulator check
 
@@ -342,7 +343,7 @@ Before a new Android build goes to anyone, open the same commit on an emulator (
 gh api -X POST repos/iwanosyp/sizeup/actions/workflows/emulator.yml/dispatches -f ref=main
 ```
 
-**It has not passed yet.** On 31 Dec 2026 it opened 0.13.0 as far as the first notice, then couldn't reach the button on a very small screen. Since D119 it downloads District 7 in setup, which hasn't been tried either. Until it has passed once, a failure may be the check's own fault. With an emulator on a computer: `node tools/emulator-check.mjs app-release.apk pictures`, on a build made with `-PreactNativeArchitectures=x86_64`.
+**It has not passed yet.** On 31 Dec 2026 it got through first launch, setup and the download, and opened a job on its map. It found that a job from another app could stay on Finding the way for good, since fixed. It couldn't read that screen either: Android's screen reader waits for a still one, and the seconds were counting up.
 
 A phone gets the `arm64` build, so a fault in that machine code alone can still get past. It says nothing about GPS, speech or speed, and does not replace the phone test.
 

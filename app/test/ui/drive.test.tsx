@@ -1583,3 +1583,28 @@ test('D95: a warning is dismissed for the drive, stays in the warnings list, and
   await gps(13);
   expect(screen.getByTestId('folder-warning')).toBeTruthy();
 });
+
+test('a job opened as Sizeup comes to the front still asks for a position: the message that it came forward can be missed', async () => {
+  const was = AppState.currentState;
+  // In the background as the screen is drawn, in front by the time it listens, and no message of it after.
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(() => { AppState.currentState = 'active'; return { remove: () => {} } as never; });
+  AppState.currentState = 'background';
+  try {
+    await open();
+    expect(phone.listeners).toHaveLength(1);
+    await gps(1);
+    expect(mockS.asked).toHaveLength(1);
+  } finally { spy.mockRestore(); AppState.currentState = was; }
+});
+
+test('a new place to go with no position says so, not Finding the way for good', async () => {
+  const { rerender } = await render(<JobAt at={end} />);
+  await settle(1000);
+  await rerender(<JobAt at={{ lat: end.lat + 0.001, lon: end.lon }} />);
+  await settle(20_000);
+  expect(screen.getByText(/^No GPS yet/)).toBeTruthy();
+});
+function JobAt({ at }: { at: { lat: number; lon: number } }) {
+  const [job] = useState(() => ({ ...makeJob('', 'typed'), title: '1 Test Road', locating: false }));
+  return <JobScreen from={null} onStart={() => {}} job={{ ...job, point: at, original: at }} now={Date.now()} onMove={() => {}} onAddress={() => {}} onPick={() => {}} onFinish={() => {}} driving onDriving={() => {}} marker="arrow" sound={false} onSound={() => {}} />;
+}

@@ -2,6 +2,17 @@
   "waiting": [],
   "releases": [
     {
+      "version": "0.13.2",
+      "date": "2027-01-01",
+      "commit": "087db07",
+      "changes": [
+        {
+          "what": "Fixed: Finding the way that never ended",
+          "text": "When another app opened a job in Sizeup, it could stay on Finding the way and never ask the phone where it was. It now always asks, and says so when there is no GPS."
+        }
+      ]
+    },
+    {
       "version": "0.13.1",
       "date": "2027-01-01",
       "commit": "b89192c",

@@ -63,7 +63,7 @@ function Streaks({ flow, anchor, centre, zoom, reach, under }: { flow: NonNullab
 
   const [ms, setMs] = useState(0);
   const [awake, setAwake] = useState(AppState.currentState !== 'background');
-  useEffect(() => { const s = AppState.addEventListener('change', (x) => setAwake(x === 'active')); return () => s.remove(); }, []);
+  useEffect(() => { const s = AppState.addEventListener('change', (x) => setAwake(x === 'active')); setAwake(AppState.currentState !== 'background'); return () => s.remove(); }, []);
   useEffect(() => {
     if (!flow.moving || !awake) return;
     const start = Date.now() - ms;

@@ -69,6 +69,8 @@ export function useDrive({ to, what, guide, sound }: Options) {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setAwake(true); else if (s === 'background') setAwake(false); });
+    // It can come forward between the first drawing and this, as when another app opens a job: that message was missed.
+    setAwake(AppState.currentState !== 'background');
     return () => sub.remove();
   }, []);
 
@@ -157,6 +159,7 @@ export function useDrive({ to, what, guide, sound }: Options) {
   useEffect(() => {
     at.current = key;
     live.current = fresh();
+    setKept((x) => (x.key === key ? x : nothing(key))); // so no position is said of this place, not the last
     setAround(null);
     return () => { live.current = fresh(); hush(); };
   }, [key]);

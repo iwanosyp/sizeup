@@ -27,6 +27,7 @@ export function useHere(on: boolean): Here {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setAwake(true); else if (s === 'background') setAwake(false); });
+    setAwake(AppState.currentState !== 'background'); // it can have changed since the first drawing, as in useDrive
     return () => sub.remove();
   }, []);
   useEffect(() => {

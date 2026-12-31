@@ -18,10 +18,20 @@
     "uk.co.workingedge.phonegap.plugin.launchnavigator": "5.0.7"
   },
   "cordova": {
-    "platforms": ["android"],
-    "plugins": { "uk.co.workingedge.phonegap.plugin.launchnavigator": { "GOOGLE_API_KEY_FOR_ANDROID": "not-used" } }
+    "platforms": [
+      "android"
+    ],
+    "plugins": {
+      "uk.co.workingedge.phonegap.plugin.launchnavigator": {
+        "GOOGLE_API_KEY_FOR_ANDROID": "not-used"
+      }
+    }
   },
   "overrides": {
-    "tar": "^8.0.2"
+    "tar": "^8.2.2",
+    "glob@10": "^15.0.20",
+    "glob@13": "^15.0.20",
+    "minimatch@9": "^11.0.31",
+    "minimatch@10": "^11.0.31"
   }
 }

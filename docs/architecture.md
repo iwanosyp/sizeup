@@ -368,12 +368,7 @@ flowchart LR
 - **Packs are public data,** served read-only. Checksums in the manifest catch broken downloads.
 - **Secrets:** the Cloudflare deploy token is kept on the cloud environment and reaches the Sizeup account only; the DTP key and the four Better Stack heartbeat addresses are Worker secrets; the upload key, once made, is backed up off the repo (`docs/test-group.md` (not in the public copy)). None is ever in the repo or a chat. Once releases build on GitHub, their keys go in GitHub Actions secrets with the smallest permissions that work.
 - **Not a replacement for official systems.** The app says so where the card is shown, as already planned.
-- **Dependency warnings** (`npm audit`, and GitHub's Dependabot on the public copy), reviewed 26 Dec 2026. Fixed: `tar` in `examples/other-map-app` (it unpacks the plugins Cordova downloads; pinned to 8 with an override, and `cordova prepare android` still installs all three plugins), and `babel-plugin-istanbul` in the app's tests. Left, because none of them reads anything from outside Sizeup:
-  - `css-select`, `css-what` and `domutils` under `react-native-svg`: only its SvgCss and SvgXml parts use them, and Sizeup draws only its own shapes. The fix needs a major version of `react-native-svg` that isn't out.
-  - `parse5` and `jsdom` (high), `glob`, `minimatch` and the `jest` packages: test and build tools run on the repo's own files, never in the app. Fixed by Expo and Jest releases, not by hand.
-  - `glob` and `minimatch` in the Cordova example and the S12 spike: the same, build tools only.
-  - The worker, the feed log and the site have none.
-  Look again when Expo moves to a new SDK.
+- **Dependency warnings** (`npm audit`, and GitHub's Dependabot on the public copy): all 56 fixed 31 Dec 2026 (D123), and none was in what members use. Some fixes are forced through `overrides` in `package.json`, so look at those again when Expo or Jest moves. Every alert, and how it was fixed: `docs/security-alerts-plan.md` (not in the public copy).
 
 ## Costs
 

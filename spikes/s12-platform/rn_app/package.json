@@ -25,5 +25,11 @@
     "ios": "expo run:ios",
     "web": "expo start --web"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "node-forge": "^1.7.0",
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.31"
+    }
+  }
 }

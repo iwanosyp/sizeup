@@ -20,8 +20,10 @@ if (!/^emulator-/.test(adb('get-serialno').trim())) { console.error('Not an emul
 if (out) fs.mkdirSync(out, { recursive: true });
 
 /** What is on the screen: each thing's words, its test id and where to tap it. */
+let dumpSaid = '';
 function screen() {
-  const r = spawnSync(ADB, ['-e', 'exec-out', 'uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml'], { encoding: 'utf8', timeout: 120_000 });
+  const r = spawnSync(ADB, ['-e', 'exec-out', 'uiautomator dump /data/local/tmp/ui.xml 2>&1; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml'], { encoding: 'utf8', timeout: 120_000 });
+  dumpSaid = (r.stdout ?? '').split('<?xml')[0].trim();
   return [...(r.stdout ?? '').matchAll(/<node [^>]*>/g)].map(([n]) => {
     const get = (k) => (new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '').replace(/&#10;/g, ' ').replace(/&amp;/g, '&').replace(/&apos;/g, "'");
     const [x1, y1, x2, y2] = (get('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
@@ -61,12 +63,24 @@ const picture = (name) => { if (out) fs.writeFileSync(path.join(out, `${name}.pn
 const hold = async (name, s = 20) => { for (let i = 0; i < s; i += 4) { await sleep(4000); alive(); } picture(name); };
 const part = async (name, f) => { step = name; const t = Date.now(); await f(); alive(); console.log(`ok  ${name} (${Math.round((Date.now() - t) / 1000)} s)`); };
 
+/** What a person needs to see why, in the log: the job is made up, so nothing here is private. */
+function why() {
+  console.log(`Android's screen reader said: ${dumpSaid}`);
+  sh('cmd location set-location-enabled false'); screen();
+  console.log(`With the phone's location off: ${dumpSaid}. ${screen().map((n) => n.words).filter(Boolean).slice(0, 40).join(' | ')}`);
+  console.log(adb('logcat', '-d', '-b', 'main').split('\n').filter((l) => /ReactNativeJS|valhalla|sizeup/i.test(l)).slice(-40).join('\n'));
+  const png = execFileSync(ADB, ['-e', 'exec-out', 'screencap -p'], { maxBuffer: 1 << 28 }).toString('base64');
+  for (let i = 0; i < png.length; i += 4000) console.log(`PICTURE ${png.slice(i, i + 4000)}`);
+}
+
 let failed = null;
 try {
   spawnSync(ADB, ['-e', 'uninstall', APP]);
   adb('install', '-g', path.resolve(apk));
   adb('logcat', '-c');
   sh('settings put global hide_error_dialogs 1'); // Android's own programs are slow on an emulator; a crash still shows in its log
+  // Moving windows keep Android's screen reader waiting.
+  for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
   sh('svc power stayon true'); // the download outlasts the screen's own time
   console.log(`screen: ${sh('wm size').trim()}`);
   adb('emu', 'geo', 'fix', '144.3700', '-38.2000');
@@ -94,7 +108,10 @@ try {
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
     await tap('#address-menu'); await tap('Start a deployment'); await hold('4-deployment');
   });
-} catch (e) { failed = e; try { picture('failed'); } catch { /* the emulator itself may be gone */ } }
+} catch (e) {
+  failed = e;
+  try { picture('failed'); why(); } catch { /* the emulator itself may be gone */ }
+}
 const log = adb('logcat', '-d', '-b', 'main,crash,system');
 const crash = log.split('\n').findIndex((l) => /Process: au\.sizeup\.app|Fatal signal .*\(au\.sizeup|ANR in au\.sizeup/.test(l));
 if (out) fs.writeFileSync(path.join(out, 'logcat.txt'), log);

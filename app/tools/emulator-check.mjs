@@ -110,8 +110,8 @@ try {
   await part('a job, its map and directions', async () => {
     sh(`am start -a android.intent.action.VIEW -d 'geo:0,0?q=-38.190000,144.380000' ${APP} >/dev/null`);
     await find(/^(Stop|Stop directions|Go|Directions|Finish job)$/); await hold('2-job');
-    // Stop shows while the way is still being found: it only counts once Sizeup has asked the phone where it is.
-    if (!/ProviderRequest\[@/.test(sh('dumpsys location | grep -A2 "gps provider:" | head -4'))) throw new Error('never asked the phone where it is');
+    // Stop also shows while the way is still being found: only this says there are directions.
+    await find('Stop directions', 90_000); picture('2b-directions');
   });
   await part('the Job page', async () => { await tap('Job'); await hold('3-job-page', 12); });
   await part('the deployment map', async () => {

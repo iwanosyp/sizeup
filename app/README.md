@@ -343,7 +343,7 @@ Before a new Android build goes to anyone, open the same commit on an emulator (
 gh api -X POST repos/iwanosyp/sizeup/actions/workflows/emulator.yml/dispatches -f ref=main
 ```
 
-**It has not passed yet.** On 31 Dec 2026 it got through first launch, setup and the download, and opened a job on its map. It found that a job from another app could stay on Finding the way for good, since fixed. It couldn't read that screen either: Android's screen reader waits for a still one, and the seconds were counting up.
+**It has not passed yet.** On 31 Dec 2026 it got through first launch, setup and the download, and opened a job on its map. It found that a job from another app could stay on Finding the way for good, since fixed. It couldn't read that screen either: Android's screen reader waits for a still one, and the seconds were counting up. On 0.13.2 it said No GPS yet, as it should: that Android had no Google services, which the position comes through. It has them now.
 
 A phone gets the `arm64` build, so a fault in that machine code alone can still get past. It says nothing about GPS, speech or speed, and does not replace the phone test.
 

@@ -48,6 +48,14 @@ async function find(want, ms = 180_000) {
   throw new Error(`never showed ${want}. On the screen: ${screen().map((n) => n.words).filter(Boolean).slice(0, 25).join(' | ')}`);
 }
 const tap = async (want, ms) => { const n = await find(want, ms); sh(`input tap ${n.x} ${n.y}`); };
+/** Scrolls a long page down to it first, as a person would. Never on a map, which would move. */
+async function tapDown(want) {
+  for (let i = 0; i < 8; i++) {
+    try { return await tap(want, i ? 4000 : 30_000); } catch (e) { if (e.message === 'Sizeup closed') throw e; }
+    sh('input swipe 500 1500 500 700 400'); await sleep(1500);
+  }
+  await tap(want, 30_000);
+}
 const picture = (name) => { if (out) fs.writeFileSync(path.join(out, `${name}.png`), execFileSync(ADB, ['-e', 'exec-out', 'screencap -p'], { maxBuffer: 1 << 28 })); };
 /** Long enough to draw: a map that stops the app does it as it opens. */
 const hold = async (name, s = 20) => { for (let i = 0; i < s; i += 4) { await sleep(4000); alive(); } picture(name); };
@@ -59,15 +67,16 @@ try {
   adb('install', '-g', path.resolve(apk));
   adb('logcat', '-c');
   sh('settings put global hide_error_dialogs 1'); // Android's own programs are slow on an emulator; a crash still shows in its log
+  sh('svc power stayon true'); // the download outlasts the screen's own time
+  console.log(`screen: ${sh('wm size').trim()}`);
   adb('emu', 'geo', 'fix', '144.3700', '-38.2000');
   await part('first launch and setup', async () => {
     sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
-    await tap('I understand');
-    await tap('Next'); await tap('#setup-later');
+    await tapDown('I understand');
+    await tapDown('Next'); await tapDown('#setup-later');
     // The app carries no district (D119), so it gets one as a member does: about 70 MB, and 210 MB of directions.
-    await tap('#way-pick'); await tap('Choose from a list');
-    for (let i = 0; i < 12 && !screen().some(is('District 7')); i++) { sh('input swipe 500 1200 500 700 300'); await sleep(1500); }
-    await tap('District 7'); await tap('#setup-download');
+    await tapDown('#way-pick'); await tapDown('Choose from a list');
+    await tapDown('District 7'); await tap(/^Download, /); // it says so once the size is worked out
     if (await find(/^(Use mobile data|Where's the job\?)$/).then((n) => n.words === 'Use mobile data')) await tap('Use mobile data');
     await find("Where's the job?"); picture('1-address');
   });
@@ -77,7 +86,7 @@ try {
   });
   await part('a job, its map and directions', async () => {
     sh(`am start -a android.intent.action.VIEW -d 'geo:0,0?q=-38.190000,144.380000' ${APP} >/dev/null`);
-    await find(/^(Stop|Stop directions|Start|Directions)$/); await hold('2-job');
+    await find(/^(Stop|Stop directions|Go|Directions|Finish job)$/); await hold('2-job');
   });
   await part('the Job page', async () => { await tap('Job'); await hold('3-job-page', 12); });
   await part('the deployment map', async () => {

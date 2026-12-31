@@ -60,7 +60,7 @@ jobs:
           # One folder for both tools: avdmanager follows XDG_CONFIG_HOME, which GitHub sets, and the emulator does not.
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           yes | "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
-          echo no | "$SDK/avdmanager" create avd -n sizeup -k "$IMAGE" --force
+          echo no | "$SDK/avdmanager" create avd -n sizeup -k "$IMAGE" -d pixel_6 --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd sizeup -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           EMU=$!
           ADB="$ANDROID_HOME/platform-tools/adb"

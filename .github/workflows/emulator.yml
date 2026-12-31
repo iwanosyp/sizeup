@@ -57,15 +57,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # One folder for both tools: avdmanager follows XDG_CONFIG_HOME, which GitHub sets, and the emulator does not.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           yes | "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
           echo no | "$SDK/avdmanager" create avd -n sizeup -k "$IMAGE" --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd sizeup -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMU=$!
           ADB="$ANDROID_HOME/platform-tools/adb"
           for i in $(seq 1 100); do
             [ "$(timeout 10 "$ADB" -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0
+            kill -0 "$EMU" 2>/dev/null || break
             sleep 3
           done
-          echo "The emulator did not start in 5 minutes"
+          echo "The emulator did not start"
           tail -40 "$RUNNER_TEMP/emulator.log"
           exit 1
       - name: Open Sizeup

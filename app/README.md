@@ -341,7 +341,7 @@ Before a new Android build goes to anyone, open the same commit on an emulator (
 gh api -X POST repos/iwanosyp/sizeup/actions/workflows/emulator.yml/dispatches -f ref=main
 ```
 
-**It has never run**, and since D119 it downloads District 7 in setup, which hasn't been tried either. GitHub starts it only once the file is on `main` and the account's payment problem is fixed. Until it has passed once, a failure may be the check's own fault. With an emulator on a computer: `node tools/emulator-check.mjs app-release.apk pictures`, on a build made with `-PreactNativeArchitectures=x86_64`.
+**It has not passed yet.** Its first run, 31 Dec 2026, built the app but stopped before opening it: the emulator could not find the virtual phone. Since D119 it downloads District 7 in setup, which hasn't been tried either. Until it has passed once, a failure may be the check's own fault. With an emulator on a computer: `node tools/emulator-check.mjs app-release.apk pictures`, on a build made with `-PreactNativeArchitectures=x86_64`.
 
 A phone gets the `arm64` build, so a fault in that machine code alone can still get past. It says nothing about GPS, speech or speed, and does not replace the phone test.
 

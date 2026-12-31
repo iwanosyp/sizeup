@@ -66,6 +66,15 @@ const part = async (name, f) => { step = name; const t = Date.now(); await f(); 
 /** What a person needs to see why, in the log: the job is made up, so nothing here is private. */
 function why() {
   console.log(`Android's screen reader said: ${dumpSaid}`);
+  // What each part of the app is waiting on. Only a test phone lets anyone ask.
+  spawnSync(ADB, ['-e', 'root'], { timeout: 30_000 }); spawnSync(ADB, ['-e', 'wait-for-device'], { timeout: 60_000 });
+  const p = sh('pidof au.sizeup.app || true').trim().split(' ')[0];
+  if (p) {
+    console.log(sh(`top -H -b -n 1 -m 12 -p ${p} || true`));
+    const stacks = sh(`debuggerd -b ${p} 2>&1 || true`).split(/\n(?=")/);
+    console.log(stacks.filter((t) => /valhalla|sizeup|DefaultDispatch|expo|mqt|location/i.test(t.split('\n')[0]) || /valhalla/i.test(t)).map((t) => t.split('\n').slice(0, 22).join('\n')).join('\n').slice(0, 30_000));
+  }
+  console.log(sh('dumpsys location | grep -A6 -i "gps provider" | head -30 || true'));
   sh('cmd location set-location-enabled false'); screen();
   console.log(`With the phone's location off: ${dumpSaid}. ${screen().map((n) => n.words).filter(Boolean).slice(0, 40).join(' | ')}`);
   console.log(adb('logcat', '-d', '-b', 'main').split('\n').filter((l) => /ReactNativeJS|valhalla|sizeup/i.test(l)).slice(-40).join('\n'));

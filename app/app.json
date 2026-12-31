@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sizeup",
     "slug": "sizeup",
-    "version": "0.1.0",
+    "version": "0.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "au.sizeup.app",
-      "versionCode": 2,
+      "versionCode": 17,
       "allowBackup": false,
       "intentFilters": [
         {
@@ -60,6 +60,7 @@
         {
           "android": {
             "minSdkVersion": 26,
+            "extraProguardRules": "# Crash reports (B17) name the code: keep its names.\n-dontobfuscate\n-keepattributes SourceFile,LineNumberTable",
             "buildArchs": [
               "arm64-v8a"
             ]
@@ -71,11 +72,12 @@
       "@maplibre/maplibre-react-native",
       "./plugins/withMapAssets",
       "./plugins/withReleaseSigning",
+      "./plugins/withTabletTurns",
       "expo-sqlite",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sizeup uses your location for directions while a job is open, and to show the truck while a deployment is open, only while it is on the screen."
+          "locationWhenInUsePermission": "Sizeup uses your location for directions, to list nearby addresses first, and to show where you are on the map. It is used only while Sizeup is on the screen."
         }
       ]
     ],

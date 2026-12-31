@@ -1,0 +1,17 @@
+{
+  // Crash reports (B17, `docs/crash-alerts.md` (not in the public copy)): takes a phone's short report, keeps it, and tells Alex
+  // about a new kind of crash through Better Stack. On its own, so a fault here can't touch the closures.
+  // Deploy as worker/README.md says, only to the Sizeup Cloudflare account.
+  "name": "sizeup-reports",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Off for good: a log would keep the internet address a report came from.
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["7 * * * *"] },
+  // A bucket of its own with no public address: sizeup-live can be read by anyone.
+  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "sizeup-reports" }],
+  "routes": [{ "pattern": "report.sizeup.au", "custom_domain": true }]
+  // Secret: CRASH_HEARTBEAT_URL (Better Stack, "Sizeup crash reports")
+}

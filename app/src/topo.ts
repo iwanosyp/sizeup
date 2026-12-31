@@ -1,6 +1,7 @@
 // Topo (B9, D36): Vicmap's contours and tracks from each district pack, off unless the member
 // turns it on. Lines only, in solid colours: a step of the map's own green, so contours are
 // never taken for the grey roads. No hill shading: it darkened the whole map (D21).
+import { UNDER_ROADS } from './satellite.ts';
 import type { Mode } from './theme.ts';
 
 export const TOPO = 'topo-lines';
@@ -17,7 +18,7 @@ export const colours: Record<Mode, { minor: string; major: string; ink: string; 
 const zoom = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...stops];
 const is = (key: string, v: string | number) => ['==', ['get', key], v];
 /** Contours go under the roads. Tracks and names go over them, so a track the street map lacks shows. */
-const UNDER_ROADS = 'roads_tunnels_other_casing', OVER_ROADS = 'address_label';
+const OVER_ROADS = 'address_label';
 
 const layers = (k: (typeof colours)[Mode]) => {
   const contours = { type: 'line', source: TOPO, 'source-layer': 'contours', beforeId: UNDER_ROADS };

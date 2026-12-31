@@ -1,7 +1,7 @@
 // A past deployment (N24, D51, docs/deployment-history.md): what is kept once one is finished,
 // and its timeline. Pure: no files, no clock of its own. The files are pastStore.ts. Nothing
 // here is ever read by a job or an open deployment.
-import { asDeployment, type Deployment, type Gone, LABEL, type Mark, type MarkKind, WATER_LABEL, type WaterNote } from './deployment.ts';
+import { asDeployment, type Deployment, type Gone, type Mark, markName, type MarkKind, type Note, WATER_LABEL, type WaterNote } from './deployment.ts';
 import type { Point } from './location.ts';
 import { SEEN } from './marks.ts';
 import { clock, dated, dayOf } from './time.ts';
@@ -22,8 +22,8 @@ export const canCarryOn = (p: Past, now: number) => now - p.finished < CARRY_ON_
 export const NAME_MAX = 40;
 export const nameOf = (p: Past) => p.name ?? 'Deployment';
 
-/** Nothing was ever marked: there is nothing to look back at, so it isn't kept. */
-export const isEmpty = (d: Deployment) => !d.marks.length && !d.water.length && !d.gone.length;
+/** Nothing was ever marked or noted: there is nothing to look back at, so it isn't kept. */
+export const isEmpty = (d: Deployment) => !d.marks.length && !d.water.length && !d.gone.length && !d.notes.length;
 
 /** Where it is named after: Staging, else the first mark, else water, else something since removed. */
 export function placeOf(d: Deployment): Point | null {
@@ -31,9 +31,11 @@ export function placeOf(d: Deployment): Point | null {
 }
 
 const n = (c: number, w: string) => `${c} ${w}${c === 1 ? '' : 's'}`;
-/** "4 marks, 1 water note", for what is on the final map. */
+/** Something to count: marks and marked water still on the map, or notes. */
+export const hasAny = (d: Deployment) => !!(d.marks.length || d.water.length || d.notes.length);
+/** "4 marks, 1 water note, 2 notes", for what is on the final map, and the general notes. */
 export function countOf(d: Deployment): string {
-  const parts = [d.marks.length ? n(d.marks.length, 'mark') : '', d.water.length ? n(d.water.length, 'water note') : ''].filter(Boolean);
+  const parts = [d.marks.length ? n(d.marks.length, 'mark') : '', d.water.length ? n(d.water.length, 'water note') : '', d.notes.length ? n(d.notes.length, 'note') : ''].filter(Boolean);
   return parts.join(', ') || 'Nothing left on the map';
 }
 
@@ -43,17 +45,20 @@ export function spanOf(p: Past, now: number): string {
   return `${dated(a, now)} to ${dayOf(a, now) === dayOf(b, now) ? clock(b) : dated(b, now)}`;
 }
 
-/** One line of the timeline: something marked, moved or removed, and where. */
+/** One line of the timeline: something marked, moved, removed or written, and where. */
 export type Line = {
   /** Holds until a line is deleted. */
   key: string;
   at: number;
   words: string;
-  kind: MarkKind | 'water';
-  point: Point;
+  kind: MarkKind | 'water' | 'note';
+  /** Null for a general note, which has no place. */
+  point: Point | null;
   /** What it is about: the mark or note as it was then. */
   mark: Mark | null;
   water: WaterNote | null;
+  /** The general note (N30), whose words are the line's. */
+  note: Note | null;
   /** On the final map, as this line left it. */
   still: boolean;
   /** This line is the removal itself. */
@@ -74,14 +79,14 @@ export function timeline(d: Deployment): Line[] {
     && ((g.why === 'moved' && g.was.id === m.id && g.was !== m) || (g.why === 'replaced' && g.was.kind === m.kind && g.was !== m)));
   const mark = (key: string, m: Mark, g: Gone | null) => {
     out.push({
-      key, at: m.at, words: `${LABEL[m.kind]} ${follows(m) ? 'moved' : SEEN.includes(m.kind) ? 'seen' : 'marked'}`, kind: m.kind, point: m.point,
-      mark: m, water: null, still: !g, off: false, end: g && { at: g.at, word: g.why === 'removed' ? 'Removed' : 'Moved' },
+      key, at: m.at, words: `${markName(m)} ${follows(m) ? 'moved' : SEEN.includes(m.kind) ? 'seen' : 'marked'}`, kind: m.kind, point: m.point,
+      mark: m, water: null, note: null, still: !g, off: false, end: g && { at: g.at, word: g.why === 'removed' ? 'Removed' : 'Moved' },
     });
   };
   const water = (key: string, w: WaterNote, g: Gone | null) => {
     out.push({
-      key, at: w.at, words: `${waterName(w)} marked ${WATER_LABEL[w.state].toLowerCase()}`, kind: 'water', point: w.point,
-      mark: null, water: w, still: !g, off: false, end: g && { at: g.at, word: g.why === 'removed' ? 'Removed' : 'Changed' },
+      key, at: w.at, words: w.state === 'has-water' ? `${waterName(w)}: has water` : `${waterName(w)} marked ${WATER_LABEL[w.state].toLowerCase()}`, kind: 'water', point: w.point,
+      mark: null, water: w, note: null, still: !g, off: false, end: g && { at: g.at, word: g.why === 'removed' ? 'Removed' : 'Changed' },
     });
   };
   d.gone.forEach((g, i) => (g.what === 'mark' ? mark(`gone-${i}`, g.was, g) : water(`gone-${i}`, g.was, g)));
@@ -90,10 +95,11 @@ export function timeline(d: Deployment): Line[] {
   d.gone.forEach((g, i) => {
     if (g.why !== 'removed') return;
     out.push({
-      key: `gone-${i}-off`, at: g.at, words: g.what === 'mark' ? `${LABEL[g.was.kind]} removed` : `${waterName(g.was)}: note taken off`,
-      kind: g.what === 'mark' ? g.was.kind : 'water', point: g.was.point, mark: g.what === 'mark' ? g.was : null, water: g.what === 'water' ? g.was : null, still: false, off: true, end: null,
+      key: `gone-${i}-off`, at: g.at, words: g.what === 'mark' ? `${markName(g.was)} removed` : `${waterName(g.was)}: note taken off`,
+      kind: g.what === 'mark' ? g.was.kind : 'water', point: g.was.point, mark: g.what === 'mark' ? g.was : null, water: g.what === 'water' ? g.was : null, note: null, still: false, off: true, end: null,
     });
   });
+  d.notes.forEach((x, i) => out.push({ key: `note-${i}`, at: x.at, words: x.text, kind: 'note', point: null, mark: null, water: null, note: x, still: false, off: false, end: null }));
   return out.sort((a, b) => a.at - b.at); // stable: a removal comes after what it removed
 }
 
@@ -107,7 +113,7 @@ export function deleteLine(d: Deployment, key: string): { after: Deployment; lin
   const lines = timeline(d).filter((l) => l.key === base || l.key === `${base}-off`);
   if (!lines.length) return null;
   const without = <T>(a: T[]) => a.filter((_, j) => j !== i);
-  const after = what === 'mark' ? { ...d, marks: without(d.marks) } : what === 'water' ? { ...d, water: without(d.water) } : { ...d, gone: without(d.gone) };
+  const after = what === 'mark' ? { ...d, marks: without(d.marks) } : what === 'water' ? { ...d, water: without(d.water) } : what === 'note' ? { ...d, notes: without(d.notes) } : { ...d, gone: without(d.gone) };
   return { after, lines };
 }
 
@@ -116,6 +122,7 @@ export function lineWords(l: Line, now: number): string[] {
   const end = l.end && `${l.end.word} ${dayOf(l.end.at, now) === dayOf(l.at, now) ? `at ${clock(l.end.at)}` : dated(l.end.at, now)}.`;
   return [
     `${dated(l.at, now)}.${l.mark && !l.off ? (l.mark.how === 'truck' ? ' Marked at the truck.' : ' Placed on the map.') : ''}`,
+    ...(l.mark?.note && !l.off ? [`Your note: ${l.mark.note}`] : []),
     ...(l.off ? ['This is where it was.'] : end ? [end] : []),
   ];
 }

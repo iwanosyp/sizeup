@@ -75,7 +75,7 @@ test('page: a number missing from the data is estimated from itself, not from an
   const m = await (await pack()).find('ALERT STRIKE TEAM 0101 CODE 1 AAAAT1 BBBBFC ST0101 ASSEMBLE AT EASTCLIFF CFA STATION 56 IBIS ST EASTCLIFF /EGRET ST' + END);
   assert.equal(m.level, 'nearby number');
   assert.equal(m.label, '56 IBIS STREET, EASTCLIFF');
-  assert.match(m.how, /^The page says to assemble here/);
+  assert.match(m.how, /^The pager message says to assemble here/);
 });
 
 test('page: a cancellation or a roster finds no address', async () => {

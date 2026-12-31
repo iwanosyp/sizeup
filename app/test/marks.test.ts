@@ -1,8 +1,8 @@
 // Strike team marks, step 3 (N17): when a mark saves in one tap, what tags say, and crowding.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMark, start, type Deployment } from '../src/deployment.ts';
-import { crowd, direction, fixProblem, fromTruck, markWords, shortAge, tagLines } from '../src/marks.ts';
+import { addMark, noteMark, start, type Deployment } from '../src/deployment.ts';
+import { COMMON, crowd, direction, fixProblem, fromTruck, markWords, namesToOffer, shortAge, tagLines, TILES } from '../src/marks.ts';
 import { viewOf } from '../src/mapView.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 2, 0);
@@ -68,4 +68,29 @@ test('crowded tags keep every mark visible, the newest with its words', () => {
   let far: Deployment = start(T0);
   for (let i = 0; i < 4; i++) far = addMark(far, 'gate', { lat: -37.5 + i * 0.01, lon: 144.6 }, T0 + i, 'truck').after;
   assert.ok(crowd(far.marks, v, size, T0).every((t) => t.words && !t.held && !t.under.length));
+});
+
+test('N30: a named mark says its own name on its tag and when tapped, and as your mark', () => {
+  const m = addMark(start(T0), 'other', A, T0, 'placed', '  Bridge out ').after.marks[0];
+  assert.equal(m.name, 'Bridge out');
+  assert.equal(tagLines(m, T0).name, 'Bridge out');
+  const w = markWords(m, null, T0);
+  assert.equal(w.title, 'Bridge out');
+  assert.ok(w.lines.includes('Your mark, on this phone only.'));
+  assert.equal(TILES.at(-1), 'other');
+  assert.equal(new Set(TILES).size, 10);
+});
+
+test('N30: names used on this deployment are offered first, once each, and none calls a place safe (D26)', () => {
+  let d = start(T0);
+  for (const [i, n] of ['Bridge out', 'tree down', 'Bridge out', 'Fuel'].entries()) d = addMark(d, 'other', A, T0 + i, 'placed', n).after;
+  assert.deepEqual(namesToOffer(d.marks), ['Fuel', 'Bridge out', 'tree down', 'Powerline down', 'Track blocked', 'Turnaround']);
+  assert.deepEqual(namesToOffer([]), [...COMMON]);
+  assert.ok(![...COMMON].some((n) => /safe|refuge|escape|way out/i.test(n)));
+});
+
+test('N30: a note makes the tag wider, so tags still never overlap', () => {
+  const d = noteMark(addMark(start(T0), 'gate', A, T0, 'truck').after, addMark(start(T0), 'gate', A, T0, 'truck').after.marks[0].id, 'Locked')!.after;
+  assert.equal(d.marks[0].note, 'Locked');
+  assert.equal(crowd(d.marks, viewOf(A, 13, 0), { w: 400, h: 700 }, T0)[0].words, true);
 });

@@ -15,6 +15,7 @@ const parts = [
   ['worker types', 'worker', 'typecheck'],
   ['worker tests', 'worker', 'test'],
   ['site tests', 'site', 'test'],
+  ['words', 'app', 'test:words'],
 ];
 
 const run = ([name, folder, script]) =>

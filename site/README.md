@@ -1,11 +1,14 @@
 # sizeup.au
 
-The website (AR3, N18, N20): the front page, get the app, data, privacy, security, report a problem,
-help, what's new and who makes it. Plain HTML, one stylesheet and one small script for the sample
-job. Nothing loads from other sites, no cookies, no analytics, and Workers Logs off.
+The website (AR3, N18, N20): the front page, get the app, how it works, privacy, security, report a problem,
+help, what's new, who makes it, and sources and licences (at `/data`, where the store listing points). Plain HTML, one stylesheet and two small scripts, for the sample
+job and the row of app screens. Nothing loads from other sites, no cookies, no analytics, and Workers Logs off.
 
-- `pages.mjs`: the words. Privacy and sources come from `app/src/safety.ts` and `app/src/sources.ts`,
+- `pages.mjs`: the words. Privacy and sources come from `app/src/policy.ts` and `app/src/sources.ts`,
   so a change there changes the site at the next deploy.
+- `whats-new.json`: What's new, by date, and what is waiting for the next release. How it is kept: Releasing in `../web/README.md`.
+- `static/screens/`: the app's screens on the front page, made by `app/web/site-screens.mjs` from a browser build. Run it again when
+  one of those screens changes. The job is a public hall, the wind is made up, and no real incident is shown.
 - `config.mjs`: the contact address, the policy's date and the store links.
 - `build.mjs`: writes `dist/`. `--live` refuses while something is unsettled; `--preview` writes one
   file to look at first.

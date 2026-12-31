@@ -2,7 +2,7 @@
 // docs/mockups/n19.html). Tap a name, or swipe along the strip: never on the map, where a drag
 // moves the map. Both pages follow the finger. It stays put while they move.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SLIDE_MS, useReduceMotion } from './Motion.tsx';
 import { Glyph } from './MapStack.tsx';
 import type { Page } from './Pages.tsx';
@@ -26,6 +26,8 @@ export const swipeAt = (page: Page, dx: number, width: number) => Math.min(1, Ma
 export const swipeTo = (page: Page, dx: number, vx: number): Page => (dx < -FAR || (dx < -START && vx < -FAST) ? 'job' : dx > FAR || (dx > START && vx > FAST) ? 'drive' : page);
 
 export type Slide = {
+  /** The page asked for. */
+  page: Page;
   /** 0 on the map, 1 on the Job page. */
   at: Animated.Value;
   /** The Job page is on the screen, or on its way in or out. */
@@ -50,18 +52,24 @@ export function useSlide(page: Page): Slide {
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } settle(page); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stay, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return { at, job: job || page === 'job', settle, peek: (on) => { stay(); if (on) setJob(true); } };
+  return { page, at, job: job || page === 'job', settle, peek: (on) => { stay(); if (on) setJob(true); } };
 }
+
+/**
+ * For what is off the screen or covered whole: in a browser, a keyboard or screen reader can't land on
+ * it (R8). Android has its own setting, importantForAccessibility, which the browser build ignores.
+ */
+export const shutOff = (on: boolean): object => (Platform.OS === 'web' ? { inert: on } : {});
 
 /** One of the two pages, moved by the slide. */
 export function Slid({ slide, which, children, ...rest }: { slide: Slide; which: Page; children: ReactNode } & Record<string, unknown>) {
   const { width } = useWindowDimensions();
   const x = slide.at.interpolate({ inputRange: [0, 1], outputRange: which === 'job' ? [width, 0] : [0, -width] });
-  return <Animated.View {...rest} style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]}>{children}</Animated.View>;
+  return <Animated.View {...rest} {...shutOff(which !== slide.page)} style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]}>{children}</Animated.View>;
 }
 
 /** menu: it is open, over both pages. The strip stays, so Map and Job close it and its bars go back to its rows. */
-export function PageStrip({ page, onPage, slide, other = 'Job', menu = false, onMenu }: { page: Page; onPage: (p: Page) => void; slide: Slide; /** The second page's name: Timeline on a past deployment (N24). */ other?: string; menu?: boolean; onMenu: () => void }) {
+export function PageStrip({ page, onPage, slide, other = 'Job', menu = false, onMenu }: { page: Page; onPage: (p: Page) => void; slide: Slide; /** The second page's name: Timeline on a past deployment (N24), Notes on an open one (N30). */ other?: string; menu?: boolean; onMenu: () => void }) {
   const { mode } = useLook();
   const s = sheet(mode);
   const { width } = useWindowDimensions();
@@ -103,21 +111,6 @@ function Bars({ open, onPress }: { open: boolean; onPress: () => void }) {
     <Pressable style={sheet(mode).menu} onPress={onPress} accessibilityRole="button" accessibilityLabel="Menu" accessibilityState={{ expanded: open }} testID="strip-menu">
       <Glyph icon="menu" color={open ? c.ink : c.quiet} size={30} />
     </Pressable>
-  );
-}
-
-/** The same strip for a map with no Job page beside it: the deployment's (N17). Map closes the menu. */
-export function MapStrip({ menu, onMap, onMenu }: { menu: boolean; onMap: () => void; onMenu: () => void }) {
-  const { mode } = useLook();
-  const s = sheet(mode);
-  return (
-    <View style={s.strip} testID="map-strip">
-      <Pressable style={s.half} onPress={onMap} accessibilityRole="button" accessibilityLabel="Map" accessibilityState={{ selected: !menu }}>
-        <Text style={[s.name, !menu && s.here]} maxFontSizeMultiplier={1.3}>Map</Text>
-      </Pressable>
-      <Bars open={menu} onPress={onMenu} />
-      <View pointerEvents="none" style={[s.over, menu ? { left: 'auto', right: 0, width: MENU_W } : { right: MENU_W }]}><View style={s.bar} /></View>
-    </View>
   );
 }
 

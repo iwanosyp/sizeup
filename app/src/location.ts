@@ -14,7 +14,7 @@ export type Found =
 
 const NUM = String.raw`[-+]?\d{1,3}(?:\.\d+)?`;
 
-/** Victoria, with a little margin. Used to warn, never to refuse. */
+/** A box round Victoria, with a little margin. It takes in much of southern NSW: for a job's point, use outsideVictoria (border.ts). */
 export function inVictoria(p: Point): boolean {
   return p.lat >= -39.3 && p.lat <= -33.9 && p.lon >= 140.9 && p.lon <= 150.1;
 }

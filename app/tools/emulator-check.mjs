@@ -1,0 +1,97 @@
+// Opens an Android build on an emulator and walks its maps, before it reaches anyone's phone (X29,
+// `docs/crash-alerts.md` (not in the public copy) layer 1). Fails if Sizeup closes, or a screen never comes.
+//
+//   node tools/emulator-check.mjs path/to/app-release.apk [folder for pictures]
+//
+// Needs `adb`, on the path or in $ANDROID_HOME, and one emulator already up (app/README.md, Emulator check).
+// The job is made up. It takes Sizeup off the emulator first, so it refuses to run on a real phone.
+// A pass says the app opens and draws. It says nothing about GPS, speech, speed or how it looks in a truck.
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const [apk, out] = process.argv.slice(2), APP = 'au.sizeup.app';
+if (!apk || !fs.existsSync(apk)) { console.error('Which APK? node tools/emulator-check.mjs path/to/app-release.apk'); process.exit(2); }
+const inSdk = path.join(process.env.ANDROID_HOME ?? '', 'platform-tools/adb'), ADB = fs.existsSync(inSdk) ? inSdk : 'adb';
+const adb = (...a) => execFileSync(ADB, ['-e', ...a], { encoding: 'utf8', timeout: 600_000, maxBuffer: 1 << 28 });
+const sh = (cmd) => adb('shell', cmd);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!/^emulator-/.test(adb('get-serialno').trim())) { console.error('Not an emulator, so nothing was done.'); process.exit(2); }
+if (out) fs.mkdirSync(out, { recursive: true });
+
+/** What is on the screen: each thing's words, its test id and where to tap it. */
+function screen() {
+  const r = spawnSync(ADB, ['-e', 'exec-out', 'uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml'], { encoding: 'utf8', timeout: 120_000 });
+  return [...(r.stdout ?? '').matchAll(/<node [^>]*>/g)].map(([n]) => {
+    const get = (k) => (new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '').replace(/&#10;/g, ' ').replace(/&amp;/g, '&').replace(/&apos;/g, "'");
+    const [x1, y1, x2, y2] = (get('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
+    return { words: get('text') || get('content-desc'), id: get('resource-id'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1, seen: x2 > x1 && y2 > y1 };
+  }).filter((n) => n.seen);
+}
+/** Words, a pattern, or a test id written as #id. */
+const is = (want) => (n) => (want instanceof RegExp ? want.test(n.words) : want.startsWith('#') ? n.id === want.slice(1) : n.words === want);
+let pid = null, step = 'opening Sizeup';
+function alive() {
+  const now = spawnSync(ADB, ['-e', 'shell', `pidof ${APP}`], { encoding: 'utf8' }).stdout.trim();
+  if (now && !pid) pid = now;
+  if (pid && now !== pid) throw new Error('Sizeup closed');
+}
+async function find(want, ms = 180_000) {
+  const end = Date.now() + ms;
+  do {
+    alive();
+    const all = screen(), wait = all.find(is('Wait')); // Android's own "isn't responding" on a slow emulator
+    if (wait) { sh(`input tap ${wait.x} ${wait.y}`); continue; }
+    const got = all.find(is(want)); if (got) return got;
+    await sleep(1500);
+  } while (Date.now() < end);
+  throw new Error(`never showed ${want}. On the screen: ${screen().map((n) => n.words).filter(Boolean).slice(0, 25).join(' | ')}`);
+}
+const tap = async (want, ms) => { const n = await find(want, ms); sh(`input tap ${n.x} ${n.y}`); };
+const picture = (name) => { if (out) fs.writeFileSync(path.join(out, `${name}.png`), execFileSync(ADB, ['-e', 'exec-out', 'screencap -p'], { maxBuffer: 1 << 28 })); };
+/** Long enough to draw: a map that stops the app does it as it opens. */
+const hold = async (name, s = 20) => { for (let i = 0; i < s; i += 4) { await sleep(4000); alive(); } picture(name); };
+const part = async (name, f) => { step = name; const t = Date.now(); await f(); alive(); console.log(`ok  ${name} (${Math.round((Date.now() - t) / 1000)} s)`); };
+
+let failed = null;
+try {
+  spawnSync(ADB, ['-e', 'uninstall', APP]);
+  adb('install', '-g', path.resolve(apk));
+  adb('logcat', '-c');
+  sh('settings put global hide_error_dialogs 1'); // Android's own programs are slow on an emulator; a crash still shows in its log
+  adb('emu', 'geo', 'fix', '144.3700', '-38.2000');
+  await part('first launch and setup', async () => {
+    sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
+    await tap('I understand');
+    await tap('Next'); await tap('#setup-later');
+    // The app carries no district (D119), so it gets one as a member does: about 70 MB, and 210 MB of directions.
+    await tap('#way-pick'); await tap('Choose from a list');
+    for (let i = 0; i < 12 && !screen().some(is('District 7')); i++) { sh('input swipe 500 1200 500 700 300'); await sleep(1500); }
+    await tap('District 7'); await tap('#setup-download');
+    if (await find(/^(Use mobile data|Where's the job\?)$/).then((n) => n.words === 'Use mobile data')) await tap('Use mobile data');
+    await find("Where's the job?"); picture('1-address');
+  });
+  await part('District 7 downloads', async () => {
+    await find(/ready offline\.$/, 900_000); // said on the address screen once the district and the directions are in
+    picture('1b-downloaded');
+  });
+  await part('a job, its map and directions', async () => {
+    sh(`am start -a android.intent.action.VIEW -d 'geo:0,0?q=-38.190000,144.380000' ${APP} >/dev/null`);
+    await find(/^(Stop|Stop directions|Start|Directions)$/); await hold('2-job');
+  });
+  await part('the Job page', async () => { await tap('Job'); await hold('3-job-page', 12); });
+  await part('the deployment map', async () => {
+    adb('shell', 'am', 'force-stop', APP); pid = null;
+    sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`);
+    await tap('#address-menu'); await tap('Start a deployment'); await hold('4-deployment');
+  });
+} catch (e) { failed = e; try { picture('failed'); } catch { /* the emulator itself may be gone */ } }
+const log = adb('logcat', '-d', '-b', 'main,crash,system');
+const crash = log.split('\n').findIndex((l) => /Process: au\.sizeup\.app|Fatal signal .*\(au\.sizeup|ANR in au\.sizeup/.test(l));
+if (out) fs.writeFileSync(path.join(out, 'logcat.txt'), log);
+if (failed || crash >= 0) {
+  console.error(`FAILED at ${step}: ${failed?.message ?? 'Android recorded a crash'}`);
+  if (crash >= 0) console.error(log.split('\n').slice(Math.max(0, crash - 1), crash + 25).join('\n'));
+  process.exit(1);
+}
+console.log('Passed: Sizeup opened, drew its maps and stayed open.');

@@ -12,9 +12,16 @@ const MOVING = 2;
 
 export type Here = { fix: Fix | null; you: You | null; access: Access | null; allow: () => void };
 
+/** A position this recent is shown straight away when the map comes back (V2): kept in memory only, never saved. */
+const KEEP_MS = 2 * 60_000;
+let last: { fix: Fix; heading: number | null } | null = null;
+/** For tests: forget the kept position. */
+export const forgetHere = () => { last = null; };
+const recent = () => (last && Date.now() - last.fix.t <= KEEP_MS ? last : null);
+
 export function useHere(on: boolean): Here {
-  const [fix, setFix] = useState<Fix | null>(null);
-  const [heading, setHeading] = useState<number | null>(null);
+  const [fix, setFix] = useState<Fix | null>(() => recent()?.fix ?? null);
+  const [heading, setHeading] = useState<number | null>(() => recent()?.heading ?? null);
   const [access, setAccess] = useState<Access | null>(null);
   const [awake, setAwake] = useState(AppState.currentState !== 'background');
   const [retry, setRetry] = useState(0);
@@ -33,7 +40,9 @@ export function useHere(on: boolean): Here {
       const s = await watch((f) => {
         if (!live) return;
         setFix(f);
-        if (f.heading !== null && (f.speed ?? 0) >= MOVING) setHeading(f.heading);
+        const moving = f.heading !== null && (f.speed ?? 0) >= MOVING;
+        if (moving) setHeading(f.heading);
+        last = { fix: f, heading: moving ? f.heading : last?.heading ?? null };
       }, () => { mayUse().then((x) => { if (live) setAccess(x); }, () => {}); });
       if (live) stop = s; else s();
     })().catch(() => {});

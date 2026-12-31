@@ -51,12 +51,40 @@ export function tileSvg(g: IncidentIcon, held: boolean, s = TILE): string {
 
 /** The road marks (N22, D46), 30 across, all drawn for Sizeup. Red for what DTP reports now or a track closed for the season; black for what is always there. */
 export const ROAD_MARK = 30;
+const SIGN_RING = '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#D1345B" stroke-width="3"/>';
 const TILE_BLACK = '<rect x="1.25" y="1.25" width="27.5" height="27.5" rx="5" fill="#070707" stroke="#fff" stroke-width="2.5"/>';
 const white = (d: string, w = 2.6) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-export const ROAD_SVG: Record<'closed' | 'hazard' | 'height' | 'load' | 'ford', string> = {
+export const ROAD_SVG: Record<'closed' | 'hazard' | 'works' | 'height' | 'load' | 'ford', string> = {
   closed: '<rect x="1.25" y="1.25" width="27.5" height="27.5" rx="5" fill="#D1345B" stroke="#fff" stroke-width="2.5"/><rect x="6.5" y="12" width="17" height="6" rx="1" fill="#fff"/>',
   hazard: '<path d="M15 3.5 L27 26 H3 Z" fill="#070707" stroke="#fff" stroke-width="5.5" stroke-linejoin="round"/><path d="M15 3.5 L27 26 H3 Z" fill="#070707" stroke="#D1345B" stroke-width="2.5" stroke-linejoin="round"/>' + white('M15 11 V18 M15 22.2 V22.3', 3),
-  height: TILE_BLACK + white('M7 7 H23 M7 23 H23 M15 10.5 V19.5 M12 13 L15 10.2 L18 13 M12 17 L15 19.8 L18 17', 2.2),
-  load: TILE_BLACK + '<path d="M9.500 12.500 H20.500 L23 23.500 H7 Z" fill="#fff"/><circle cx="15" cy="9.500" r="2.800" fill="none" stroke="#fff" stroke-width="2"/>',
+  // Height and load as the road sign, a red ring with the limit written inside on the map (F11:
+  // chosen in the blind icon test, 27 Dec 2026). The number is the map's own text, so each sign shows its limit.
+  height: SIGN_RING + '<path d="M12.5 5.5h5L15 8.3z M12.5 24.5h5L15 21.7z" fill="#070707"/>',
+  load: SIGN_RING,
+  // Planned works (D81): a black tile with a white works barrier, as they are not a closure for an emergency vehicle.
+  works: TILE_BLACK + '<rect x="6" y="9.5" width="18" height="6.5" rx="1" fill="#fff"/><path d="M9.5 9.5 L6 13 M15 9.5 L9.5 16 M20.5 9.5 L15 16 M24 12.5 L20.5 16" stroke="#070707" stroke-width="2"/>' + white('M9.5 16 V23.5 M20.5 16 V23.5', 2.4),
   ford: TILE_BLACK + white('M11 6 L9.500 12 M19 6 L20.500 12', 2.2) + white('M6 17 C8 15.400 10 15.400 12 17 S16 18.600 18 17 S22 15.400 24 17 M6 22.500 C8 20.900 10 20.900 12 22.500 S16 24.100 18 22.500 S22 20.900 24 22.500', 2.2),
 };
+
+/** The height and load signs with an example limit, for What the icons mean, where there is no map text. */
+const signText = (t: string, size: number, y: number) => `<text x="15" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="${size}" fill="#070707">${t}</text>`;
+export const ROAD_KEY_SVG: Record<'height-key' | 'load-key', string> = {
+  'height-key': ROAD_SVG.height + signText('4.3m', 8.6, 18.3),
+  'load-key': ROAD_SVG.load + signText('15t', 10, 18.6),
+};
+
+/** Public buildings on the maps (D80): a round tile, so never read as an incident (square) or a hydrant (turquoise dot). */
+export const PLACE_TILE = 20, PLACE_FILL = '#ECEAE5', PLACE_SAFER = '#2E8B57', PLACE_INK = '#1B1D21';
+export const PLACE_GLYPHS: Record<'emergency' | 'safer' | 'health' | 'education' | 'community' | 'government' | 'camp', string> = {
+  emergency: 'M12 2l8 3v6.5c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V5z',
+  safer: 'M12 2l8 3v6.5c0 5-3.4 8.8-8 10.5-4.6-1.7-8-5.5-8-10.5V5z',
+  health: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  education: 'M2 5c3.5-1 7-.6 9.2 1.2V20C9 18.4 5.5 18 2 19zM22 5c-3.5-1-7-.6-9.2 1.2V20c2.2-1.6 5.7-2 9.2-1z',
+  community: 'M12 2.5l10 8.2-1.5 1.8-1.5-1.2V21h-5v-6h-4v6H5V11.3l-1.5 1.2L2 10.7z',
+  government: 'M12 2l10 5v2H2V7zM4 10h3v8H4zM10.5 10h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z',
+  camp: 'M12 3l10 18H2zM12 10l-4.5 11h9z',
+};
+export function placeSvg(g: keyof typeof PLACE_GLYPHS, s = PLACE_TILE): string {
+  const safer = g === 'safer', fill = safer ? PLACE_SAFER : PLACE_FILL, ink = safer ? '#FFFFFF' : PLACE_INK, scale = (s * 0.6) / 24;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${s / 2 - 0.75}" fill="${fill}" stroke="${PLACE_INK}" stroke-width="1.5"/><g transform="translate(${s * 0.2} ${s * 0.2}) scale(${scale})"><path d="${PLACE_GLYPHS[g]}" fill="${ink}" fill-rule="evenodd"/></g></svg>`;
+}

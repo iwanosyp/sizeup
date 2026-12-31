@@ -20,9 +20,9 @@ export async function resolveShortLink(url: string, timeoutMs = 8000, fetchFn: t
       const f = findLocation(`${found[1]},${found[2]}`);
       if (f.kind === 'point') return { ...f, via: 'Google Maps link', note: place ? undefined : 'Taken from where the shared map was centred.' };
     }
-    return { kind: 'failed', reason: 'The link did not include a location.' };
+    return { kind: 'failed', reason: "The link didn't include a location." };
   } catch {
-    return { kind: 'failed', reason: ctl.signal.aborted ? 'No answer in time: probably no signal.' : 'Could not open the link: probably no signal.' };
+    return { kind: 'failed', reason: ctl.signal.aborted ? 'The link took too long to open. There may be no signal.' : "Couldn't open the link. There may be no signal." };
   } finally {
     clearTimeout(timer);
   }

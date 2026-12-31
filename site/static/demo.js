@@ -9,7 +9,7 @@
     map: { h: 420, job: [158, 190], way: ['M158 190V112H232', 'M158 190V236H84'], roads: 'M158-10V470M-10 112H340M-10 236H340M60-10V470M266-10V236M-10 330H340' },
     close: { h: 190, job: [150, 112], way: ['M150 112V52H226', 'M150 112V146H74'], roads: 'M150-10V210M-10 52H340M-10 146H340' },
   };
-  const ROWS = [['Water', 'Hydrant 120 m', '260 m next'], ['Roads', 'Sealed, nothing flagged', '2 gates mapped within 2 km'], ['Conditions', 'NW 24 km/h, gusts 38', 'SW change about 16:10'], ['Fires nearby', 'None within 5 km', 'CFA, read 2 min ago']];
+  const ROWS = [['Water', 'Hydrant 120 m', '260 m next'], ['Roads', 'Sealed, nothing flagged', '2 gates mapped within 2 km'], ['Conditions', 'NW 24 km/h, gusts 38', 'SW change about 16:10'], ['Fires nearby', 'None within 5 km', 'CFA, loaded 2 min ago']];
   let page = 'map', on = null;
   const line = (d, c, w, x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${x}/>`;
   const map = () => {

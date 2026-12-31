@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BIG_M, FEED_STALE_MS, fetchIncidents, fireName, firesOn, type Incident, readFeed, incidentsIn, incidentWords, readAll, going, iconOf, large, incidentShapes, feedRead } from '../src/incidents.ts';
+import { blockText, warn } from '../src/nav/way.ts';
+import { FEED_STALE_MS, fetchIncidents, fireName, firesOn, type Incident, readFeed, incidentsIn, incidentWords, readAll, going, iconOf, large, incidentShapes, feedRead, incidentMore, incidentName, startOf } from '../src/incidents.ts';
 import { offset, parseRoute, type Route } from '../src/nav/route.ts';
 
 const r = parseRoute(JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'))[13]) as Route;
@@ -35,15 +36,24 @@ test('names: CFA\'s type said as a fire', () => {
 });
 
 test('a fire beside the route is flagged where the route passes it, with CFA\'s words; far ones and the job itself are not', () => {
-  const feed = { fetched: T, items: [fire('a', at(L / 3, 400)), fire('b', at(L * 0.6, -900)), fire('c', at(L * 0.6, -900), { size: 'LARGE' }), fire('d', at(L - 20, 30)), fire('e', at(L / 4, 10))] };
+  const feed = { fetched: T, items: [fire('a', at(L / 3, 400)), fire('b', at(L * 0.6, -900)), fire('c', at(L * 0.6, -2300), { size: 'LARGE' }), fire('d', at(L - 20, 30)), fire('e', at(L / 4, 10))] };
   const got = firesOn(r, feed, T + 60_000);
-  assert.deepEqual(got.map((b) => b.text), ['Grass fire on the road', 'Grass fire 400 m off the road', 'Grass fire 900 m off the road']);
+  assert.deepEqual(got.map((b) => blockText(b, 0).replace(/ in [\d.]+.k?m/, '')), ['Grass fire on the road', 'Grass fire, 400 m off the road', 'Grass fire, 900 m off the road']);
   assert.ok(Math.abs(got[1].at - L / 3) < 30);
-  assert.equal(got[1].say, 'Grass fire 400 metres off the road');
-  assert.match(got[1].detail!, /^CFA: GRASS, Under Control, updated (yesterday, |\d+ [A-Z][a-z]{2}( \d{4})?, )?\d\d:\d\d$/);
+  assert.equal(blockText(got[1], got[1].at), 'Grass fire 400 m off the road here'); // level with it: never "here" on its own
+  assert.equal(blockText(got[1], got[1].at - 800), 'Grass fire in 800 m, 400 m off the road');
+  assert.equal(warn(got.slice(1, 2), got[1].at - 800, 500, new Set()), 'Grass fire in 800 metres, 400 metres off the road.');
+  assert.match(got[1].detail!, /^Under Control, updated (yesterday, |\d+ [A-Z][a-z]{2}( \d{4})?, )?\d\d:\d\d \(CFA\)$/);
   assert.equal(got[1].keep, undefined); // flagged, never kept off by itself
   assert.equal(got[1].off.length, 1);
-  assert.ok(BIG_M > 900);
+});
+
+test('D82: CFA says SMALL of big fires too, so a fire is flagged to 2 km whatever its size, a washaway to 500 m', () => {
+  const p = at(L * 0.6, -900);
+  for (const size of ['SMALL', 'LARGE', '']) assert.equal(firesOn(r, { fetched: T, items: [fire('a', p, { size })] }, T).length, 1, size);
+  assert.equal(firesOn(r, { fetched: T, items: [fire('w', p, { type: 'WASHAWAY', kind: 'washaway' })] }, T).length, 0);
+  assert.equal(incidentWords(fire('a', p), p, T).how, 'under control');
+  assert.equal(incidentWords(fire('a', p, { size: 'LARGE' }), p, T).how, 'under control · large');
 });
 
 test('a feed read too long ago flags nothing', () => {
@@ -77,7 +87,7 @@ test('the relayed feed (browser version) keeps the time the Worker read it', asy
 test('a washaway on the route is flagged like a fire, in CFA\'s words', () => {
   const got = firesOn(r, { fetched: T, items: [fire('w', at(L / 3, 20), { type: 'WASHAWAY', status: 'Responding' })] }, T);
   assert.deepEqual(got.map((b) => [b.text, b.say, b.keep]), [['Washaway on the road', 'Washaway on the road', undefined]]);
-  assert.match(got[0].detail!, /^CFA: WASHAWAY, Responding, /);
+  assert.match(got[0].detail!, /^Responding, updated .* \(CFA\)$/);
 });
 
 test('the incidents map (D21): every incident but Safe and false alarms, each said with its road, distance, direction and time', () => {
@@ -92,7 +102,7 @@ test('the incidents map (D21): every incident but Safe and false alarms, each sa
   const job = { lat: -38.2 + 4200 / 111_320 * Math.cos(Math.PI / 4), lon: 144.5 + 4200 / (111_320 * Math.cos((38.2 * Math.PI) / 180)) * Math.sin(Math.PI / 4) };
   const w = incidentWords(all[0], job, T);
   assert.equal(w.name, 'Grass fire');
-  assert.equal(w.how, 'going · small');
+  assert.equal(w.how, 'going');
   assert.match(w.where, /^Bellarine Hwy, Drysdale, 4\.2 km SW · updated \d\d:\d\d$/);
   assert.equal(incidentWords(all[1], job).name, 'Assist other agency');
   assert.equal(incidentWords(all[2], job).name, 'Other incident');
@@ -138,7 +148,36 @@ test('D22: the map points: each with its image, large ones bigger, going ones on
   // Every image a point can ask for is one the tool made.
   for (const g of ['fire', 'building', 'vehicle', 'medical', 'washaway', 'other']) for (const st of ['going', 'held']) for (const x of ['', '@2x', '@3x']) readFileSync(new URL(`../assets/incident/${g}-${st}${x}.png`, import.meta.url));
   const now = Date.UTC(2026, 11, 25, 3);
-  assert.deepEqual(feedRead({ fetched: now - 2 * 60_000, items: [] }, now), { old: false, text: 'CFA feed · read 2 min ago' });
+  assert.deepEqual(feedRead({ fetched: now - 2 * 60_000, items: [] }, now), { old: false, text: 'CFA · loaded 2 min ago' });
   assert.equal(feedRead({ fetched: now - 40 * 60_000, items: [] }, now).old, true);
-  assert.match(feedRead({ fetched: now - 40 * 60_000, items: [] }, now).text, /^CFA feed · read \d\d:\d\d, 40 min ago\. It may be out of date\.$/);
+  assert.match(feedRead({ fetched: now - 40 * 60_000, items: [] }, now).text, /^CFA · loaded \d\d:\d\d, 40 min ago\. It may be out of date\.$/);
+});
+
+test('an answer without its list is a failed read, not "no incidents" (R5)', async () => {
+  for (const body of [{}, { results: null }, { error: 'busy' }, null]) {
+    const f = (async () => ({ ok: true, json: async () => body })) as unknown as typeof fetch;
+    assert.equal(await fetchIncidents(f, 1000, () => T), null);
+  }
+  const empty = (async () => ({ ok: true, json: async () => ({ results: [] }) })) as unknown as typeof fetch;
+  assert.deepEqual((await fetchIncidents(empty, 1000, () => T))!.items, []);
+});
+
+test('D77: when it started, on the same clock as its update, and how many resources CFA has on it', () => {
+  // 14:37 in Melbourne in summer is 03:37 UTC.
+  const up = Date.UTC(2026, 11, 29, 3, 37);
+  const x = { originDateTime: '29/12/2026 14:10:00', lastUpdateDateTime: '29/12/2026 14:37:00', lastUpdatedDt: up };
+  assert.equal(startOf(x), Date.UTC(2026, 11, 29, 3, 10));
+  assert.equal(startOf({ ...x, originDateTime: '' }), null);
+  assert.equal(startOf({ ...x, lastUpdatedDt: undefined }), null);
+  assert.equal(startOf({ ...x, originDateTime: '2026-12-29 14:10' }), null);
+  const [i] = readAll({ results: [row({ ...x, resourceCount: 17, name: 'GLENELG HWY' })] });
+  assert.equal(i.resources, 17);
+  assert.equal(i.started, Date.UTC(2026, 11, 29, 3, 10));
+  assert.match(incidentMore(i, up), /^Started \d\d:\d\d · 17 resources$/);
+  assert.equal(incidentMore({ ...i, resources: 1, started: undefined }), '1 resource');
+  assert.equal(incidentMore({ ...i, resources: 0, started: undefined }), '0 resources');
+  const [none] = readAll({ results: [row({ resourceCount: 'x' })] });
+  assert.equal(none.resources, undefined);
+  assert.equal(incidentMore(none), '');
+  assert.equal(incidentName(i), 'Grass fire, Glenelg Hwy');
 });

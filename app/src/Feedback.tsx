@@ -40,7 +40,7 @@ export function Feedback({ startOpen = false, onDone }: { startOpen?: boolean; o
       <Text style={ui.name}>Anything else?</Text>
       <TextInput style={[ui.input, s.tall]} value={comment} onChangeText={setComment} multiline accessibilityLabel="Anything else"
         placeholder="What helped, what got in the way" placeholderTextColor={c.quiet} />
-      <Text style={ui.small}>Please leave out names, addresses, phone numbers and page details. Numbers that look like them are taken out.</Text>
+      <Text style={ui.small}>Please leave out names, addresses, phone numbers and anything from a pager message. Numbers that look like them are taken out.</Text>
       <View style={ui.buttons}>
         <Pressable style={ui.btn} onPress={async () => {
           try { const r = await Share.share({ message: feedbackText(a, comment) }); if (r.action !== Share.dismissedAction) { setSent(true); setOpen(false); setA({}); setComment(''); onDone?.(); } } catch { /* nothing shared */ }

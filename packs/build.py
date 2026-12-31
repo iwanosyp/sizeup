@@ -10,8 +10,8 @@ Usage:
 A district pack is a folder of files plus manifest.json:
   basemap.pmtiles    Protomaps basemap cut to the district (500 m margin), to zoom 15
   addresses.sqlite   Vicmap Address, roads and localities for the district plus about 1 km
-  water.sqlite       Vicmap Hydro hydrants, tanks and dams, district plus about 1 km (water_routing.py)
-  routing.tar        Valhalla routing tiles, Vicmap roads and DTP speed zones, district plus about 5 km
+  water.sqlite       Vicmap Hydro hydrants, tanks and dams (larger dams from their outlines, D84), district plus about 20 km (water_routing.py, D116)
+  routing.tar        Valhalla routing tiles, Vicmap roads and DTP speed zones, district plus about 25 km
   roads.sqlite       Vicmap road access (class, sealed, seasonal closures, fords, limits, gates, barriers), district plus about 1 km
   topo.pmtiles       Vicmap Elevation contours (10 and 20 m, and 1 m where there are any) and Vicmap
                      Transport tracks and trails, district plus about 1 km, vector tiles (topo.py)
@@ -136,14 +136,16 @@ def build(district, out, build_name, tool, reuse=False, zones_dir=None, fine=Tru
             os.remove(sqlite)
         subprocess.run([sys.executable, os.path.join(S10, "build_pack.py"), clipped, sqlite], check=True)
 
-    wsql = os.path.join(out, "water.sqlite")
-    if not (reuse and os.path.exists(wsql)):
-        water_routing.water(work, g.buffer(0.01), (x0, y0, x1, y1), wsql)
     rtar = os.path.join(out, "routing.tar")
     if not (reuse and os.path.exists(rtar)):
-        big = water_routing.margin_km(g, 5)
+        big = water_routing.margin_km(g, water_routing.ROUTING_KM)
         bx = big.bounds
         water_routing.routing(work, big, bx, zones_dir or work, rtar)
+    # After routing: an outlined dam's mark goes on its edge nearest a road (D84).
+    wsql = os.path.join(out, "water.sqlite")
+    if not (reuse and os.path.exists(wsql)):
+        far = water_routing.margin_km(g, water_routing.WATER_KM)
+        water_routing.water(work, far, far.bounds, wsql)
     rsql = os.path.join(out, "roads.sqlite")
     if not (reuse and os.path.exists(rsql)):
         water_routing.roads(work, g.buffer(0.01), (x0, y0, x1, y1), rsql)
@@ -203,9 +205,9 @@ def testarea(box, out, zones_dir=None):
     b = tuple(float(v) for v in box.split(","))
     work = os.path.join(out, "work-testarea")
     os.makedirs(work, exist_ok=True)
-    water_routing.water(work, mkbox(*b), b, os.path.join(out, "water.sqlite"))
     big = water_routing.margin_km(mkbox(*b), 5)
     water_routing.routing(work, big, big.bounds, zones_dir or work, os.path.join(out, "routing.tar"))
+    water_routing.water(work, mkbox(*b), b, os.path.join(out, "water.sqlite"))
     water_routing.roads(work, mkbox(*b), b, os.path.join(out, "roads.sqlite"))
     topo.vectors(work, mkbox(*b), b, os.path.join(out, "topo.pmtiles"))
 

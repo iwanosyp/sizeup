@@ -23,7 +23,7 @@ export async function searchPacks(all: Opened[], typed: string, area: string | n
     if (!best || RANK[m.level] > RANK[best.level]) best = o.source ? { ...m, source: o.source } : m;
     if (best.level === 'address') break;
   }
-  return best!;
+  return best ?? { level: 'none', point: null, label: '', how: '', others: [] }; // no maps on the phone (D119)
 }
 
 

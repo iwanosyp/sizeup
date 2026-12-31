@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { offset, parseRoute, type Route } from '../src/nav/route.ts';
-import { ahead, type Block, blocksOn, blockText, onRoute, sameWay, warn } from '../src/nav/way.ts';
+import { ahead, AVOID_MOST, backOn, type Block, blocksOn, blockText, fitAvoid, onRoute, sameWay, warn } from '../src/nav/way.ts';
 import { pickVoice } from '../src/nav/pickVoice.ts';
 import { checkTruck, tooMuch, typical } from '../src/truck.ts';
 import type { Closure, ClosureSnapshot, Road, Spot } from '../src/roads.ts';
@@ -37,6 +37,13 @@ test('a gate, ford and limit on the route are found, in order, with how far', ()
   assert.equal(blockText(got[0], got[0].at - 10), 'Height limit 2.7 m here');
 });
 
+test('a level crossing on the route is a quiet line, never spoken or gone round (D84)', () => {
+  const [x] = blocksOn(r, [], [spot(4, 'level_crossing', at(S))], null, NOW);
+  assert.equal(x.text, 'Level crossing');
+  assert.equal(x.quiet, true);
+  assert.equal(warn([x], x.at - 900, 5000, new Set()), null);
+});
+
 test('things beside the route, a limit trucks fit under, and roads only crossed, are left out', () => {
   assert.deepEqual(blocksOn(r, [road(1, [at(S, 60), at(S, -60)], { feature: 'ford' })], [spot(2, 'gate', at(S, 15)), spot(3, 'bridge', at(S), { height: 5.2 })], null, NOW), []);
 });
@@ -55,6 +62,13 @@ test('closures count when the route runs along them, not when it only passes the
   assert.equal(blocksOn(r, [], [], snap(closure('b', [at(S), at(S, 200)])), NOW).length, 0);
   assert.equal(blocksOn(r, [], [], snap(closure('c', [at(S, 10)])), NOW).length, 1); // a single point beside the road
   assert.equal(blocksOn(r, [], [], snap(closure('d', [at(S)], { status: 'Inactive' })), NOW).length, 0);
+  // D81: planned works say so, and go once their stint has ended.
+  const p = closure('p', [at(S - 100), at(S + 100)], { impact: 'Road closed', planned: true, hours: '20:00 to 05:00', until: NOW.getTime() + 3600_000 });
+  const [w] = blocksOn(r, [], [], snap(p), NOW);
+  assert.equal(w.text, 'Road closed (planned works 20:00 to 05:00)');
+  assert.equal(w.quiet, true);
+  assert.equal(blocksOn(r, [], [], snap({ ...p, bridge: true }), NOW)[0].quiet, undefined);
+  assert.equal(blocksOn(r, [], [], snap({ ...p, until: NOW.getTime() - 1 }), NOW).length, 0);
 });
 
 test('a track closed for the season is said only while it is closed', () => {
@@ -124,4 +138,19 @@ test('go around it: the same way back is no way around, and crossing the road is
   assert.ok(!sameWay(r, line([at(1000, 200), at(1000, -200)]), off), 'straight across');
   assert.ok(sameWay(r, line([at(950), at(1050)]), off), 'along it');
   assert.ok(!sameWay(r, r, [{ lat: 1, lon: 2 }]), 'nothing to go on: never said');
+});
+
+test('past 50 points to keep off, every place keeps some, spread along it, and a way back down one is no way round (X18)', () => {
+  const place = (from: number, n: number) => Array.from({ length: n }, (_, i) => at(from + i * 10));
+  const small = [place(1000, 1), place(2000, 40)];
+  assert.equal(fitAvoid(small).length, 41, 'under the limit: all of them');
+  const places = [place(1000, 1), place(2000, 40), place(3000, 40)], sent = fitAvoid(places);
+  assert.ok(sent.length <= AVOID_MOST && sent.length >= AVOID_MOST - 2, String(sent.length));
+  for (const p of places) assert.ok(p.some((x) => sent.includes(x)), 'none dropped whole');
+  assert.ok(places[1].slice(0, 5).some((x) => sent.includes(x)) && places[1].slice(-5).some((x) => sent.includes(x)), 'both ends');
+  assert.equal(fitAvoid(Array.from({ length: 60 }, (_, i) => place(1000 + i, 1))).length, AVOID_MOST);
+  const elsewhere: Route = { ...r, points: [at(1000, 900), at(3500, 900)], along: [0, 2500] };
+  assert.ok(backOn(elsewhere, r, places), 'the new route goes back down a road kept off before');
+  assert.ok(!backOn(r, r, places), 'it was on it already');
+  assert.ok(!backOn(elsewhere, r, small), 'the router was given every point');
 });

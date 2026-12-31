@@ -19,13 +19,13 @@ export function decodeLine(b: Uint8Array): Pt[] {
   return out;
 }
 
-export const RANK: Record<Level, number> = { address: 5, 'nearby number': 4, 'cross street': 3, road: 2, locality: 1, none: 0 };
+export const RANK: Record<Level, number> = { address: 5, 'nearby number': 4, 'cross street': 3, road: 2, place: 2, locality: 1, none: 0 };
 
 /** One line in the list under the address field. */
 export type Row = {
   key: string;
   /** Only `address` is exact. Everything else needs its point checked. */
-  kind: 'address' | 'check' | 'corner' | 'road' | 'place';
+  kind: 'address' | 'check' | 'corner' | 'road' | 'place' | 'named';
   /** Upper case, as in the data. */
   street: string;
   suburb: string;
@@ -38,7 +38,7 @@ export type Row = {
   match: () => Promise<Match>;
 };
 
-const GROUP: Record<Row['kind'], number> = { address: 0, check: 1, corner: 1, road: 2, place: 2 };
+const GROUP: Record<Row['kind'], number> = { address: 0, check: 1, corner: 1, road: 2, place: 2, named: 1 };
 export const byRow = (a: Row, b: Row) => GROUP[a.kind] - GROUP[b.kind] || a.cost - b.cost || a.far - b.far || Number(a.kind === 'place') - Number(b.kind === 'place') || a.street.localeCompare(b.street) || a.suburb.localeCompare(b.suburb);
 
 /** Most rows made for one search, and the most of them that are estimates or corners. */
@@ -183,13 +183,13 @@ export class AddressPack {
       rows.push(row(r, 'road', h.cost, h.far, q.n1 === null ? null : `no number ${num}`, async () => {
         await this.load([r]);
         const p = roadMiddle(this.idx, r);
-        return { level: p ? 'road' : 'none', point: p, label: label(r), how: q.n1 === null ? 'No number: middle of the road in the locality.' : `Number ${num} not found on this road: middle of the road.`, others: [] };
+        return { level: p ? 'road' : 'none', point: p, label: label(r), how: q.n1 === null ? 'No number: middle of the road in the suburb.' : `Number ${num} not found on this road: middle of the road.`, others: [] };
       }));
     }
     if (q.n1 === null) for (const [loc, { c }] of this.idx.locs) {
       const cost = fitPlace(q.sides[0], placeWords(loc));
       if (cost !== null) rows.push({ key: `place|${loc}`, kind: 'place', street: loc, suburb: '', note: null, cost, far: near ? dist(c, near) : 0,
-        match: async () => ({ level: 'locality', point: c, label: loc, how: 'Centre of the locality.', others: [] }) });
+        match: async () => ({ level: 'locality', point: c, label: loc, how: 'Centre of the suburb.', others: [] }) });
     }
     // A misspelt or wrong-type road only counts when nothing fits as typed.
     const close = rows.some((r) => r.cost < WRONG_TYPE) ? rows.filter((r) => r.cost < WRONG_TYPE) : rows.some((r) => r.cost < TYPO) ? rows.filter((r) => r.cost < TYPO) : rows;
@@ -259,7 +259,7 @@ export class AddressPack {
       if (!best || RANK[m.level] > RANK[best.level]) best = m;
       if (m.level === 'address') break;
     }
-    if (best && page?.assemble && best.point) return { ...best, how: `The page says to assemble here. It is not where the fire is. ${best.how}` };
-    return best ?? { level: 'none', point: null, label: '', how: 'No road or locality recognised.', others: [] };
+    if (best && page?.assemble && best.point) return { ...best, how: `The pager message says to assemble here. It is not where the fire is. ${best.how}` };
+    return best ?? { level: 'none', point: null, label: '', how: 'No road or suburb recognised.', others: [] };
   }
 }

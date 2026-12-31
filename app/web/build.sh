@@ -11,7 +11,7 @@ cp modules/sizeup-routing/web/sizeup-routing.mjs modules/sizeup-routing/web/size
 M=node_modules/maplibre-gl/dist; cp $M/maplibre-gl.mjs $M/maplibre-gl-worker.mjs $M/maplibre-gl-shared.mjs $M/maplibre-gl.css "$OUT/maplibre/"
 cp -r assets/map/fonts assets/map/sprites "$OUT/map/"
 python3 web/home-screen.py "$OUT"
-# The service worker: this build's files, less the test area's map data (copied into storage when used).
+# The service worker: this build's files, less the rough map of the state (copied into storage when used).
 V=$(cd "$OUT" && find . -type f ! -name sw.js | sort | xargs sha256sum | sha256sum | cut -c1-12)
 L=$(cd "$OUT" && find . -type f ! -name sw.js ! -name '*.pmtiles' ! -name '*.sqlite' ! -name '*.tar' | sed 's|^\.||' | sort | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin]))')
 python3 - "$OUT/sw.js" "$V" "$L" <<'P'

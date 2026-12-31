@@ -15,17 +15,29 @@ const HEADERS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-re
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: HEADERS });
-		let key = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, "");
+		let key: string;
+		// A badly formed address, such as "/%", is the asker's mistake, not a fault here.
+		try { key = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, ""); } catch { return new Response("Bad request", { status: 400, headers: HEADERS }); }
 		if (key === "" || key.endsWith("/")) key += "index.html";
-		let obj = await env.APP.get(key);
+		// A map file asked for in part (speed plan step 4): the browser reads the rough state map in
+		// pieces while the whole of it downloads. R2 reads the range itself.
+		const part = request.headers.has("Range") && /\.pmtiles$/.test(key);
+		// A copy the browser already has is answered with 304 and no body (onlyIf reads If-None-Match).
+		let obj: R2Object | R2ObjectBody | null = await env.APP.get(key, part ? { range: request.headers } : { onlyIf: request.headers });
 		// A single-page app: an address that isn't a file gets the page, so a reload never 404s.
 		if (!obj && !/\.[a-z0-9]+$/i.test(key)) { key = "index.html"; obj = await env.APP.get(key); }
 		if (!obj) return new Response("Not found", { status: 404, headers: HEADERS });
+		// A file with a content hash in its name is kept for good. Everything else (the page, the service
+		// worker, the map library, routing, map fonts and icons) is checked each time, so a new version
+		// is never served from an old copy: the ETag makes the check cheap.
+		const fresh = !/[.-][0-9a-f]{32}(@\dx)?\.[a-z0-9]+$/.test(key);
+		const keep = fresh ? "no-cache" : "public, max-age=31536000, immutable";
+		if (!("body" in obj)) return new Response(null, { status: 304, headers: { ...HEADERS, ETag: obj.httpEtag, "Cache-Control": keep } });
 		const ext = key.split(".").pop()!.toLowerCase();
-		// The page and the service worker are checked each time; everything else has a hashed name.
-		const fresh = key === "index.html" || key === "sw.js";
-		return new Response(request.method === "HEAD" ? null : obj.body, { headers: { ...HEADERS,
+		const r = part ? obj.range as { offset?: number; length?: number } | undefined : undefined;
+		const span = r && r.offset !== undefined && r.length !== undefined ? { "Content-Range": `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}` } : null;
+		return new Response(request.method === "HEAD" ? null : obj.body, { status: span ? 206 : 200, headers: { ...HEADERS, ...span, "Accept-Ranges": "bytes",
 			"Content-Type": TYPES[ext] ?? "application/octet-stream",
-			"Cache-Control": fresh ? "no-cache" : "public, max-age=31536000, immutable", ETag: obj.httpEtag } });
+			"Cache-Control": keep, ETag: obj.httpEtag } });
 	},
 };

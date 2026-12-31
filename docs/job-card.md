@@ -1,5 +1,7 @@
 # N16 The job card and one rule for every screen
 
+Changed since by D95 (N28 step 4): This job is gone. Move the pin opens the move map straight away, from the menu or the job map. The job map has one layout, before directions and after Stop: the address, time and Directions in the bar under it, nothing at the top. The coordinates and how the point was found are at the foot of the Job page.
+
 Changed since by D46 (N22): the menu is three bars on the strip, the stack holds only map layers and controls and isn't on the Job page, Finish job is in the menu and Stop directions is beside the time.
 
 Changed since by D33 (N19): the switch is a strip at the bottom, the time and Directions show on the Job page too, its close map is 240 high (was 300) to make room for them, and its bottom left button is the same stack as on the job map.
@@ -52,8 +54,8 @@ Order, top to bottom:
 | Row | Big line | Small line | Opens to |
 |---|---|---|---|
 | Water | ① 40 m by road, 1 min | 3 hydrants within 150 m · tank 220 m, unverified | The three hydrants one line each (distance by road and time, then "Hydrant · 40 m NNE"), the Unverified water switch, one line of source: "Vicmap Hydro, checked Aug 2026. Check a hydrant is there and working before you rely on it." |
-| Roads | High Street, sealed | No closures within 2 km | Access road, closures, washaways and low bridges near the job, with their sources |
-| Wind | ↘ NW 35, gusts 52 | Change 13:47 to SW 40, gusts 66 · 31°C, 22% | The hourly strip, "Area forecast, about 10 km. Wind on the fireground can differ.", Get a new forecast, Fire danger on CFA's site |
+| Roads | High Street, sealed | None reported to DTP within 15 km | Access road, closures, washaways and low bridges near the job, with their sources |
+| Wind | ↘ NW 35 km/h, gusts 52 | Change 13:47 to SW 40, gusts 66 · 31°C, 22% | The hourly strip, "Area forecast, about 10 km. Wind on the fireground can differ.", Get a new forecast, Fire danger on CFA's site |
 | Here before, within 50 m | 3 since Jan 2027 | Structure fire 14 Mar · false alarm 2 Feb · grass fire 9 Jan | Each one with its type, date, time and distance; the caveat (step 3) |
 | Fires nearby now | Grass fire 2.1 km NW | 5 hotspots within 5 km (estimates) | CFA incidents within 5 km, then hotspots with their age and "Not for safety-of-life decisions." |
 
@@ -72,8 +74,8 @@ Not in this step: job type (backlog), tabs, a second map.
 - **The stack stays put on the job map.** On both maps it sits bottom left of the map, just above the bar, so it is already in the same spot; Directions stays in the bar.
 - **Paste the job is not hidden with the keyboard up.** Android shrinks the screen above the keyboard, so the button rides on top of it; hiding it would hide the main thing to do, since the field opens with the keyboard up.
 - **Sources from the address screen** goes back to the address screen, with Back, not "Back to Settings".
-- **Water starts open each time the Job page opens**, not only the first time for a job: simpler, and the page is opened from Drive each time.
-- **On the way** is its own row, first, while directions are running, open, with a magenta bar when something on the route is flagged.
+- **Every row starts closed** (D95, U6), each with an icon, its answer and its source or date, so water and the wind are on the first screen. Water used to start open. The order is: on the way, a warning the job is inside, water, wind, fire danger, roads, other warnings, fires. An icon never stands without its words: no member has been asked to name them yet.
+- **On the way** is its own row, first, while directions are running, closed so water is higher up the page (U1, 30 Dec 2026), with a magenta bar when something on the route is flagged. Its line is the first thing that can stop the truck, with its road; two or more power lines are one count (U2).
 - **Credits stay at the foot of each open row**, not moved to Sources: each item still shows where it is from. The water ones are one line now. Open-Meteo's link stays in Conditions, beside the forecast it credits (its data is CC BY).
 - **Here before is not on the page yet.** It comes with step 3; until then there is no row for it rather than an empty one.
 - **The close map's labels** are the job map's chips (number and distance), placed so they don't cover each other or the pin.

@@ -1,7 +1,7 @@
 // The job map's sums: opening zoom, label sides, and labels at the edge.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DISC, smallMap, ACROSS_M, type Box, arrowAt, boundsOf, dropFor, LABEL_H, labelWidth, metresPer, placeLabels, startZoom, toScreen, viewOf } from '../src/mapView.ts';
+import { apart, DISC, smallMap, ACROSS_M, type Box, arrowAt, boundsOf, dropFor, LABEL_H, labelWidth, metresPer, placeLabels, startZoom, toScreen, viewOf } from '../src/mapView.ts';
 
 const job = { lat: -38.2, lon: 144.6 }, size = { w: 390, h: 560 };
 const at = (east: number, north: number) => ({ lat: job.lat + north / 111195, lon: job.lon + east / (111195 * Math.cos((job.lat * Math.PI) / 180)) });
@@ -124,4 +124,15 @@ test('the small map: the job in the middle, hydrants where they are, numbers cle
   assert.ok(wide.view.zoom < near.view.zoom);
   assert.ok(wide.marks[0]!.at.y >= 0 && wide.marks[0]!.at.y < 104);
   assert.equal(wide.marks[1], null); // 9 km away: not drawn at the edge as if it were close
+});
+
+test('Unverified rings that would sit on each other: the nearest kept, the rest wait for a closer zoom (V8)', () => {
+  const v = { lat: -38.26, lon: 144.53, zoom: 14 }, s = { w: 400, h: 700 };
+  const m = metresPer(v.lat, v.zoom); // metres a pixel
+  const east = (px: number) => ({ lat: v.lat, lon: v.lon + (px * m) / (111_320 * Math.cos((v.lat * Math.PI) / 180)) });
+  const pts = [east(0), east(30), east(200), east(40)];
+  const { kept, others } = apart(pts, v, s);
+  assert.deepEqual(kept, [pts[0], pts[2]]);
+  assert.equal(others, 2);
+  assert.equal(apart(pts, { ...v, zoom: 18 }, s).others, 0); // closer in, all four fit
 });

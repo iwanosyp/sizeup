@@ -1,14 +1,15 @@
 // The browser routing engine (S28): loads, routes, builds a matrix and reports no way as an error.
-//   node check.mjs [routing.tar]     default: the app's built-in test area
-// The test area's tiles are built, not kept in git (packs/README.md): without them this only checks
+//   node check.mjs [routing.tar]     default: District 7's, from tools/test-maps.sh
+// They aren't kept in git: without them this only checks
 // that the engine loads, and says so.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import Module from './sizeup-routing.mjs';
+import { HAVE, mapFile } from '../../../web/testMaps.mjs';
 
-const tar = process.argv[2] ?? new URL('../../../assets/map/routing.tar', import.meta.url).pathname;
+const tar = process.argv[2] ?? (HAVE ? mapFile('routing.tar') : 'test-maps/');
 const m = await Module({ print: () => {}, printErr: () => {} });
-if (!fs.existsSync(tar)) { console.log(`engine loads; no ${tar}, so no route checked`); process.exit(0); }
+if (!process.argv[2] && !HAVE) { console.log(`engine loads; no ${tar}, so no route checked`); process.exit(0); }
 m.FS.mkdir('/t'); m.FS.writeFile('/t/routing.tar', fs.readFileSync(tar));
 const config = JSON.parse(fs.readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
 assert.equal(m.open(JSON.stringify(config)), true);

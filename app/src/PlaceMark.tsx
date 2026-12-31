@@ -2,24 +2,31 @@
 // distance, or when the GPS isn't good enough to mark at the truck. The map moves under a fixed
 // pin; distance and direction from the truck help check the spot, and are left out with no
 // position. The time is when it was seen: when this opened.
+import { PlaceLayer } from './PlaceLayer.tsx';
 import { Camera, Map, type MapRef, Marker, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import { NoMap } from './GetDistrict.tsx';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, type NativeSyntheticEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LABEL, type Mark, type MarkKind } from './deployment.ts';
+import { ActivityIndicator, type NativeSyntheticEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { type Mark, markName, type MarkKind } from './deployment.ts';
 import type { Point } from './location.ts';
-import { MapCredit, Pin, useMapStyle, noMap } from './mapParts.tsx';
+import { MapCredit, Pin, useMapAlong, noMap } from './mapParts.tsx';
 import { fromTruck } from './marks.ts';
 import { MarkGlyph, MarkTag } from './MarkTag.tsx';
 import type { You } from './nav/useDrive.ts';
 import type { Marker as MarkerKind } from './settings.ts';
 import { font, themed } from './theme.ts';
+import { SatelliteLayer } from './Satellite.tsx';
 import { TopoLayer } from './TopoLayer.tsx';
-import { clock } from './time.ts';
+import { clock, when } from './time.ts';
 import { useLook, Warning } from './ui.tsx';
 import { You as YouMark } from './You.tsx';
 
 type Props = {
   kind: MarkKind;
+  /** What the crew called an Other mark. */
+  name?: string;
+  /** When the one it takes the place of was marked, for a kind with only one (Staging, Meeting point). */
+  replaces?: number | null;
   /** Moving a mark that is already there: its name goes in the heading. */
   moving?: boolean;
   start: Point;
@@ -36,15 +43,16 @@ type Props = {
   onCancel: () => void;
 };
 
-export function PlaceMark({ kind, moving = false, start, you, marker, others, why, seen, now, onSave, onCancel }: Props) {
+export function PlaceMark({ kind, name, replaces = null, moving = false, start, you, marker, others, why, seen, now, onSave, onCancel }: Props) {
   const look = useLook();
   const mode = useRef(look.mode).current;
   const { c, ui } = look;
   const s = sheet(look.mode);
   const opened = useRef(start).current;
-  const { style, error, src } = useMapStyle(opened, mode);
   const map = useRef<MapRef>(null);
   const [centre, setCentre] = useState<Point>(opened);
+  const win = useWindowDimensions();
+  const { style, error, src, past } = useMapAlong(opened, centre, mode, { w: win.width, h: win.height });
   const read = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => { const [lon, lat] = e.nativeEvent.center; setCentre({ lat, lon }); };
   const away = fromTruck(you?.point ?? null, centre);
 
@@ -57,17 +65,20 @@ export function PlaceMark({ kind, moving = false, start, you, marker, others, wh
   return (
     <View style={{ flex: 1 }}>
       <View style={s.top}>
-        <Text style={ui.h2} accessibilityRole="header">{moving ? `Move ${LABEL[kind].toLowerCase()}` : LABEL[kind]}</Text>
+        <Text style={ui.h2} accessibilityRole="header">{moving ? `Move ${name ?? markName({ kind }).toLowerCase()}` : markName({ kind, name })}</Text>
         <Text style={ui.small}>Move the map under the pin</Text>
+        {replaces !== null && <Text style={ui.name}>Replaces the one marked {when(replaces, now)}</Text>}
       </View>
       <View style={s.wrap}>
-        {error ? <Text style={s.msg}>The offline map did not load: {error}</Text>
+        {error ? <Text style={s.msg}>{error}</Text>
           : !style ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} />
           : (
             <Map ref={map} style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution={false} touchRotate={false} touchPitch={false} compass={false}
               onRegionIsChanging={read} onRegionDidChange={read}>
               <Camera initialViewState={{ center: [opened.lon, opened.lat], zoom: 15 }} />
               <TopoLayer on style={style} />
+              <SatelliteLayer style={style} />
+              <PlaceLayer />
               {others.map((m) => (
                 <Marker key={m.id} id={`other-${m.id}`} lngLat={[m.point.lon, m.point.lat]} anchor="bottom">
                   <MarkTag m={m} now={now} words={false} chosen={false} onPress={() => {}} />
@@ -82,12 +93,13 @@ export function PlaceMark({ kind, moving = false, start, you, marker, others, wh
             <Pin />
           </View>
         )}
-        {style && <MapCredit style={{ top: 8, bottom: undefined }} />}
+        {style && <MapCredit map={style} style={{ top: 8, bottom: undefined }} />}
         {away && <View style={s.away} accessibilityLiveRegion="polite"><Text style={s.awayText}>{away}</Text></View>}
       </View>
       <View style={s.bar}>
         {why && <Warning>{why}</Warning>}
-        {noMap(src) && <Warning>{noMap(src)}</Warning>}
+        <NoMap src={src} />
+        {past && <Text style={ui.small} accessibilityLiveRegion="polite">{past}</Text>}
         <View style={s.row}>
           <Pressable style={[ui.btn, s.grow]} onPress={onCancel} accessibilityRole="button"><Text style={ui.btnText}>Cancel</Text></Pressable>
           <Pressable style={[ui.btn, s.grow, ui.main]} onPress={save} accessibilityRole="button" accessibilityLabel={`Save. Seen ${clock(seen)}`}>

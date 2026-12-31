@@ -12,7 +12,7 @@ jest.mock('../../modules/sizeup-routing', () => ({}));
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-asset', () => ({}));
 jest.mock('expo-file-system', () => require('./fs.ts'));
-jest.mock('../../src/packStore.ts', () => ({ installed: async () => [], onPacksChanged: () => () => {}, fileOf: () => null }));
+jest.mock('../../src/packStore.ts', () => ({ installed: async () => [], onPacksChanged: () => () => {}, vicRouting: async () => null, fetchRouting: async () => 'Directions for all of Victoria are not on the pack host yet.', fileOf: () => null }));
 
 const job = { lat: -38.2, lon: 144.5 };
 const at = (east: number, north: number) => ({ lat: job.lat + north / 111320, lon: job.lon + east / (111320 * Math.cos((job.lat * Math.PI) / 180)) });
@@ -72,7 +72,7 @@ test('routing not possible: straight line, and the card says so', async () => {
   expect(r.by).toBe('line');
   expect(r.hydrants.map((w) => w.id)).toEqual([1, 2, 3]);
   await render(<Water state={{ result: r, busy: false, problem: null, source: 'test' }} showMapped={false} onDirections={() => {}} />);
-  expect(screen.getByText('Nearest in a straight line')).toBeTruthy();
+  expect(screen.getAllByText(/straight line/).length).toBeTruthy();
   expect(screen.getByText(/Driving distances were not possible here/)).toBeTruthy();
 });
 
@@ -129,8 +129,8 @@ test('hydrants reached by road but no road to a dam: still by road', async () =>
 test('Job page: three hydrants numbered, checked date, directions in Sizeup to one; mapped water only when switched on, and flagged', async () => {
   const r = await findWater(job, WATER, engine({ within: 90, metres: 3000 }), 'x');
   const went: [{ lat: number; lon: number }, string][] = [];
-  const ui = await render(<Water state={{ result: r, busy: false, problem: null, source: 'District 7 pack, 2026-12-24' }} showMapped={false} onDirections={(p, n) => went.push([p, n])} />);
-  expect(screen.getByText('Nearest by road')).toBeTruthy();
+  const ui = await render(<Water state={{ result: r, busy: false, problem: null, source: 'District 7 map, 2026-12-24' }} showMapped={false} onDirections={(p, n) => went.push([p, n])} />);
+  expect(screen.getByText('Nearest')).toBeTruthy();
   // D24: two short lines each, the way there first, then what it is, the straight line and when it was checked.
   expect(screen.getAllByText(/^Hydrant · /)).toHaveLength(3);
   expect(screen.getByText('190 m by road, 1 min')).toBeTruthy();

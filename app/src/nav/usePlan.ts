@@ -1,16 +1,16 @@
-// A route from somewhere other than the phone (D54): the member's station, or a start they chose,
+// A route from somewhere other than the phone (D54): a start the member chose, which can be their station,
 // for when the phone gives no position. Only to look at, with its time and distance: nothing is
 // spoken and no truck is drawn. Directions take over as soon as there is a position.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Point } from '../location.ts';
 import type { Route } from './route.ts';
 import { findRoute } from './routing.ts';
-import { sameWay } from './way.ts';
+import { backOn, fitAvoid, sameWay } from './way.ts';
 
-/** station: from Settings. Otherwise chosen for this job. */
+/** Chosen for this job. station: it is the one in Settings. */
 export type Start = { name: string; point: Point; station: boolean };
 export type Plan = { from: Start; to: Point; /** Null when there is no way from there on the maps on this phone. */ route: Route | null };
-type Live = { plan: Plan | null; avoid: Point[]; busy: boolean };
+type Live = { plan: Plan | null; avoid: Point[][]; busy: boolean };
 
 export function usePlan(from: Start | null, to: Point | null) {
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -34,10 +34,10 @@ export function usePlan(from: Start | null, to: Point | null) {
     const l = live.current, p = l.plan;
     if (!p?.route || l.busy) return null;
     l.busy = true;
-    const avoid = [...l.avoid, ...off].slice(-50), route = await findRoute(p.from.point, p.to, 'the job', null, avoid);
+    const avoid = [...l.avoid, off], route = await findRoute(p.from.point, p.to, 'the job', null, fitAvoid(avoid));
     l.busy = false;
     if (live.current !== l) return null;
-    if (!route || sameWay(p.route, route, off)) return false;
+    if (!route || sameWay(p.route, route, off) || backOn(p.route, route, avoid)) return false;
     l.avoid = avoid; l.plan = { ...p, route };
     setPlan(l.plan);
     return true;

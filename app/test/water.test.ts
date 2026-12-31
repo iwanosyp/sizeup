@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearing, boxAround, byRoad, describe, dist, metresBetween, metresTo, nearest, type Ranked, roadOf, TIME_FACTOR, verifiedText, type WaterPoint, withRoads } from '../src/water.ts';
+import { areaWords, bearing, boxAround, byRoad, describe, dist, metresBetween, metresTo, nearest, type Ranked, roadOf, TIME_FACTOR, verifiedText, type WaterPoint, withRoads } from '../src/water.ts';
 
 const job = { lat: -38.2, lon: 144.5 };
 const at = (east: number, north: number) => ({ lat: job.lat + north / 111320, lon: job.lon + east / (111320 * Math.cos((job.lat * Math.PI) / 180)) });
@@ -23,7 +23,7 @@ test('nearest in a straight line first', () => {
   assert.equal(r[0].road, null);
 });
 
-test('routing answers put on the right points, times x1.15, unreachable last', () => {
+test('routing answers put on the right points, times x1.25, unreachable last', () => {
   const c = nearest(job, [hyd(1, 100, 0), hyd(2, 200, 0), hyd(3, 300, 0)], 3);
   // Valhalla 3.9 nests rows; 1 (nearest in a line) is across a creek: 2.4 km by road.
   const answer = JSON.stringify({ sources_to_targets: [[
@@ -57,4 +57,12 @@ test('one distance everywhere: by road unless that is shorter than the straight 
   // Real drive times at one corner: 80 m came before 50 m, by a second or two.
   assert.deepEqual(byRoad([w(2, 60, 80, 11), w(3, 30, 50, 14), w(4, 100, 300, 31)]).map((x) => x.id), [3, 2, 4]);
   assert.deepEqual(byRoad([w(5, 100, 900, 60), w(6, 800, 1000, 45)]).map((x) => x.id), [6, 5], 'a real difference in time still decides');
+});
+
+test('an outlined dam says its mapped area, a point dam says nothing (D84)', () => {
+  const d: WaterPoint = { id: 1, kind: 'dam', lat: -38.2, lon: 144.5, verified: null, substance: null };
+  assert.equal(areaWords(d), null);
+  assert.equal(areaWords({ ...d, area: 6040 }), 'mapped area about 6,000 m²');
+  assert.equal(areaWords({ ...d, area: 51453, name: 'BLUE LAKE' }), 'Blue Lake, mapped area about 5.1 ha');
+  assert.equal(areaWords({ ...d, area: 40 }), 'mapped area about 100 m²');
 });

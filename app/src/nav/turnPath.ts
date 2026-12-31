@@ -10,8 +10,13 @@ const LEFT = {
 const UP = 'M24 42 V8 M13 19 L24 7 L35 19';
 /** Driving on the left, a U-turn goes round to the right. */
 const U = 'M13 42 V18 Q13 7 23 7 Q33 7 33 18 V32 M43 23 L33 33 L23 23';
-/** In at the bottom, clockwise. */
-const ROUND = 'M24 45 V36 A12 12 0 1 1 36 24 M28 17 L36 25 L44 17';
+/** In at the bottom, the ring, and out the way the route leaves it (D114): bend is degrees clockwise from straight on. */
+function round(bend: number): string {
+  // Kept off the way in, so a turn right back still shows its arrow.
+  const a = (Math.max(-140, Math.min(140, bend)) * Math.PI) / 180, n = (v: number) => Math.round(v * 10) / 10;
+  const at = (r: number, side = 0) => `${n(24 + r * Math.sin(a) + side * Math.cos(a))} ${n(24 - r * Math.cos(a) + side * Math.sin(a))}`;
+  return `M24 45 V33 A9 9 0 1 1 24 15 A9 9 0 1 1 24 33 M${at(9)} L${at(21)} M${at(14, -7)} L${at(21)} L${at(14, 7)}`;
+}
 
 /** The same lines, left for right. Knows M, L, Q (pairs), H and V. */
 export function mirror(d: string): string {
@@ -21,14 +26,14 @@ export function mirror(d: string): string {
   }).trim();
 }
 
-export function turnPath(turn: Exclude<Turn, 'arrive'>): string {
+export function turnPath(turn: Exclude<Turn, 'arrive'>, bend = 0): string {
   switch (turn) {
     case 'left': case 'slight left': case 'sharp left': return LEFT[turn];
     case 'right': return mirror(LEFT.left);
     case 'slight right': return mirror(LEFT['slight left']);
     case 'sharp right': return mirror(LEFT['sharp left']);
     case 'u-turn': return U;
-    case 'roundabout': return ROUND;
+    case 'roundabout': return round(bend);
     case 'straight': return UP;
   }
 }

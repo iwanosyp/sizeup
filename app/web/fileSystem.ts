@@ -22,9 +22,12 @@ export async function openFiles(): Promise<void> {
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   });
-  const keys = (await req(store('readonly').getAllKeys())) as string[];
-  const blobs = (await req(store('readonly').getAll())) as Blob[];
-  keys.forEach((k, i) => sizes.set(k, blobs[i].size));
+  // Names and sizes in one read, so a write landing between two reads can't put them out of step.
+  await new Promise<void>((ok, no) => {
+    const r = store('readonly').openCursor();
+    r.onsuccess = () => { const c = r.result; if (!c) { ok(); return; } sizes.set(String(c.key), (c.value as Blob | undefined)?.size ?? 0); c.continue(); };
+    r.onerror = () => no(r.error);
+  });
   // Ask the browser not to clear the maps when space runs low (S28, flight mode question).
   try { await navigator.storage?.persist?.(); } catch { /* not offered */ }
 }
@@ -70,15 +73,28 @@ export class File {
   get exists() { return this.remote || sizes.has(this.key); }
   /** Size in bytes; a file on the web has none until it is copied in. */
   get size(): number { return this.remote ? remote[this.uri] ?? -1 : sizes.get(this.key) ?? 0; }
-  async blob(): Promise<Blob> {
-    if (this.remote) { const r = await fetch(this.uri); if (!r.ok) throw new Error(`${this.uri}: ${r.status}`); const b = await r.blob(); sawRemote(this.uri, b.size); return b; }
+  /** onProgress: for a web address, how much of it has come (speed plan step 5: the address file says how far along it is). */
+  async blob(onProgress?: (done: number, total: number) => void): Promise<Blob> {
+    if (this.remote) {
+      const r = await fetch(this.uri);
+      if (!r.ok) throw new Error(`${this.uri}: ${r.status}`);
+      let b: Blob;
+      if (onProgress && r.body) {
+        const total = Number(r.headers.get('Content-Length')) || 0, reader = r.body.getReader(), parts: Uint8Array[] = [];
+        let n = 0;
+        for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onProgress(n, total); }
+        b = new Blob(parts as BlobPart[]);
+      } else b = await r.blob();
+      sawRemote(this.uri, b.size);
+      return b;
+    }
     const b = await blobOf(this.uri); if (!b) throw new Error(`No file ${this.uri}`); return b;
   }
   async text() { return (await this.blob()).text(); }
   async bytes() { return new Uint8Array(await (await this.blob()).arrayBuffer()); }
   async write(content: string | Uint8Array) { await put(this.key, new Blob([content as BlobPart])); }
   delete() { void drop(this.key); }
-  async copy(to: File | Directory) { const dest = to instanceof Directory ? new File(to, this.name) : to; await put(keyOf(dest.uri), await this.blob()); }
+  async copy(to: File | Directory, onProgress?: (done: number, total: number) => void) { const dest = to instanceof Directory ? new File(to, this.name) : to; await put(keyOf(dest.uri), await this.blob(onProgress)); }
   moveSync(to: File | Directory) {
     const dest = to instanceof Directory ? new File(to, this.name) : to, from = this.key, k = keyOf(dest.uri);
     sizes.set(k, sizes.get(from) ?? 0); sizes.delete(from);

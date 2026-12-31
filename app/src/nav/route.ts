@@ -11,6 +11,8 @@ export type Step = {
   street: string;
   /** Roundabouts: which exit, counting from where you come in. */
   exit?: number;
+  /** Roundabouts: the way out against the way in, degrees clockwise from straight on: -90 is out to the left. */
+  bend?: number;
   /** Which side the job is on, when arriving. */
   side?: 'left' | 'right';
   /** Arriving: what is there, when it isn't the job ("the hydrant"). */
@@ -36,6 +38,7 @@ export type Route = {
 
 /** Two turns this close are spoken together. */
 export const JOIN_M = 80;
+const BEND_M = 30;
 /** A job this far from the end of the route is off the road. */
 export const OFF_ROAD_M = 60;
 
@@ -87,6 +90,14 @@ export function parseRoute(raw: unknown, job?: Point, to?: string): Route | stri
     t += m.time * TIME_FACTOR;
   }
 
+  // How far round it goes: the road's direction over the last 30 m before the roundabout, and the first 30 m after.
+  const bend = (i: number, o: number) => {
+    let a = i, b = o;
+    while (a > 0 && along[i] - along[a] < BEND_M) a--;
+    while (b < points.length - 1 && along[b] - along[o] < BEND_M) b++;
+    const way = (p: Point, q: Point) => { const [x, y] = offset(p, q); return (Math.atan2(x, y) * 180) / Math.PI; };
+    return a === i || b === o ? 0 : Math.round((((way(points[o], points[b]) - way(points[a], points[i])) % 360) + 540) % 360 - 180);
+  };
   const name = (m?: Manoeuvre) => (m?.begin_street_names ?? m?.street_names)?.[0] ?? '';
   let depart = ms[0].instruction.replace(/\.$/, '');
   const steps: Step[] = [];
@@ -97,7 +108,7 @@ export function parseRoute(raw: unknown, job?: Point, to?: string): Route | stri
       depart = `Cross the median and turn ${m.type === 12 ? 'right' : 'left'} into ${name(m) || 'the road'}`;
     } else if (m.type === 26) {
       const out = ms[i + 1]?.type === 27 ? ms[i + 1] : undefined;
-      steps.push({ turn: 'roundabout', street: name(out) || name(m), exit: m.roundabout_exit_count ?? 1, at });
+      steps.push({ turn: 'roundabout', street: name(out) || name(m), exit: m.roundabout_exit_count ?? 1, bend: bend(m.begin_shape_index, out?.begin_shape_index ?? m.end_shape_index), at });
     } else if (m.type >= 4 && m.type <= 6) {
       const off = job ? metresBetween(points[points.length - 1], job) : 0;
       steps.push({ turn: 'arrive', street: '', ...(to && { to }), ...(off > OFF_ROAD_M && { off }), side: m.type === 5 ? 'right' : m.type === 6 ? 'left' : undefined, at });

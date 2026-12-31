@@ -1,7 +1,7 @@
 // Sizeup in the browser, offline (S28): every file of the app is kept on the phone when this
 // version is installed, and served from there first. VERSION and FILES are filled in by build.sh.
-// The test area's map files are not in this list: the app copies them into its own storage
-// the first time it uses them, as it does on the phone.
+// The rough map of the state is not in this list: the app copies it into its own storage the first
+// time it uses it, as it does on the phone.
 const VERSION = '__VERSION__';
 const FILES = __FILES__;
 const CACHE = `sizeup-${VERSION}`;

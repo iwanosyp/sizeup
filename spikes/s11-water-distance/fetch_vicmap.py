@@ -24,15 +24,15 @@ def fetch(bbox, layer="tr_road", where=None):
         base += f"&bbox={y0},{x0},{y1},{x1},urn:ogc:def:crs:EPSG::4326"
     out, start = [], 0
     while True:
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 with urllib.request.urlopen(f"{base}&startIndex={start}", timeout=300) as r:
                     page = json.load(r)["features"]
                 break
             except Exception:  # noqa: BLE001 (spike: the server times out now and then)
-                if attempt == 2:
+                if attempt == 4:
                     raise
-                time.sleep(10)
+                time.sleep(10 * 2 ** attempt)
         out += page
         print(f"{layer}: {len(out)}", flush=True)
         if len(page) < 5000:

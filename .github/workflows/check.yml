@@ -1,5 +1,6 @@
-# The same check as `node scripts/check.mjs`, on every push to main that changes more than docs, and by hand.
-# Branches are checked in the working session (scripts/session-check.mjs), to stay within GitHub's free allowance.
+# The same check as `node scripts/check.mjs`. It runs in the public repository only, where GitHub's runners are
+# free: on every push there that changes more than docs, and by hand (D122). In the private repository it is off,
+# and the working session runs the check instead.
 # Made-up data only: no secrets, no live service, no pack downloads.
 # Actions are pinned to a commit, with the version after it.
 name: Check
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   check:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

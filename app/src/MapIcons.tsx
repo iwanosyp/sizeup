@@ -2,7 +2,7 @@
 // VicEmergency's (G3). An incident is a rounded tile, orange for a fire and grey for anything
 // else, filled while going and outlined once under control or contained, bigger when large.
 // Unverified tanks and dams have their own glyphs inside the dashed ring (D8). One file, so the
-// maps, the lists and the key in Sources all draw the same thing.
+// maps, the lists and the page What the icons mean all draw the same thing.
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { GLYPHS, TILE, TILE_LARGE, tileColours } from './iconPaths.ts';
 import { going, type Incident, type IncidentIcon, iconOf, large } from './incidents.ts';

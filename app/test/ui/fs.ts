@@ -7,6 +7,8 @@ export const dirs = new Set<string>(['file:///doc']);
 /** url to bytes, or a function that can fail. */
 export const server = new Map<string, Buffer | (() => Buffer)>();
 export const fetched: string[] = [];
+/** While set, downloads wait on it: for a test to look while one is running. */
+export const gate: { hold: Promise<void> | null } = { hold: null };
 
 const join = (parts: (string | { uri: string })[]) =>
   'file://' + parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/').replace(/^file:\/\//, '').replace(/\/+/g, '/').replace(/\/$/, '');
@@ -40,6 +42,7 @@ export class File {
   get size() { return disk.get(this.uri)?.length ?? 0; }
   async text() { return disk.get(this.uri)!.toString('utf8'); }
   async write(t: string) { disk.set(this.uri, Buffer.from(t)); }
+  writeSync(t: string) { disk.set(this.uri, Buffer.from(t)); }
   delete() { disk.delete(this.uri); }
   moveSync(to: File) { disk.set(to.uri, disk.get(this.uri)!); disk.delete(this.uri); this.uri = to.uri; }
   async copy(to: File) { disk.set(to.uri, disk.get(this.uri)!); }
@@ -55,6 +58,7 @@ export class File {
         const half = Math.floor(b.length / 2);
         opts.onProgress?.({ bytesWritten: half, totalBytes: b.length });
         await new Promise((r) => setTimeout(r, 0));
+        if (gate.hold) await gate.hold;
         if (opts.signal?.aborted) throw new Error('aborted');
         disk.set(dest.uri, b);
         opts.onProgress?.({ bytesWritten: b.length, totalBytes: b.length });
@@ -66,6 +70,6 @@ export class File {
 
 export const Paths = { document: new Directory('file:///doc') };
 
-export function reset() { disk.clear(); dirs.clear(); dirs.add('file:///doc'); server.clear(); fetched.length = 0; labels.length = 0; }
+export function reset() { require('../../src/packStore.ts').forgetPacks?.(); gate.hold = null; disk.clear(); dirs.clear(); dirs.add('file:///doc'); server.clear(); fetched.length = 0; labels.length = 0; }
 
 export const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');

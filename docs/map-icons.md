@@ -43,7 +43,7 @@ Six icons, all drawn for Sizeup. None is CFA's or VicEmergency's (G3).
 ## 2. Incidents on the job map and the directions map
 
 - Incidents within the map's view show with the same icons, drawn under the pin, hydrants and labels and over the roads. Off-screen ones aren't shown or pointed to.
-- Tapping one shows the same strip a hydrant does, with the incidents map's row words: "**Grass fire**, going · small" then "Bellarine Hwy, Drysdale, 2.0 km SW · updated 07:29", and "CFA feed · read 2 min ago".
+- Tapping one shows the same strip a hydrant does, with the incidents map's row words: "**Grass fire**, going" then "Bellarine Hwy, Drysdale, 2.0 km SW · updated 07:29", and "CFA feed · read 2 min ago".
 - On the way, fires near the route are flagged as they are now (D19). The icons don't add any flags or words.
 - **The feed is read while a job is open**, every 2 minutes, not only while directions run or the incidents map is open. This is a new reason for data to leave the phone, and Alex said yes (D22). What leaves is the same single request for the whole state. Nothing about the job, the truck or where the phone is is sent. What leaves this phone and Sources say so.
 - No signal: the last read stays on the map with its time in the strip. Never read: no icons, and nothing says so on the map (the incidents map does).

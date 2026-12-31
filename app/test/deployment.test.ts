@@ -2,10 +2,7 @@
 // Made-up places only; nothing from a page (G5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  addMark, ageOf, clearWater, leaveOutMarked, leftOpen, leftOutLine, markWater, moveMark,
-  readDeployment, removeMark, start, waterNote, writeDeployment, type Deployment,
-} from '../src/deployment.ts';
+import { addMark, ageOf, clearWater, leaveOutMarked, leftOpen, leftOutLine, markWater, moveMark, readDeployment, removeMark, start, waterNote, writeDeployment, type Deployment, addNote, deleteNote, editNote, fadeOf, noteMark, lastActivity } from '../src/deployment.ts';
 import { deploymentStore, FELL_BACK, FILE, PREV, TMP, type Disk } from '../src/deploymentStore.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 2, 0); // 1 pm, 10 Jan 2027, Melbourne
@@ -168,13 +165,17 @@ test('the file holds only what the plan lists', () => {
   const one = markWater(addMark(start(T0), 'front', A, T0, 'truck').after, { id: 7, kind: 'hydrant', point: B }, 'empty', T0).after;
   const d = markWater(moveMark(one, one.marks[0].id, C, T0 + MIN)!.after, { id: 7, kind: 'hydrant', point: B }, 'cant-use', T0 + MIN).after;
   const kept = JSON.parse(writeDeployment(d));
-  assert.deepEqual(Object.keys(kept).sort(), ['gone', 'marks', 'started', 'v', 'water']);
+  assert.deepEqual(Object.keys(kept).sort(), ['gone', 'marks', 'notes', 'started', 'v', 'water']);
   assert.deepEqual(Object.keys(kept.marks[0]).sort(), ['at', 'how', 'id', 'kind', 'point']);
   assert.deepEqual(Object.keys(kept.water[0]).sort(), ['at', 'id', 'kind', 'point', 'state']);
   assert.deepEqual(kept.gone.map((g: object) => Object.keys(g).sort()), [['at', 'was', 'what', 'why'], ['at', 'was', 'what', 'why']]);
+  // With what the crew typed (N30): the name and note on a mark, and general notes.
+  const typed = JSON.parse(writeDeployment(addNote(noteMark(addMark(start(T0), 'other', A, T0, 'placed', 'Tree down').after, `m${T0.toString(36)}`, 'x')!.after, 'y', T0)!.after));
+  assert.deepEqual(Object.keys(typed.marks[0]).sort(), ['at', 'how', 'id', 'kind', 'name', 'note', 'point']);
+  assert.deepEqual(Object.keys(typed.notes[0]).sort(), ['at', 'id', 'text']);
   // Anything else in a file is dropped on reading.
   const extra = JSON.parse(writeDeployment(d));
-  extra.page = 'made-up page text'; extra.marks[0].note = 'x'; extra.gone[0].note = 'x'; extra.gone[0].was.note = 'x'; extra.gone[1].was.note = 'x';
+  extra.page = 'made-up page text'; extra.marks[0].words = 'x'; extra.gone[0].note = 'x'; extra.gone[0].was.words = 'x'; extra.gone[1].was.note = 'x';
   assert.deepEqual(readDeployment(JSON.stringify(extra)), d);
 });
 
@@ -312,4 +313,66 @@ test('after 24 hours with nothing marked it asks, and never ends by itself', () 
   d = addMark(d, 'fill', A, T0 + 20 * 60 * MIN, 'truck').after;
   assert.equal(leftOpen(d, T0 + 24 * 60 * MIN), false);
   assert.equal(leftOpen(d, T0 - 60 * MIN), false, 'a clock gone backwards does not ask');
+  const e = start(T0), kept = T0 + 25 * 60 * MIN;
+  assert.equal(leftOpen(e, kept + 23 * 60 * MIN, kept), false, 'not again within a day of the answer');
+  assert.equal(leftOpen(e, kept + 24 * 60 * MIN, kept), true, 'again a day after it');
+});
+
+test('N30: a version 2 file opens with its marks and history, and no notes', () => {
+  const m = `{"id":"mabc","kind":"staging","point":{"lat":-37.5,"lon":144.6},"at":${T0},"how":"truck"}`;
+  const d = readDeployment(`{"v":2,"started":${T0},"marks":[${m}],"water":[],"gone":[{"what":"mark","was":${m},"why":"moved","at":${T0 + MIN}}]}`)!;
+  assert.deepEqual([d.v, d.marks.length, d.gone.length, d.notes], [3, 1, 1, []]);
+  assert.deepEqual(readDeployment(writeDeployment(d)), d);
+});
+
+test('N30: names and notes come back from the file; a file with half of one is refused', () => {
+  let d = addMark(start(T0), 'other', A, T0, 'placed', 'Tree down').after;
+  d = noteMark(d, d.marks[0].id, ' One lane open ')!.after;
+  d = addNote(d, 'Sector is on channel 62.', T0 + MIN)!.after;
+  assert.deepEqual(readDeployment(writeDeployment(d)), d);
+  assert.deepEqual([d.marks[0].note, d.marks[0].at], ['One lane open', T0], 'a note never makes the mark look newer');
+  const text = writeDeployment(d);
+  assert.equal(readDeployment(text.replace('"name":"Tree down",', '')), null);
+  assert.equal(readDeployment(text.replace('"text":"Sector is on channel 62."', '"text":7')), null);
+});
+
+test('N30: general notes are added, edited and deleted for good; an empty one is never kept', () => {
+  assert.equal(addNote(start(T0), '   ', T0), null);
+  let d = addNote(addNote(start(T0), 'Fuel at the depot', T0)!.after, 'Crew change 19:00', T0)!.after;
+  const [a, b] = d.notes;
+  assert.notEqual(a.id, b.id);
+  assert.equal(editNote(d, a.id, ' '), null);
+  d = editNote(d, a.id, 'Fuel until 21:00', )!.after;
+  assert.deepEqual(d.notes[0], { id: a.id, at: T0, text: 'Fuel until 21:00' });
+  d = deleteNote(d, a.id)!.after;
+  assert.deepEqual(d.notes, [b]);
+  assert.doesNotMatch(writeDeployment(d), /Fuel/);
+  assert.equal(lastActivity(addNote(d, 'x', T0 + 9 * MIN)!.after), T0 + 9 * MIN);
+});
+
+test('N30: a mark keeps its name and note when moved, and a note taken off is not left on the old spot', () => {
+  let d = addMark(start(T0), 'other', A, T0, 'placed', 'Tree down').after;
+  const id = d.marks[0].id;
+  d = moveMark(noteMark(d, id, 'Ask for the owner')!.after, id, B, T0 + MIN)!.after;
+  assert.deepEqual([d.marks[0].name, d.marks[0].note], ['Tree down', 'Ask for the owner']);
+  assert.doesNotMatch(writeDeployment(noteMark(d, id, '')!.after), /owner/);
+});
+
+test('N30: one Meeting point, like Staging: a new one replaces the old', () => {
+  const c = addMark(addMark(start(T0), 'meet', A, T0, 'placed').after, 'meet', B, T0 + MIN, 'placed');
+  assert.deepEqual(c.after.marks.map((m) => m.point), [B]);
+  assert.equal(c.after.gone[0].why, 'replaced');
+  assert.equal(c.before.marks.length, 1);
+});
+
+test('N30: a mark fades a third of the way to old, fire marks sooner', () => {
+  const at = (kind: 'gate' | 'front', m: number) => fadeOf({ kind, at: T0 }, T0 + m * MIN);
+  assert.deepEqual([at('gate', 0), at('gate', 19), at('gate', 20), at('gate', 59), at('gate', 60)], ['recent', 'recent', 'fading', 'fading', 'old']);
+  assert.deepEqual([at('front', 3), at('front', 4), at('front', 10)], ['recent', 'fading', 'old']);
+  assert.equal(fadeOf({ kind: 'gate', at: T0 }, T0 - 30 * MIN), 'old', 'with the clock behind, never recent');
+});
+
+test('taking a mark off counts as something done, so it does not ask if the deployment is still going (X23)', () => {
+  const d = addMark(start(T0), 'fill', A, T0 + MIN, 'truck').after;
+  assert.equal(lastActivity(removeMark(d, d.marks[0].id, T0 + 23 * 60 * MIN)!.after), T0 + 23 * 60 * MIN);
 });

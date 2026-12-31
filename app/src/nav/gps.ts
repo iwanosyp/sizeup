@@ -19,10 +19,17 @@ const toFix = (l: Location.LocationObject): Fix => ({
   speed: known(l.coords.speed), heading: known(l.coords.heading),
 });
 
+/** The last fix from any watch, kept in memory only, so the next map starts from it. */
+let last: Fix | null = null;
+/** A fix seen by any map in the last maxAge ms, if there is one: a job opened from a deployment starts from the truck. */
+export const recentFix = (maxAge = 120_000, now = Date.now()): Fix | null => (last && now - last.t <= maxAge ? last : null);
+/** For tests. */
+export const keepFix = (f: Fix | null) => { last = f; };
+
 /** `failed`: the phone or browser stopped giving positions, because location was turned off, say. */
 export async function watch(on: (f: Fix) => void, failed: () => void): Promise<() => void> {
   const sub = await Location.watchPositionAsync(
-    { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (l) => on(toFix(l)), failed);
+    { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (l) => { const f = toFix(l); last = f; on(f); }, failed);
   return () => sub.remove();
 }
 

@@ -13,10 +13,14 @@ const WFS = 'https://hotspots.dea.ga.gov.au/geoserver/wfs?service=WFS&version=2.
 const BOX = 'latitude BETWEEN -39.3 AND -33.8 AND longitude BETWEEN 140.8 AND 150.1';
 /** Hours of hotspots kept, and at most how many. */
 export const HOURS = 12, MOST = 5000;
-export const LIST_URL = `${WFS}&count=${MOST}&propertyName=latitude,longitude,satellite,start_dt,accuracy&CQL_FILTER=${encodeURIComponent(`hours_since_hotspot < ${HOURS} AND ${BOX}`)}`;
+export const LIST_URL = `${WFS}&count=${MOST}&propertyName=latitude,longitude,satellite,sensor,product,start_dt,accuracy&CQL_FILTER=${encodeURIComponent(`hours_since_hotspot < ${HOURS} AND ${BOX}`)}`;
 export const NEWEST_URL = `${WFS}&count=1&propertyName=load_dt&sortBy=load_dt+D`;
 
-export type Hotspot = { lat: number; lon: number; satellite: string; /** When the satellite saw it, ms. */ seen: number; /** "± 2km", as DEA gives it. */ accuracy: string };
+export type Hotspot = {
+  lat: number; lon: number; satellite: string; /** When the satellite saw it, ms. */ seen: number; /** "± 2km", as DEA gives it. */ accuracy: string;
+  /** "VIIRS", "MODIS", "AHI"; and DEA's product, such as "AFIMG" or "AFMOD". Empty if not given. */
+  sensor?: string; product?: string;
+};
 export type HotspotFeed = {
   items: Hotspot[]; fetched: number;
   /** When the feed last loaded anything, anywhere in Australia, ms, or null if unknown. */
@@ -39,9 +43,37 @@ export function readHotspots(json: unknown, now: number): Hotspot[] {
     const p = f?.properties ?? {}, lat = Number(p.latitude), lon = Number(p.longitude), seen = Date.parse(String(p.start_dt));
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || !Number.isFinite(seen)) continue;
     if (now - seen > HOURS * 3600_000) continue;
-    out.push({ lat, lon, satellite: String(p.satellite ?? '').trim(), seen, accuracy: String(p.accuracy ?? '').trim() });
+    out.push({ lat, lon, satellite: String(p.satellite ?? '').trim(), seen, accuracy: String(p.accuracy ?? '').trim(), sensor: String(p.sensor ?? '').trim(), product: String(p.product ?? '').trim() });
   }
-  return out;
+  return oneEach(out);
+}
+
+/**
+ * The pixel the satellite saw, across, in metres (F45, `docs/mockups/f45-hotspots.html` (not in the public copy)): from the
+ * product where DEA's accuracy field would mislead (VIIRS AFMOD is the 750 m M band, still
+ * labelled ± 0.375 km), else the accuracy field (VIIRS 375 m, MODIS 1 km, Himawari 2 km).
+ * Null when neither says.
+ */
+export function pixelM(h: Hotspot): number | null {
+  if (/VIIRS/i.test(h.sensor ?? '') && /AFMOD/i.test(h.product ?? '')) return 750;
+  const km = Number(/([\d.]+)\s*km/i.exec(h.accuracy)?.[1]);
+  return Number.isFinite(km) && km > 0 ? km * 1000 : null;
+}
+
+/** The same pass often comes twice, from NASA's processing and from Landgate's: this close in time, from one sensor on one satellite, with the centres inside each other's pixel, it is one. */
+export const SAME_PASS_MS = 10 * 60_000;
+
+/** One per sensor, pass and place, so the map doesn't show more heat than was seen. The sharper pixel is kept. */
+export function oneEach(items: Hotspot[]): Hotspot[] {
+  const keep: Hotspot[] = [];
+  const sharp = [...items].sort((a, b) => (pixelM(a) ?? 1e9) - (pixelM(b) ?? 1e9));
+  for (const h of sharp) {
+    const w = pixelM(h);
+    const dup = w !== null && keep.some((k) => k.satellite === h.satellite && (k.sensor ?? '') === (h.sensor ?? '') && Math.abs(k.seen - h.seen) <= SAME_PASS_MS
+      && metresBetween(k, h) < Math.max(w, pixelM(k) ?? 0) / 2);
+    if (!dup) keep.push(h);
+  }
+  return items.filter((h) => keep.includes(h)); // in the feed's own order
 }
 
 /** Both requests; null when the list can't be read. */
@@ -96,6 +128,23 @@ export function hotspotShapes(f: HotspotFeed | null, now: number) {
   })) };
 }
 
+/** For the maps close in: each hotspot as the square of ground its pixel covered (F45), biggest first so the sharper ones are drawn on top, newest last. */
+export function hotspotSquares(f: HotspotFeed | null, now: number) {
+  const items = feedState(f, now) === 'ok' ? f!.items : [];
+  const rows = items.map((h, i) => ({ h, i, w: pixelM(h) })).filter((x): x is { h: Hotspot; i: number; w: number } => x.w !== null)
+    .sort((a, b) => b.w - a.w || a.h.seen - b.h.seen);
+  return { type: 'FeatureCollection' as const, features: rows.map(({ h, i, w }) => {
+    const n = (w / 2) / 111_320, e = n / Math.cos((h.lat * Math.PI) / 180);
+    const ring = [[h.lon - e, h.lat - n], [h.lon + e, h.lat - n], [h.lon + e, h.lat + n], [h.lon - e, h.lat + n], [h.lon - e, h.lat - n]];
+    return { type: 'Feature' as const, id: i, geometry: { type: 'Polygon' as const, coordinates: [ring] }, properties: { old: now - h.seen > NEW_MS, i } };
+  }) };
+}
+
+/** "about 375 m across", "about 2 km across". */
+export function across(m: number): string {
+  return m < 1000 ? `about ${Math.round(m / 25) * 25} m across` : `about ${Math.round(m / 100) / 10} km across`;
+}
+
 /** What the Job page says about hotspots near the job. */
 export function nearJob(f: HotspotFeed | null, job: Point, now: number): { count: number; nearest: (Hotspot & { metres: number }) | null } {
   if (feedState(f, now) !== 'ok') return { count: 0, nearest: null };
@@ -108,7 +157,7 @@ export const ROUTE_M = 1000, GROUP_M = 1000;
 /** Within this of the end of the route, it is most likely the job itself. */
 export const END_M = 300;
 
-/** Hotspots near the route, grouped, as warnings: "Satellite hotspots 600 m off the road". Never kept off by themselves. */
+/** Hotspots near the route, grouped, as warnings: "Satellite hotspots", 600 m off the road. Never kept off by themselves. */
 export function hotspotsOn(route: Route, f: HotspotFeed | null, now: number): Block[] {
   if (feedState(f, now) !== 'ok' || route.points.length < 2) return [];
   const end = route.points[route.points.length - 1];
@@ -120,8 +169,10 @@ export function hotspotsOn(route: Route, f: HotspotFeed | null, now: number): Bl
     const what = g.length > 1 ? 'Satellite hotspots' : 'Satellite hotspot', on = close.d < 50;
     return {
       id: `sat${Math.round(g[0].at / 250)}`, at: g[0].at, road: null, off: g.slice(0, 10).map((x) => x.on),
-      text: on ? `${what} at the road` : `${what} ${showDistance(close.d)} off the road`,
-      say: on ? `${what} at the road` : `${what} ${sayDistance(close.d)} off the road`,
+      text: on ? `${what} at the road` : what, say: on ? `${what} at the road` : what,
+      ...(!on && { beside: { text: `${showDistance(close.d)} off the road`, say: `${sayDistance(close.d)} off the road` } }),
+      // With its place, so dismissing one group never hides another seen on the same pass (X8). The same whichever way the route runs.
+      sig: `sat|${g.length}|${newest.h.seen}|${Math.min(...g.map((x) => x.h.lat)).toFixed(3)},${Math.min(...g.map((x) => x.h.lon)).toFixed(3)}`,
       detail: `Estimate. ${satelliteName(newest.h.satellite)}, ${age(now - newest.h.seen)}`,
     };
   });
@@ -142,5 +193,7 @@ function nearest(route: Route, p: Point): { d: number; at: number; on: Point } {
 /** One tapped on the map, in words. */
 export function hotspotWords(h: Hotspot, job: Point | null, now: number): { title: string; how: string } {
   const where = job ? ` ${showDistance(metresBetween(job, h))} ${compass(bearing(job, h))} of the job.` : '';
-  return { title: 'Satellite hotspot', how: `Estimate, ${within(h.accuracy)}.${where} ${satelliteName(h.satellite)}, ${age(now - h.seen)}. DEA Hotspots, Geoscience Australia.` };
+  const w = pixelM(h), by = `${h.sensor ? `${h.sensor} on ` : ''}${satelliteName(h.satellite)}`;
+  if (w === null) return { title: 'Satellite hotspot', how: `Estimate, ${within(h.accuracy)}.${where} ${satelliteName(h.satellite)}, ${age(now - h.seen)}. DEA Hotspots, Geoscience Australia.` };
+  return { title: 'Satellite hotspot', how: `A satellite saw heat here ${age(now - h.seen)}, somewhere in a square ${across(w)}. A fire could be anywhere in it, and smaller.${where} An estimate, from ${by}. DEA Hotspots, Geoscience Australia.` };
 }

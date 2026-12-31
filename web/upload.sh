@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # upload.sh DIR: put every file of DIR into the sizeup-app bucket, index.html and sw.js last, so a
 # visitor never gets a page that names files not yet uploaded. Then it deletes what the build no
-# longer has (old script bundles). The Sizeup account only.
-set -euo pipefail; D=$(cd "$1" && pwd); cd "$(dirname "$0")/../worker"
+# longer has (old script bundles). The Sizeup account only. It stops first if What's new has no entry for
+# this build: scripts/whats-new.mjs.
+set -euo pipefail; node "$(dirname "$0")/../scripts/whats-new.mjs" check; D=$(cd "$1" && pwd); cd "$(dirname "$0")/../worker"
 export WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 put() { for i in 1 2 3 4 5; do npx wrangler r2 object put "sizeup-app/$1" --file "$D/$1" --remote >/dev/null 2>&1 && return 0; sleep $((i*15)); done; echo "upload failed: $1"; return 1; }
 (cd "$D" && find . -type f ! -name index.html ! -name sw.js | sed 's|^\./||') | while read -r f; do put "$f"; done

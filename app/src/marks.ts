@@ -1,25 +1,39 @@
 // Strike team marks, step 3 (N17, docs/strike-team-plan.md, "Mark at the truck" to "Crowding").
 // Pure: whether a GPS fix is good enough to save a mark in one tap, what a tag says, how far a
 // placed mark is from the truck, and which tags keep their words when they would overlap.
-import { ageOf, LABEL, type Mark, type MarkKind } from './deployment.ts';
+import { ageOf, LABEL, type Mark, markName, type MarkKind } from './deployment.ts';
 import type { Point } from './location.ts';
 import type { Fix } from './nav/follow.ts';
 import { type Size, toScreen, type View } from './mapView.ts';
 import { showDistance } from './nav/route.ts';
 import { dated, when } from './time.ts';
 import { bearing, metresBetween } from './water.ts';
+import { compass } from './weather.ts';
 
 /** Starting figures, to check on a phone: a fix this fresh and this close saves in one tap. */
 export const FIX_MAX_AGE_MS = 15_000;
 export const FIX_MAX_ACCURACY_M = 30;
 
 /** The Mark screen, as in the mock-up: what is marked at the truck, and what is seen from it. */
-export const AT_TRUCK: readonly MarkKind[] = ['working', 'staging', 'fill', 'gate', 'hazard'];
+export const AT_TRUCK: readonly MarkKind[] = ['working', 'staging', 'meet', 'fill', 'gate', 'hazard'];
 export const SEEN: readonly MarkKind[] = ['front', 'flank', 'team'];
+/** Every tile, in order: Other, which the crew names, is last (N30). */
+export const TILES: readonly MarkKind[] = [...AT_TRUCK, ...SEEN, 'other'];
+
+/** Common names for an Other mark, one tap each. What is there, never that a place is safe (D26). */
+export const COMMON: readonly string[] = ['Tree down', 'Powerline down', 'Track blocked', 'Turnaround'];
+/** The names to offer: the crew's own on this deployment, newest first, then the common ones. */
+export function namesToOffer(marks: readonly Mark[], most = 6): string[] {
+  const used = [...marks].filter((m) => m.kind === 'other' && m.name).sort((a, b) => b.at - a.at).map((m) => m.name!);
+  const out: string[] = [];
+  for (const n of [...used, ...COMMON]) if (!out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
+  return out.slice(0, most);
+}
 /** On the Mark tiles: Working is said as the crew would. */
 export const TILE: Record<MarkKind, string> = { ...LABEL, working: 'Working here' };
 /** On the map's tags: short, to fit. */
 export const SHORT: Record<MarkKind, string> = { ...LABEL, front: 'Front', flank: 'Flank', fill: 'Fill' };
+const shortName = (m: Mark) => m.name ?? SHORT[m.kind];
 
 /**
  * Why the truck's position isn't good enough to save a mark without placing it, or null if it is.
@@ -50,11 +64,11 @@ export function shortAge(at: number, now: number): string | null {
 export function tagLines(m: Mark, now: number): { name: string; time: string } {
   const age = shortAge(m.at, now);
   const t = when(m.at, now);
-  return { name: SHORT[m.kind], time: age ? `${t}, ${age}` : t };
+  return { name: shortName(m), time: age ? `${t}, ${age}` : t };
 }
 
 /** On a past deployment (N24): the day and time, never an age. */
-export const pastTagLines = (m: Mark, now: number) => ({ name: SHORT[m.kind], time: dated(m.at, now) });
+export const pastTagLines = (m: Mark, now: number) => ({ name: shortName(m), time: dated(m.at, now) });
 
 const WORDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const direction = (deg: number) => WORDS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -66,16 +80,23 @@ export function fromTruck(truck: Point | null, p: Point): string | null {
   return d < 15 ? 'At the truck' : `${showDistance(d)} ${direction(bearing(truck, p))} of the truck`;
 }
 
+/** The same, short, for a row in a list: "650 m N". */
+export function fromTruckShort(truck: Point | null, p: Point): string | null {
+  if (!truck) return null;
+  const d = metresBetween(truck, p);
+  return d < 15 ? 'at the truck' : `${showDistance(d)} ${compass(bearing(truck, p))}`;
+}
+
 /** A tapped mark, in full: what, when, how it was made and where from the truck. */
-export function markWords(m: Mark, truck: Point | null, now: number): { title: string; lines: string[] } {
+export function markWords(m: Mark, truck: Point | null, now: number, on: 'phone' | 'tablet' = 'phone'): { title: string; lines: string[] } {
   const a = ageOf(m, now);
   return {
-    title: LABEL[m.kind],
+    title: markName(m),
     lines: [
       `${m.how === 'truck' ? 'Marked at the truck' : 'Placed on the map'}, ${when(m.at, now)}${a.ago ? `, ${a.ago}` : ''}.`,
       ...(a.old ? [m.kind === 'front' || m.kind === 'flank' ? 'Over 10 minutes old. The fire will have moved.' : 'Over an hour old.'] : []),
       ...(fromTruck(truck, m.point) ? [`${fromTruck(truck, m.point)}.`] : []),
-      'Your mark, on this phone only.',
+      `Your mark, on this ${on} only.`,
     ],
   };
 }
@@ -85,7 +106,7 @@ export const TAG_H = 44;
 export const ICON_ONLY = 34;
 /** Icons of other marks held in one tag before "+2", and how wide each makes it. */
 export const HELD_SHOWN = 3, HELD_W = 25;
-const tagWidth = (l: { name: string; time: string }) => 34 + Math.max(l.name.length, l.time.length) * 8.5;
+const tagWidth = (l: { name: string; time: string }, noted: boolean) => 34 + Math.max(l.name.length, l.time.length) * 8.5 + (noted ? 14 : 0);
 
 /**
  * Which marks keep their words where tags would overlap: the newest first. The others show
@@ -99,7 +120,7 @@ export function crowd(marks: Mark[], v: View, s: Size, now: number, past = false
   const placed: B[] = [];
   const words = new Set<string>(), under = new globalThis.Map<string, string[]>();
   for (const m of [...marks].sort((a, b) => b.at - a.at)) {
-    const p = toScreen(v, s, m.point), w = tagWidth((past ? pastTagLines : tagLines)(m, now));
+    const p = toScreen(v, s, m.point), w = tagWidth((past ? pastTagLines : tagLines)(m, now), !!m.note);
     const full = { id: m.id, x0: p.x - w / 2, y0: p.y - TAG_H - 8, x1: p.x + w / 2, y1: p.y };
     if (!placed.some((b) => overlaps(b, full))) { words.add(m.id); placed.push(full); }
     else {
@@ -127,4 +148,8 @@ export const MARK_PATH: Record<MarkKind, string> = {
   front: 'M12.6 2.2c.6 3.6 5.9 5.6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.9 1.6-4.9 3-6.6.2 2 1 3.3 2.3 3.6-.5-3.6.2-6.1 1.8-8.6z',
   flank: 'M12.6 2.2c.6 3.6 5.9 5.6 5.9 11.6a6.5 6.5 0 0 1-13 0c0-2.9 1.6-4.9 3-6.6.2 2 1 3.3 2.3 3.6-.5-3.6.2-6.1 1.8-8.6z',
   team: 'M2 6h12v9h2V9h3l3 4v5h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2z',
+  meet: 'M7 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM17 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20v-5a5 5 0 0 1 10 0 5 5 0 0 1 10 0v5h-9v-4h-2v4z',
+  other: 'M12 2l3 6.8 7.4 .7-5.6 4.9 1.7 7.2L12 17.8l-6.5 3.8 1.7-7.2L1.6 9.5 9 8.8z',
 };
+/** Lines around the flame, so front and flank are told apart without their words (D95, U12): over it for the front, at its sides for a flank. */
+export const MARK_LINES: Partial<Record<MarkKind, string>> = { front: 'M3.5 6.5l8.5-4.5 8.5 4.5', flank: 'M3 4v16M21 4v16' };

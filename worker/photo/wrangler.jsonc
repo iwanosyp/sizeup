@@ -1,0 +1,14 @@
+{
+  // The photo Worker (N26, D92): one tile of Vicmap's aerial photo at a time, from the squares
+  // packs/aerial.py put on sizeup-maps. It only reads. Deploy as worker/README.md says, only to
+  // the Sizeup Cloudflare account.
+  "name": "sizeup-photo",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Off for good: a tile's address shows roughly where a phone's map is looking (D85).
+  "observability": { "enabled": false },
+  "r2_buckets": [{ "binding": "MAPS", "bucket_name": "sizeup-maps" }],
+  "routes": [{ "pattern": "maps.sizeup.au/aerial/*", "zone_name": "sizeup.au" }]
+}

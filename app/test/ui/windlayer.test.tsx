@@ -12,7 +12,7 @@ const mockData: Shapes[] = [];
 jest.mock('@maplibre/maplibre-react-native', () => ({
   GeoJSONSource: ({ children, data }: { children: unknown; data: Shapes }) => { mockData.push(data); return children; },
   Images: () => null,
-  Layer: (p: { layout: Record<string, unknown>; paint: Record<string, unknown> }) => { mockLayers.push(p); return null; },
+  Layer: (p: { layout: Record<string, unknown>; paint: Record<string, unknown> }) => { mockLayers.push(require('./androidLayer.ts').asAndroid(p)); return null; },
 }));
 
 const T = Date.UTC(2026, 11, 25, 3);
@@ -38,11 +38,12 @@ test('a north-westerly: streaks turned to the south-east, with the map, each as 
   expect(new Set(a).size).toBeGreaterThan(3); // fading in and out at different times
 });
 
-test('they move by themselves, about 12 times a second', async () => {
+test('they move by themselves, about 12 times a second (D110)', async () => {
   await draw(f(30));
   const before = where(), n = mockData.length;
   for (let i = 0; i < 12; i++) await later(84);
   expect(mockData.length - n).toBeGreaterThanOrEqual(11);
+  expect(mockData.length - n).toBeLessThanOrEqual(13);
   expect(where()).not.toBe(before);
 });
 
@@ -51,7 +52,7 @@ test('an old forecast and the phone set to reduce motion: still streaks', async 
   const a = where();
   await later(2000);
   expect(where()).toBe(a);
-  expect(mockData.at(-1)!.features.every((x) => x.properties.a === 1)).toBe(true);
+  expect(mockData.at(-1)!.features.every((x) => x.properties.a === 0.8)).toBe(true); // every one as solid as 30 km/h draws them (D55)
   mockData.length = 0;
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   await draw(f(30));

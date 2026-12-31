@@ -1,7 +1,8 @@
 // Stands in for the phone's GPS in screen tests. Location is not allowed unless a test says so.
 type Listen = (l: unknown) => void;
 export const phone = { granted: false, coarse: false, canAsk: true, asked: 0, off: false, listeners: [] as Listen[], failed: null as null | ((why: string) => void), here: null as null | { lat: number; lon: number } };
-export const resetPhone = () => Object.assign(phone, { granted: false, coarse: false, canAsk: true, asked: 0, off: false, listeners: [], failed: null, here: null });
+// A new phone each test: with no fix kept from the last test's map either.
+export const resetPhone = () => { Object.assign(phone, { granted: false, coarse: false, canAsk: true, asked: 0, off: false, listeners: [], failed: null, here: null }); require('../src/nav/gps.ts').keepFix(null); };
 const answer = () => ({ granted: phone.granted, canAskAgain: phone.canAsk, android: { accuracy: phone.coarse ? 'coarse' : 'fine' } });
 export const Accuracy = { BestForNavigation: 6, Balanced: 3 };
 const at = () => (phone.here ? { timestamp: Date.now(), coords: { latitude: phone.here.lat, longitude: phone.here.lon, accuracy: 30, speed: null, heading: null } } : null);

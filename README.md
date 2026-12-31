@@ -23,12 +23,13 @@ warning service.** For warnings, use VicEmergency.
 
 ```
 (cd app && npm ci); (cd worker && npm ci)
+(cd app && bash tools/test-maps.sh)   # District 7 for the browser checks, 70 MB; without it they say "not run"
 node scripts/check.mjs
 ```
 
 ## Privacy
 
-Job details, page text and where you are stay on the phone. No accounts, no ads, no analytics.
+Job details, page text and where you are stay on the phone, unless you tap to send a job to Google Maps. A short Google Maps link is looked up with Google. No accounts, no ads, no analytics. If Sizeup closes by itself, it sends a short crash report with no job or place in it, unless that is switched off.
 The full list of what leaves the phone is at https://sizeup.au/privacy and in `app/src/safety.ts`.
 Security reports: support@sizeup.au.
 

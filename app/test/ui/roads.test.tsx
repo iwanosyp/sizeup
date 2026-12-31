@@ -14,7 +14,7 @@ jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-asset', () => ({}));
 jest.mock('expo-file-system', () => require('./fs.ts'));
 jest.mock('../../src/packStore.ts', () => ({
-  installed: async () => [], onPacksChanged: () => () => {}, fileOf: () => null,
+  installed: async () => [], onPacksChanged: () => () => {}, vicRouting: async () => null, fetchRouting: async () => 'x', fileOf: () => null,
   loadState: async () => mockHost, liveOf: (s: { host?: string }) => s.host ?? '',
 }));
 let mockHost: { host?: string } = {};
@@ -55,17 +55,17 @@ const ROADS = table([
   { name: 'Way Out Rd', feature: 'ford', north: 5000 } as Partial<Road>,
 ]);
 
-const base: RoadsState = { summary: null, source: 'District 13 pack, 2026-12-24', problem: null, closures: null, fetched: null, closureNote: null, busy: false, snapshot: null, limits: null, refresh: () => {} };
+const base: RoadsState = { summary: null, source: 'District 13 map, 2026-12-24', problem: null, closures: null, fetched: null, closureNote: null, busy: false, snapshot: null, limits: null, refresh: () => {} };
 
 test('the job road and what is near it, from the pack; far things left out', async () => {
   const summary = await findRoads(job, ROADS, new Date(2026, 6, 1));
-  await render(<Roads state={{ ...base, summary, closureNote: 'Road closures are not set up yet: the closures feed has no host. Check VicTraffic.' }} />);
+  await render(<Roads state={{ ...base, summary, closureNote: "This version of Sizeup can't load road closures. Check VicTraffic." }} />);
   expect(screen.getByText('Smiths Rd: minor road or track, unsealed')).toBeTruthy();
   expect(screen.getByText('Denham Track: 4WD track, seasonal closure, closed until 29 Oct')).toBeTruthy();
   expect(screen.getByText('Creek Rd: ford (crosses a waterway)')).toBeTruthy();
   expect(screen.queryByText(/Way Out Rd/)).toBeNull();
   expect(screen.getByText(/^No gates or barriers mapped within 2 km/)).toBeTruthy();
-  expect(screen.getByText(/closures feed has no host/)).toBeTruthy();
+  expect(screen.getByText(/This version of Sizeup can't load road closures/)).toBeTruthy();
   expect(screen.queryByText('Check again')).toBeNull();
   const opened: string[] = [];
   jest.spyOn(Linking, 'openURL').mockImplementation(async (u: string) => { opened.push(u); });
@@ -85,12 +85,12 @@ const HOST = 'https://packs.test';
 test('gates and barriers: how many, the nearest and how old its record is; an older pack says it has none', async () => {
   const summary = await findRoads(job, table([], [{ north: 1500, kind: 'barrier' }, { north: 400, updated: '2009-08-06' }, { north: 900 }, { north: 2100, kind: 'barrier' }]), new Date());
   const ui = await render(<Roads state={{ ...base, summary }} />);
-  expect(screen.getByText('2 gates and 1 barrier mapped within 2 km, the nearest a gate 400 m away, record from 2009. The data does not say if one is locked, and some may be missing.')).toBeTruthy();
+  expect(screen.getByText('2 gates and 1 barrier mapped within 2 km, the nearest a gate 400 m away, record from 2009. The data doesn\'t say if one is locked, and some may be missing.')).toBeTruthy();
 
   const old = await findRoads(job, table([{ name: 'Back Rd' }], null), new Date());
   expect(old.access?.name).toBe('Back Rd');
   await ui.rerender(<Roads state={{ ...base, summary: old }} />);
-  expect(screen.getByText(/^This pack has no gates or barriers and few height or load limits/)).toBeTruthy();
+  expect(screen.getByText(/^The map on this phone is an older one\. It has no gates or barriers, and few height or load limits/)).toBeTruthy();
   expect(screen.getByText('No seasonal closures or fords in the data within 2 km.')).toBeTruthy(); // no all-clear on limits it can't know
 });
 
@@ -132,7 +132,7 @@ test('closures from the host: near ones shown with their age; the file asked for
   expect(await screen.findByText('Example Rd: road closed')).toBeTruthy();
   expect(screen.getByText('Closed both ways at the bridge')).toBeTruthy();
   expect(screen.getByText(/^800 m away · DTP updated (\d+ [A-Z][a-z]{2}( \d{4})?, |yesterday, )?\d\d:\d\d$/)).toBeTruthy();
-  expect(screen.getByText('Updated 4 min ago')).toBeTruthy();
+  expect(screen.getByText('Loaded 4 min ago')).toBeTruthy();
   expect(screen.queryByText(/Far Hwy/)).toBeNull();
   expect(screen.getByText(/No road data on the phone for this place/)).toBeTruthy();
   expect(calls).toEqual([`${HOST}/closures.json`]);
@@ -154,17 +154,26 @@ test('no signal: the kept snapshot is used; too old and it is not shown', async 
 test('none reported, and Check again asks the host again', async () => {
   served = snap(Date.now(), []);
   await render(<Probe />);
-  expect(await screen.findByText('None reported.')).toBeTruthy();
+  expect(await screen.findByText('None reported to the Department of Transport and Planning (DTP).')).toBeTruthy();
+  expect(screen.getByText(/Council closures are here only if they were reported to DTP\. Some are missing\./)).toBeTruthy();
   served = snap(Date.now(), [near]);
   await fireEvent.press(screen.getByText('Check again'));
   expect(await screen.findByText('Example Rd: road closed')).toBeTruthy();
+  expect(screen.getByText(/Council closures are here only if/)).toBeTruthy();
   expect(calls).toHaveLength(2);
 });
 
-test('no host set: no fetch, and says closures are not set up', async () => {
+test('closures not loaded: says so, and no council line', async () => {
+  served = null;
+  await render(<Probe />);
+  expect(await screen.findByText(/^Couldn't load road closures\. Check VicTraffic\.$/)).toBeTruthy();
+  expect(screen.queryByText(/Council closures are here only if/)).toBeNull();
+});
+
+test('no host set: no fetch, and says this version has no closures', async () => {
   mockHost = {};
   await render(<Probe />);
-  expect(await screen.findByText(/Road closures are not set up yet/)).toBeTruthy();
+  expect(await screen.findByText(/This version of Sizeup can't load road closures/)).toBeTruthy();
   expect(calls).toHaveLength(0);
 });
 

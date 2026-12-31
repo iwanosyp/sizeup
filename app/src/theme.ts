@@ -38,8 +38,11 @@ export function themed<T>(make: (c: Palette) => T): (mode: Mode) => T {
 }
 
 export const font = {
-  /** Headings only, 20 or larger. */
-  heading: 'GentiumBookPlus_700Bold',
+  /**
+   * Headings only, 20 or larger. In the browser the first screen doesn't wait for it (it is 0.8 MB,
+   * speed plan step 8, P15): Georgia until it comes.
+   */
+  heading: typeof document !== 'undefined' ? 'GentiumBookPlus_700Bold, Georgia, serif' : 'GentiumBookPlus_700Bold', // a page: the browser
   regular: 'AtkinsonHyperlegible_400Regular',
   bold: 'AtkinsonHyperlegible_700Bold',
 };

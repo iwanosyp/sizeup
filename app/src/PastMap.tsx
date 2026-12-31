@@ -1,10 +1,13 @@
 // The final map of a past deployment (N24, docs/mockups/n24.html). Kept apart from the open
 // deployment's map so that nothing live can be on it: no truck, wind, incidents, hotspots,
 // closures or water of today. Every mark is an outline with its date.
+import { PlaceLayer } from './PlaceLayer.tsx';
 import { Camera, type CameraRef, Map, Marker, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import { NoMap } from './GetDistrict.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, type NativeSyntheticEvent, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { Deployment } from './deployment.ts';
+import type { Point } from './location.ts';
 import { MapCredit, useMapStyle } from './mapParts.tsx';
 import { fitView, type Size, type View as MapView } from './mapView.ts';
 import { CrossedWater } from './MarkedWater.tsx';
@@ -14,6 +17,7 @@ import { label } from './packs.ts';
 import type { Line } from './pastDeployment.ts';
 import { font, themed } from './theme.ts';
 import { dated } from './time.ts';
+import { SatelliteLayer } from './Satellite.tsx';
 import { TopoLayer } from './TopoLayer.tsx';
 import { useLook, Warning } from './ui.tsx';
 
@@ -22,6 +26,10 @@ const CLOSEST = 14.5;
 
 /** Half a tag's width clear at each side on opening. */
 const TAG_ROOM = 90;
+
+/** A line with a place: every one but a general note's. */
+type Placed = Line & { point: Point; kind: Exclude<Line['kind'], 'note'> };
+const placed = (l: Line | null): l is Placed => !!l?.point;
 
 type Props = {
   d: Deployment;
@@ -34,7 +42,8 @@ type Props = {
   onAway: () => void;
 };
 
-export function PastMap({ d, lines, picked, now, onPick, onAway }: Props) {
+export function PastMap({ d, lines: every, picked: any, now, onPick, onAway }: Props) {
+  const lines = every.filter(placed), picked = placed(any) ? any : null;
   const { mode, c } = useLook();
   const s = sheet(mode);
   const win = useWindowDimensions();
@@ -44,7 +53,7 @@ export function PastMap({ d, lines, picked, now, onPick, onAway }: Props) {
   const first = useRef(lines.length ? all(size) : null).current;
   const [view, setView] = useState<MapView | null>(first);
   const camera = useRef<CameraRef>(null);
-  const { style, error, src } = useMapStyle(first && { lat: first.lat, lon: first.lon }, mode);
+  const { style, error, src } = useMapStyle(first && { lat: first.lat, lon: first.lon }, mode, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const opening = useMemo(() => first && ({ center: [first.lon, first.lat] as [number, number], zoom: first.zoom }), [mode, !style]);
   useEffect(() => {
@@ -60,7 +69,7 @@ export function PastMap({ d, lines, picked, now, onPick, onAway }: Props) {
 
   return (
     <View style={s.wrap} testID="past-map" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (w && h && (w !== size.w || h !== size.h)) setSize({ w, h }); }}>
-      {error ? <Text style={s.msg}>The offline map did not load: {error}</Text>
+      {error ? <Text style={s.msg}>{error}</Text>
         : !style ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} />
         : (
           <Map key={mode} style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution={false} touchRotate={false} touchPitch={false} compass={false}
@@ -69,6 +78,8 @@ export function PastMap({ d, lines, picked, now, onPick, onAway }: Props) {
             onRegionIsChanging={read} onRegionDidChange={read}>
             <Camera ref={camera} initialViewState={opening} />
             <TopoLayer on style={style} />
+            <SatelliteLayer style={style} />
+            <PlaceLayer />
             {still.filter((l) => l.water).map((l) => (
               <Marker key={l.key} id={`past-${l.key}`} lngLat={[l.point.lon, l.point.lat]} anchor="top" offset={[0, -16]}>
                 <View style={ghost && s.back}><CrossedWater note={l.water!} time={dated(l.at, now)} chosen={picked?.key === l.key} onPress={() => pick(l.key)} /></View>
@@ -94,8 +105,8 @@ export function PastMap({ d, lines, picked, now, onPick, onAway }: Props) {
             )}
           </Map>
         )}
-      {style && <MapCredit style={{ top: 8, bottom: undefined }} />}
-      {src?.missing && <View style={s.foot}><Warning>No offline map here. Download {label(src.missing)}.</Warning></View>}
+      {style && <MapCredit map={style} style={{ top: 8, bottom: undefined }} />}
+      {src?.missing && <View style={s.foot}><NoMap src={src} /></View>}
     </View>
   );
 }

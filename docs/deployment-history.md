@@ -1,6 +1,6 @@
 # Past deployments, and an account to back them up
 
-Status: planned 27 Dec 2026, from Alex's ask. Past deployments is N24, the account is N25. N24 is built (27 Dec 2026) and waits on a phone run. N25 is not started. The middle of a deployment, crews sharing it on the fireground, is N23: `docs/strike-team-sharing.md`.
+Status: planned 27 Dec 2026, from Alex's ask. Past deployments is N24, the account is N25. N24 is built (27 Dec 2026) and waits on a phone run. N25 is not started. The middle of a deployment, crews sharing it on the fireground, is N23: `docs/strike-team-sharing.md` (not in the public copy).
 
 ## The whole life of a deployment
 

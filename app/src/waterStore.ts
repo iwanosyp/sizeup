@@ -5,12 +5,12 @@ import { File } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import Routing from '../modules/sizeup-routing';
-import { districts, inBuiltIn, whereToGet } from './basemap.ts';
+import { districts, whereToGet } from './basemap.ts';
 import type { Point } from './location.ts';
 import { decode } from './nav/route.ts';
-import { packFor } from './packs.ts';
-import { fileOf, installed, onPacksChanged } from './packStore.ts';
-import { boxAround, byRoad, leavingOut, MAPPED_MAX_M, matrixRequest, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
+import { holderFor, label } from './packs.ts';
+import { fileOf, installed, onPacksChanged, vicRouting } from './packStore.ts';
+import { boxAround, byRoad, leavingOut, MAPPED_MAX_M, matrixRequest, metresBetween, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
 import { leaveOutMarked, type WaterNote } from './deployment.ts';
 import { useMarkedWater } from './markedWaterStore.ts';
 
@@ -29,29 +29,36 @@ function openDb(file: File): Promise<Query> {
 }
 
 import { builtIn } from './builtIn.ts';
-export { builtIn };
+import { NO_WATER_OPENS } from './trouble.ts';
 
 /** The water and routing files for a point, or null if no pack on the phone holds it. */
 export async function filesFor(p: Point): Promise<{ water: File; routing: File; source: string } | null> {
-  const pack = packFor(await installed(), districts, p, null);
+  const f = await districtFiles(p);
+  // The statewide routing file once it is on the phone (D78): the same one for the directions and
+  // the water list, so the tiles are not swapped back and forth (in a browser each swap is a copy).
+  const vic = f && await vicRouting();
+  return f && vic ? { ...f, routing: vic.file } : f;
+}
+
+async function districtFiles(p: Point): Promise<{ water: File; routing: File; source: string } | null> {
+  const pack = holderFor(await installed(), districts, p);
   if (pack && pack.files['water.sqlite']) {
-    return { water: fileOf(pack, 'water.sqlite'), routing: fileOf(pack, 'routing.tar'), source: `District ${Number(pack.district)} pack, ${pack.built}` };
-  }
-  if (inBuiltIn(p)) {
-    return {
-      water: await builtIn('water.sqlite', require('../assets/map/water.sqlite')),
-      routing: await builtIn('routing.tar', require('../assets/map/routing.tar')),
-      source: 'Geelong and Bellarine test area, carried in the app',
-    };
+    return { water: fileOf(pack, 'water.sqlite'), routing: fileOf(pack, 'routing.tar'), source: `${label(pack.district)} map, ${pack.built}` };
   }
   return null;
 }
 
-const SQL = 'SELECT id, kind, lon / 1e6 AS lon, lat / 1e6 AS lat, verified, substance FROM water WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?';
+const SQL = 'SELECT id, kind, lon / 1e6 AS lon, lat / 1e6 AS lat, verified, substance, area, name FROM water WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?';
+/** Packs built before D84 have no area or name. */
+const OLD_SQL = SQL.replace(', area, name', '');
+const old = new WeakSet<Query>();
 
 async function around(q: Query, p: Point, m: number) {
   const [x0, y0, x1, y1] = boxAround(p, m);
-  return q(SQL, [y0, y1, x0, x1]);
+  if (!old.has(q)) {
+    try { return await q(SQL, [y0, y1, x0, x1]); } catch (e) { if (!/no such column/i.test(String(e))) throw e; old.add(q); }
+  }
+  return q(OLD_SQL, [y0, y1, x0, x1]);
 }
 
 /** Driving times for these points, or null when routing is not possible. */
@@ -88,10 +95,12 @@ export async function findWater(job: Point, q: Query, engine: Engine, tar: strin
       mapped: mapped.slice(0, SHOW),
       by: ok ? 'road' : 'line',
       why: ok ? null : 'Driving distances were not possible here, so this is by straight line. The nearest in a straight line is often not the nearest by road.',
+      within500: close,
       ...(partial ? { partial } : {}),
       ...(marked.length ? { left: { hydrants: out.count('hydrants'), mapped: out.count('mapped') } } : {}),
     };
   };
+  const close = out.keep(await around(q, job, 600)).filter((w) => w.kind === 'hydrant' && metresBetween(job, w) <= 500).length;
   const h = await searchHydrants(job, async (r) => out.keep(await around(q, job, r)).filter((w) => w.kind === 'hydrant'), ask,
     (list) => onFirst?.(result(list, true, true)));
   return result(h.list, h.ok);
@@ -103,14 +112,21 @@ export const DOTS = 600;
 /** Every hydrant in a box (west, south, east, north), or null when there are too many to draw. */
 export async function hydrantsIn(q: Query, [w, s, e, n]: number[]): Promise<WaterPoint[] | null> {
   const e6 = (d: number) => Math.round(d * 1e6);
-  const got = await q(`${SQL} AND kind = 'hydrant' LIMIT ${DOTS + 1}`, [e6(s), e6(n), e6(w), e6(e)]);
+  const got = await q(`${OLD_SQL} AND kind = 'hydrant' LIMIT ${DOTS + 1}`, [e6(s), e6(n), e6(w), e6(e)]);
   return got.length > DOTS ? null : got;
+}
+
+/** Goes up when a district arrives or goes, so what is on the screen is read again (X12). */
+function usePacksGen(): number {
+  const [gen, setGen] = useState(0);
+  useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
+  return gen;
 }
 
 /** The hydrants in view, from the pack that holds the job. `tooMany`: zoom in to see them. */
 export function useHydrantsIn(job: Point | null, box: number[] | null): { list: WaterPoint[]; tooMany: boolean } {
   const [got, setGot] = useState<{ list: WaterPoint[]; tooMany: boolean }>({ list: [], tooMany: false });
-  const key = job && box ? box.map((d) => d.toFixed(4)).join() : '';
+  const key = job && box ? box.map((d) => d.toFixed(4)).join() : '', gen = usePacksGen();
   useEffect(() => {
     if (!job || !box) return;
     let live = true;
@@ -121,7 +137,7 @@ export function useHydrantsIn(job: Point | null, box: number[] | null): { list: 
     })().catch(() => { if (live) setGot({ list: [], tooMany: false }); }); // the water card says why
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, gen]);
   return got;
 }
 
@@ -135,7 +151,7 @@ export async function waterIn(q: Query, [w, s, e, n]: number[]): Promise<WaterPo
 /** All the water in view, from the pack that holds `at`. Nothing until `box` is given. */
 export function useWaterIn(at: Point | null, box: number[] | null): { list: WaterPoint[]; tooMany: boolean } {
   const [got, setGot] = useState<{ list: WaterPoint[]; tooMany: boolean }>({ list: [], tooMany: false });
-  const key = at && box ? box.map((d) => d.toFixed(4)).join() : '';
+  const key = at && box ? box.map((d) => d.toFixed(4)).join() : '', gen = usePacksGen();
   useEffect(() => {
     if (!at || !box) { setGot({ list: [], tooMany: false }); return; }
     let live = true;
@@ -146,7 +162,7 @@ export function useWaterIn(at: Point | null, box: number[] | null): { list: Wate
     })().catch(() => { if (live) setGot({ list: [], tooMany: false }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, gen]);
   return got;
 }
 
@@ -171,7 +187,7 @@ export async function roadLines(job: Point, to: Ranked[], engine: Engine, tar: s
 
 export function useRoadLines(job: Point | null, to: Ranked[]): RoadLine[] {
   const [lines, setLines] = useState<RoadLine[]>([]);
-  const key = job ? `${job.lat},${job.lon}|${to.map((w) => w.id).join()}` : '';
+  const key = job ? `${job.lat},${job.lon}|${to.map((w) => w.id).join()}` : '', gen = usePacksGen();
   useEffect(() => {
     setLines([]);
     if (!job || !to.length) return;
@@ -183,7 +199,7 @@ export function useRoadLines(job: Point | null, to: Ranked[]): RoadLine[] {
     })().catch(() => {});
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, gen]);
   return lines;
 }
 
@@ -193,8 +209,7 @@ export function useWater(p: Point | null): WaterState {
   const [st, setSt] = useState<WaterState>({ result: null, busy: false, problem: null, source: null });
   const marked = useMarkedWater();
   const mk = marked.map((w) => `${w.kind}${w.id}`).sort().join();
-  const [gen, setGen] = useState(0);
-  useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
+  const gen = usePacksGen();
   const at = p ? `${p.lat.toFixed(5)},${p.lon.toFixed(5)}` : '';
   useEffect(() => {
     if (!p) { setSt({ result: null, busy: false, problem: null, source: null }); return; }
@@ -207,7 +222,7 @@ export function useWater(p: Point | null): WaterState {
         (r) => { if (live) setSt({ result: r, busy: true, problem: null, source: f.source }); }, () => live, marked), busy: false, problem: null, source: f.source };
     })().then(
       (s) => { if (live) setSt(s); },
-      (e) => { if (live) setSt({ result: null, busy: false, problem: `Could not read the water data: ${String(e)}`, source: null }); },
+      () => { if (live) setSt({ result: null, busy: false, problem: NO_WATER_OPENS, source: null }); },
     );
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -31,11 +31,11 @@ export type Loaded =
   | { state: 'none' }
   /** `note` when what is shown is not the last save: say it on the map. */
   | { state: 'open'; deployment: Deployment; note: string | null }
-  /** Files are there but none can be read: say so, and offer to end it. Never start again by itself. */
+  /** Files are there but none can be read: say so, and offer to delete it. Never start again by itself. */
   | { state: 'unreadable' };
 
 export const FELL_BACK = "Couldn't read the last save of this deployment. Showing the one before: check your last few marks.";
-export const UNREADABLE = "Couldn't read this deployment's marks. End it to start a new one.";
+export const UNREADABLE = "Couldn't read this deployment's marks. Delete it to start a new one.";
 export const NOT_SAVED = 'Not saved. Is the phone full?';
 
 async function tryRead(disk: Disk, name: string): Promise<{ there: boolean; d: Deployment | null }> {
@@ -85,7 +85,7 @@ export function deploymentStore(disk: Disk): Store {
         await disk.write(TMP, text);
         // Check what was written reads back as this deployment, before it replaces anything.
         const back = await disk.read(TMP);
-        if (back !== text) throw new Error('written file does not match');
+        if (back !== text) throw new Error("written file doesn't match");
         if ((await tryRead(disk, FILE)).d) await disk.move(FILE, PREV);
         await disk.move(TMP, FILE);
         return true;

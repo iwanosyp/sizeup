@@ -6,11 +6,14 @@ import type { Point } from './location.ts';
 export type Road = {
   id: number; name: string | null; class: number | null; seal: number | null; feature: string | null;
   close_md: string | null; open_md: string | null; load: number | null; height: number | null; line: Uint8Array;
+  /** The map it came from, with its date, when a route reads several districts. */
+  source?: string;
 };
 
 /** A gate, a barrier or something with a limit, from a pack's roads.sqlite. updated: when Vicmap last changed the record (YYYY-MM-DD). */
 export type Spot = {
   id: number; kind: string; name: string | null; height: number | null; load: number | null; lon: number; lat: number; updated: string | null;
+  source?: string;
 };
 
 /** How far round the job to look for things worth knowing. */
@@ -84,6 +87,8 @@ export type RoadSummary = {
   access: Access | null; notes: Note[];
   /** About the mapped gates and barriers near the job, or null when the pack has none of these, nor most limits. */
   gates: string | null;
+  /** One way in or more (wayIn.ts, D74); undefined until worked out, null when there is nothing to say. */
+  wayIn?: import('./wayIn.ts').WayIn | null;
 };
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
@@ -97,7 +102,7 @@ export function gatesText(job: Point, spots: Spot[]): string {
   const what = [gates && count(gates, 'gate'), barriers && count(barriers, 'barrier')].filter(Boolean).join(' and ');
   const { s, m } = near[0];
   const which = near.length === 1 ? away(m) : `the nearest a ${s.kind} ${away(m)}`;
-  return `${what} mapped within 2 km, ${which}${s.updated ? `, record from ${s.updated.slice(0, 4)}` : ''}. The data does not say if one is locked, and some may be missing.`;
+  return `${what} mapped within 2 km, ${which}${s.updated ? `, record from ${s.updated.slice(0, 4)}` : ''}. The data doesn't say if one is locked, and some may be missing.`;
 }
 
 const titled = (r: Road) => r.name ?? `An unnamed ${classLabel(r.class)}`;
@@ -159,31 +164,48 @@ export const away = (m: number) => (m < 50 ? 'at the job' : m < 1000 ? `${Math.r
 
 // ---- Closures ----
 
-/** One closure or hazard, as the Worker keeps it from DTP's Unplanned Disruptions - Road. */
+/** One closure or hazard, as the Worker keeps it from DTP's Unplanned (or Planned, D81) Disruptions - Road. */
 export type Closure = {
   id: string; road: string | null; type: string | null; subtype: string | null; status: string | null;
   impact: string | null; description: string | null; updated: string | null;
   /** Points along it: one for a point record, several for a length of road. */
   at: [number, number][];
+  /** Which directions it is for, in DTP's words. Left out until the Worker sends it (D95). */
+  direction?: string | null;
+  /** Planned works on now (D81): until when this stint runs (ms), and the hours they keep, as "20:00 to 05:00". */
+  planned?: true; until?: number | null; hours?: string | null;
+  /** Planned works whose description or road names a bridge. */
+  bridge?: true;
 };
 export type ClosureSnapshot = { format: 1; fetched: number; source: string; items: Closure[] };
 
 export function checkSnapshot(x: unknown): ClosureSnapshot | string {
   const s = x as ClosureSnapshot;
-  if (!s || s.format !== 1 || typeof s.fetched !== 'number' || !Array.isArray(s.items)) return 'The closures file is not one this app can read.';
+  if (!s || s.format !== 1 || typeof s.fetched !== 'number' || !Array.isArray(s.items)) return "Couldn't load road closures.";
   return s;
 }
 
 export type NearClosure = Closure & { metres: number };
 
+/** How many planned closures have ended, so a list worked out before then is worked out again (X13). */
+export const ended = (items: Closure[] | undefined, now: number) => (items ?? []).filter((c) => c.planned && c.until && c.until < now).length;
 /** Still in force: DTP keeps some for a while after the road has reopened. */
-export const current = (c: Closure) => c.status !== 'Inactive' && c.status !== 'Reopened';
+export const current = (c: Closure, now = Date.now()) => c.status !== 'Inactive' && c.status !== 'Reopened' && !(c.planned && c.until && c.until < now);
+
+/** Planned works that close the road at a bridge: a blocker like any closure. Other planned works
+ * mostly let emergency vehicles through, so they are shown apart and never stop the way (Alex, 29 Dec 2026). */
+export const bridgeOut = (c: Closure) => !!c.planned && !!c.bridge && roadClosed(c);
+/** Planned works that are not a bridge out. */
+export const works = (c: Closure) => !!c.planned && !bridgeOut(c);
+
+/** "Planned works 20:00 to 05:00", for planned works only. */
+export const plannedNote = (c: Closure) => (c.planned ? `Planned works${c.hours ? ` ${c.hours}` : ''}` : null);
 
 /** Current closures near the job, nearest first; null if the snapshot is too old to trust. */
 export function closuresNear(job: Point, snap: ClosureSnapshot, now: number): NearClosure[] | null {
   if (now - snap.fetched > CLOSURES_STALE_MS) return null;
   return snap.items
-    .filter((c) => current(c) && c.at.length)
+    .filter((c) => current(c, now) && c.at.length)
     .map((c) => ({ ...c, metres: metresToLine(job, c.at) }))
     .filter((c) => c.metres <= CLOSURE_M)
     .sort((a, b) => a.metres - b.metres);
@@ -193,8 +215,9 @@ export function closuresNear(job: Point, snap: ClosureSnapshot, now: number): Ne
 export const roadClosed = (c: Closure) => /^road closed/i.test(c.impact || c.subtype || c.type || '');
 
 export function closureTitle(c: Closure): string {
-  const what = c.impact || c.subtype || c.type || 'Disruption';
-  return c.road ? `${c.road}: ${what.toLowerCase()}` : what;
+  const what = c.impact || c.subtype || c.type || 'Disruption', p = plannedNote(c);
+  const t = c.road ? `${c.road}: ${what.toLowerCase()}` : what;
+  return p ? `${t} (${p.toLowerCase()})` : t;
 }
 
 export function ago(ms: number): string {

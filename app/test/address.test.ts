@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { AddressPack, decodeLine } from '../src/addressPack.ts';
 
@@ -83,6 +83,18 @@ test('no locality and two places: says so and offers the other', async () => {
   assert.equal(other.level, 'address');
 });
 
+test('no suburb, and the number only in the second place: that place is named, and the first offered (R4)', async () => {
+  const p = await tinyPack();
+  const m = await p.locate('5 BANKS RD');
+  assert.equal(m.label, '5 BANKS ROAD, NEWTOWN (GEELONG)');
+  assert.deepEqual(m.others, ['5 BANKS ROAD, WALLINGTON']);
+  assert.match(m.how, /picked NEWTOWN \(GEELONG\), where the number is/);
+  assert.doesNotMatch(m.how, /picked WALLINGTON/);
+
+  const pasted = await p.find('CAR FIRE 5 BANKS RD');
+  assert.equal(pasted.label, '5 BANKS ROAD, NEWTOWN (GEELONG)');
+});
+
 test('several places: the one nearest the member\'s area is picked first', async () => {
   const p = await tinyPack();
   assert.equal((await p.locate('BANKS RD')).label, 'BANKS ROAD, WALLINGTON');
@@ -105,9 +117,10 @@ test('nothing recognised', async () => {
   assert.equal((await p.find('GRASS FIRE')).level, 'none');
 });
 
-// The real test area pack, when it has been built (it is not committed).
-const real = new URL('../assets/map/addresses.sqlite', import.meta.url);
-test('real Bellarine pack opens and answers', { skip: !existsSync(real) }, async () => {
+// The real District 7, when it has been fetched (tools/test-maps.sh; it is not committed).
+const maps = new URL('../test-maps/', import.meta.url), list = new URL('d07-manifest.json', maps);
+test('real District 7 pack opens and answers', { skip: !existsSync(list) }, async () => {
+  const real = new URL(JSON.parse(readFileSync(list, 'utf8')).files['addresses.sqlite'].path, maps);
   const db = new DatabaseSync(real.pathname, { readOnly: true });
   const p = await new AddressPack(<T,>(sql: string, params: (string | number)[]) => Promise.resolve(db.prepare(sql).all(...params) as T[])).init();
   const t0 = performance.now();

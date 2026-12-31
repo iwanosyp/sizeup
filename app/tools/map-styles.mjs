@@ -56,11 +56,27 @@ const day = flavour('light', [
  * Only places that help find a job keep their names: no cafes or shops (N10, step 2).
  * Names without icons, because the icons only come in one size and blur on a phone.
  */
-const KEEP = ['park', 'school', 'hospital', 'university', 'college', 'aerodrome', 'station', 'stadium'];
+// Schools, hospitals and colleges come from Vicmap instead, drawn by PlaceLayer.tsx (D80), so none is named twice.
+const KEEP = ['park', 'aerodrome', 'station', 'stadium'];
 function places(all) {
   const p = all.find((l) => l.id === 'pois');
   p.filter = ['all', ['in', ['get', 'kind'], ['literal', KEEP]], p.filter[2]];
   delete p.layout['icon-image'];
+}
+
+/**
+ * Names as the map has them. Protomaps' style shows name:en for a name in Latin letters, but
+ * these tiles carry only name for nearly every creek, river and road here, so nothing showed.
+ */
+const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']];
+function names(all) {
+  // Street names from zoom 14, where the tiles first hold them (D79).
+  all.find((l) => l.id === 'roads_labels_minor').minzoom = 14;
+  for (const l of all) {
+    const t = l.layout?.['text-field'];
+    if (!t || !JSON.stringify(t).includes('"name:en"')) continue;
+    l.layout['text-field'] = l.id === 'places_region' ? ['step', ['zoom'], ['coalesce', ['get', 'ref:en'], ['get', 'ref']], 6, NAME] : NAME;
+  }
 }
 
 const base = JSON.parse(readFileSync(new URL('style.json', dir), 'utf8'));
@@ -68,6 +84,7 @@ for (const [file, f] of [['style.json', night], ['style-day.json', day]]) {
   // The app's font folders have no spaces in their names.
   const made = JSON.parse(JSON.stringify(layers('protomaps', f, { lang: 'en' })).replace(/Noto Sans (Regular|Medium|Italic)/g, 'NotoSans$1'));
   places(made);
+  names(made);
   // The road number signs are white in both looks, so their numbers are dark in both.
   made.find((l) => l.id === 'roads_shields').paint['text-color'] = '#262626';
   writeFileSync(new URL(file, dir), JSON.stringify({ ...base, layers: made }));

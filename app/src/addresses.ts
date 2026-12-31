@@ -1,13 +1,15 @@
-// Opens the address packs on the phone: each downloaded district pack (N3), else the
-// Geelong and Bellarine test area's pack carried inside the app.
-import { File, Paths } from 'expo-file-system';
+// Opens the address packs on the phone: each downloaded district pack (N3). With none on the
+// phone there are no addresses to find, and that is said, never left to look like a wrong address (D119).
+import type { File } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
-import { builtIn } from './builtIn.ts';
 import type { Match } from './address.ts';
 import { AddressPack } from './addressPack.ts';
 import type { Row } from './addressPack.ts';
-import { allLocalities, type Opened, searchPacks, suggestPacks } from './addressSearch.ts';
+import { allLocalities, type Opened, searchPacks } from './addressSearch.ts';
 import { fileOf, installed, onPacksChanged } from './packStore.ts';
+import { label } from './packs.ts';
+import { suggestAll } from './placeRows.ts';
+import { NoMaps } from './trouble.ts';
 
 export type { Opened };
 
@@ -19,8 +21,7 @@ async function openAt(file: File): Promise<AddressPack> {
 
 async function open(): Promise<Opened[]> {
   const packs = await installed();
-  if (!packs.length) return [{ district: null, pack: await openAt(await builtIn('addresses.sqlite', require('../assets/map/addresses.sqlite'))), source: 'Geelong and Bellarine test area, carried in the app' }];
-  return Promise.all(packs.map(async (p) => ({ district: p.district, pack: await openAt(fileOf(p, 'addresses.sqlite')), source: `District ${Number(p.district)} pack, ${p.built}` })));
+  return Promise.all(packs.map(async (p) => ({ district: p.district, pack: await openAt(fileOf(p, 'addresses.sqlite')), source: `${label(p.district)} map, ${p.built}` })));
 }
 
 let opening: Promise<Opened[]> | null = null;
@@ -39,12 +40,14 @@ export async function localities(): Promise<string[]> {
 
 /** The list under the address field for what is typed so far. */
 export async function suggest(text: string, area: string | null, here: { lat: number; lon: number } | null = null): Promise<Row[]> {
-  return suggestPacks(await addressPacks(), text, area, here);
+  return suggestAll(await addressPacks(), text, area, here);
 }
 
 /** Look for the job in every pack on the phone (see addressSearch.ts). */
 export async function findAddress(text: string, area: string | null, exact = false): Promise<Match> {
-  return searchPacks(await addressPacks(), text, area, exact);
+  const packs = await addressPacks();
+  if (!packs.length) throw new NoMaps();
+  return searchPacks(packs, text, area, exact);
 }
 
 /** The nearest locality in any pack on the phone, or null when none is near enough to say. */

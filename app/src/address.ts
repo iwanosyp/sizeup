@@ -4,7 +4,8 @@
 
 export type Pt = { lon: number; lat: number };
 export type Addr = { n1: number; n2: number; sfx: string; unit: string; rural: boolean; p: Pt; id: string };
-export type Level = 'address' | 'nearby number' | 'cross street' | 'road' | 'locality' | 'none';
+/** place: a named place from Vicmap Features of Interest (D61), such as a fire station or school. */
+export type Level = 'address' | 'nearby number' | 'cross street' | 'road' | 'locality' | 'place' | 'none';
 export type Match = {
   level: Level;
   point: Pt | null;
@@ -546,7 +547,7 @@ export function estimateOn(idx: Index, r: Road, q: Num): { p: Pt; how: string } 
 
 export function locate(idx: Index, text: string, near?: Pt): Match {
   const q = parse(idx, text);
-  const none: Match = { level: 'none', point: null, label: '', how: 'No road or locality recognised.', others: [] };
+  const none: Match = { level: 'none', point: null, label: '', how: 'No road or suburb recognised.', others: [] };
   if (!q.name && !q.loc) return none;
   let { roads, how } = q.name ? roadsFor(idx, q.name, q.type, q.rsfx, q.loc) : { roads: [] as Road[], how: [] as string[] };
   // Other words in front of the road ("STRUCTURE FIRE JETTY RD"): drop them, exact names only.
@@ -563,27 +564,31 @@ export function locate(idx: Index, text: string, near?: Pt): Match {
   if (!roads.length) {
     if (q.loc) {
       const l = idx.locs.get(q.loc)!;
-      return { level: 'locality', point: l.c, label: q.loc, how: q.name ? `No ${q.name} ${q.type} found in ${q.loc}: centre of the locality.` : 'Centre of the locality.', others: [] };
+      return { level: 'locality', point: l.c, label: q.loc, how: q.name ? `No ${q.name} ${q.type} found in ${q.loc}: centre of the suburb.` : 'Centre of the suburb.', others: [] };
     }
     return none;
   }
   roads = byNearness(idx, roads, near);
   const locs = [...new Set(roads.map((r) => r.loc))];
   const n = q.n1 !== null ? `${q.unit ? q.unit + '/' : ''}${q.n1}${q.sfx}` : '';
-  const others = locs.length > 1 ? roads.slice(1).filter((r) => r.loc !== roads[0].loc).map((r) => label(r, n)) : [];
-  if (locs.length > 1) how.push(`${locs.length} places have this road; picked ${roads[0].loc}${near ? ', the nearest your area' : ''}`);
-  const tell = (s: string) => [s, ...how].join('. ') + '.';
+  // The other places, and the words saying which was picked, from the road that matched (R4):
+  // the number may be on the second or third place's road, not the nearest's.
+  const othersBut = (pick: Road) => (locs.length > 1 ? roads.filter((r) => r.loc !== pick.loc).filter((r, i, all) => all.findIndex((o) => o.loc === r.loc) === i).map((r) => label(r, n)) : []);
+  const picked = (pick: Road) => (locs.length > 1 ? [`${locs.length} places have this road; picked ${pick.loc}${pick === roads[0] && near ? ', the nearest your area' : pick === roads[0] ? '' : ', where the number is'}`] : []);
+  const tellFor = (pick: Road) => (s: string) => [s, ...how, ...picked(pick)].join('. ') + '.';
+  const others = othersBut(roads[0]);
+  const tell = tellFor(roads[0]);
 
   // 1. The exact address, or 2. a nearby number on the same road.
   if (q.n1 !== null) {
     for (const r of roads) {
       const hit = numberOn(idx.addrs.get(roadKey(r)) ?? [], q);
-      if (hit) return { level: hit.sure ? 'address' : 'nearby number', point: hit.p, label: label(r, n), how: tell(hit.how), others };
+      if (hit) return { level: hit.sure ? 'address' : 'nearby number', point: hit.p, label: label(r, n), how: tellFor(r)(hit.how), others: othersBut(r) };
     }
+    // An estimate on any of the places' roads: one too far from its numbers doesn't stop the rest.
     for (const r of roads) {
       const e = estimateOn(idx, r, q);
-      if (e === 'too far') break;
-      if (e) return { level: 'nearby number', point: e.p, label: label(r, n), how: tell(e.how), others };
+      if (e && e !== 'too far') return { level: 'nearby number', point: e.p, label: label(r, n), how: tellFor(r)(e.how), others: othersBut(r) };
     }
   }
   // 3. Cross street: where the two roads meet. Roads in the locality first, then any with the
@@ -612,10 +617,10 @@ export function locate(idx: Index, text: string, near?: Pt): Match {
   }
   if (outside) {
     const l = idx.locs.get(q.loc);
-    if (l) return { level: 'locality', point: l.c, label: q.loc, how: `${q.name} ${q.type} is not in ${q.loc} and does not meet the cross street: centre of the locality.`.replace(/  +/g, ' '), others: [] };
+    if (l) return { level: 'locality', point: l.c, label: q.loc, how: `${q.name} ${q.type} isn't in ${q.loc} and doesn't meet the cross street: centre of the suburb.`.replace(/  +/g, ' '), others: [] };
   }
   // 4. The road.
   const p = roadMiddle(idx, roads[0]);
-  if (p) return { level: 'road', point: p, label: label(roads[0]), how: tell(q.n1 !== null ? `Number ${q.n1} not found on this road: middle of the road` : 'No number: middle of the road in the locality'), others };
+  if (p) return { level: 'road', point: p, label: label(roads[0]), how: tell(q.n1 !== null ? `Number ${q.n1} not found on this road: middle of the road` : 'No number: middle of the road in the suburb'), others };
   return none;
 }

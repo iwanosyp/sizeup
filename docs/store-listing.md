@@ -11,19 +11,19 @@ Sizeup: directions and water
 ## Short description (80 at most)
 
 ```text
-Directions, hydrants, wind and road issues for CFA members. Unofficial.
+Directions, hydrants, wind and road issues for CFA members.
 ```
 
 ## Full description (4,000 at most)
 
 ```text
-Sizeup is a free, unofficial app for CFA members on the way to a job in Victoria. Put in the address and one screen shows the way there, the nearest hydrants, the wind and the road issues. It keeps working without signal.
+Sizeup is a free app for CFA members on the way to a job in Victoria. Put in the address and one screen shows the way there, the nearest hydrants, the wind and the road issues. It keeps working without signal.
 
-Sizeup is not from CFA or EMV, and they have not checked it. It does not represent any government or emergency service. It is not a warning service: for warnings, use VicEmergency. In an emergency, call 000.
+Sizeup is not from CFA or EMV, and they have not checked it. It does not represent any government or emergency service. For warnings, check VicEmergency. In an emergency, call 000.
 
 WHAT IT SHOWS
 
-- Directions: turn by turn, spoken, and worked out on your phone. Set your truck, and they keep off roads and bridges with a posted limit it is over.
+- Directions: turn by turn, spoken, and worked out on your phone. Set your truck, and they avoid roads and bridges with a posted limit it is over.
 - Water: the nearest hydrants by driving distance, with the date each was checked. Mapped tanks and dams are always marked Unverified.
 - Wind: speed, gusts and direction, and any change forecast in the next 12 hours.
 - Roads: closures, gates, low bridges, unsealed roads and seasonal closures near the job.
@@ -36,7 +36,7 @@ Download your CFA district on Wi-Fi first. The map, addresses, hydrants and dire
 
 YOUR PRIVACY
 
-The address, page text and where you are stay on your phone. No accounts, no ads, no tracking. For the forecast, the job's area is sent rounded to about 10 km. The full list of what leaves the phone is in the app and at sizeup.au/privacy.
+The address, pager message and where you are stay on your phone, apart from a few things. No accounts, no ads, no tracking. For the forecast, the job's area is sent rounded to about 10 km. The full list of what leaves the phone is in the app and at sizeup.au/privacy.
 
 CHECK BEFORE YOU RELY ON IT
 
@@ -67,21 +67,22 @@ Each item in the app says its source and date. Licences are at sizeup.au/data.
 | Ads, purchases | None |
 | Countries | Australia only |
 | Audience | 18 and over |
-| Sign-in for reviewers | None needed. Reviewers can type an address in the Geelong and Bellarine test area carried in the app |
+| Sign-in for reviewers | None needed. Reviewers download a district in setup, such as District 7, then type an address in it, such as 12 High St, Drysdale |
 | Government app | No. It uses public government data and says it doesn't represent a government: Play asks for that and the source links above |
 
 ## Data safety form (check each against Play's own wording)
 
 | Question | Suggested answer | Why |
 | --- | --- | --- |
-| Location, approximate | Declare it: sent, for the app to work, not for ads | The job's area, rounded to about 10 km, goes to Open-Meteo. It isn't the member's own position, but declaring it is the safer reading |
+| Location, approximate | Declare it: sent, for the app to work, not for ads | An area rounded to about 10 km goes to Open-Meteo. With a job open it is the job's area. On a deployment or on Map it can be the area the member is in. With Satellite on, the photo asked for can show roughly where the map is looking |
 | Location, precise | Not collected | Used on the phone only |
-| Personal details, messages, contacts | Not collected | Page text is read on the phone and never sent |
-| App activity, crash logs | Not collected | No analytics or crash reports |
+| Personal details, messages, contacts | Not collected | The pager message is read on the phone. Google gets what was typed, or the job's address, only if the member taps to send it |
+| App activity | Not collected | No analytics |
+| Crash logs, and other app performance data | Collected, optional, for fixing faults. Not linked to the member, not shared | A short report after Sizeup closes by itself, with the phone's model (D107). It can be switched off in Settings |
 | Encrypted on the way | Yes | Every request is HTTPS |
-| Deleting data | Nothing is held. Emails can be deleted on request | No accounts |
+| Deleting data | Crash reports go from Sizeup's server after 90 days. Alert copies in Better Stack, Proton Mail and Slack can stay longer. Nothing in them says whose they are. Emails can be deleted on request | No accounts |
 
-If a member taps Open in Google Maps, that hands the point to Google because they asked it to. A Google Maps short link is read from Google too. Both are in the privacy policy.
+If a member taps Open in Google Maps, that hands the job's point or address to Google because they asked it to. Try Google Maps hands over what they typed. A Google Maps short link is read from Google too. All three are in the privacy policy (`app/src/policy.ts`).
 
 ## Pictures
 

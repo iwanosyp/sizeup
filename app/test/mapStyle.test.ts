@@ -59,3 +59,20 @@ test('no map is not drawn as sea, and the road number signs, which are white, ha
   assert.notEqual(colour('background', 'background-color'), colour('water', 'fill-color'));
   for (const st of [night, day]) assert.ok(ratio(st.layers.find((l) => l.id === 'roads_shields')!.paint!['text-color'] as string, '#ffffff') > 4.5);
 });
+
+test('creeks, rivers and roads are named from name when the map has no English name tag', () => {
+  for (const st of [night, day]) for (const id of ['water_waterway_label', 'roads_labels_minor', 'roads_labels_major', 'places_locality']) {
+    const l = st.layers.find((x) => x.id === id) as unknown as { layout: Record<string, unknown> };
+    assert.deepEqual(l.layout['text-field'], ['coalesce', ['get', 'name:en'], ['get', 'name']], id);
+  }
+});
+
+test('D79, D80: street names from zoom 14, and schools and hospitals named by Vicmap, not twice', () => {
+  for (const s of [night, day]) {
+    const l = s.layers as unknown as { id: string; minzoom?: number; filter?: unknown }[];
+    assert.equal(l.find((x) => x.id === 'roads_labels_minor')!.minzoom, 14);
+    const kinds = JSON.stringify(l.find((x) => x.id === 'pois')!.filter);
+    for (const k of ['school', 'hospital', 'university', 'college']) assert.ok(!kinds.includes(`"${k}"`), k);
+    assert.ok(kinds.includes('"park"'));
+  }
+});

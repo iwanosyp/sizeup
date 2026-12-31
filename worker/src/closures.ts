@@ -23,7 +23,7 @@ export type Page = { meta?: { total_pages?: number; page?: number }; data?: { fe
 
 export type Closure = {
 	id: string; road: string | null; type: string | null; subtype: string | null; status: string | null;
-	impact: string | null; description: string | null; updated: string | null; at: [number, number][];
+	impact: string | null; direction?: string; description: string | null; updated: string | null; at: [number, number][];
 };
 export type Snapshot = { format: 1; fetched: number; source: string; items: Closure[] };
 
@@ -44,14 +44,14 @@ const clean = (s: string | undefined | null) => (s && s.trim() ? s.trim().replac
 export function toClosure(f: Feature): Closure | null {
 	const p = f.properties ?? {};
 	const id = p.id ?? (p.eventId ? `${p.eventId}:${p.impactId ?? ""}` : null);
-	const at = points(f.geometry);
+	const at = points(f.geometry), direction = clean(p.impact?.direction);
 	if (!id || !at.length) return null;
 	return {
 		id: String(id),
 		road: clean(p.closedRoadName) ?? clean(p.declaredRoadName) ?? clean(p.reference?.localRoadName),
 		type: clean(p.eventType), subtype: clean(p.eventSubType),
 		status: clean(p.eventLocationStatus) ?? clean(p.status),
-		impact: clean(p.impact?.impactType), description: clean(p.description), updated: clean(p.lastUpdated),
+		impact: clean(p.impact?.impactType), ...(direction && { direction }), description: clean(p.description), updated: clean(p.lastUpdated),
 		at,
 	};
 }

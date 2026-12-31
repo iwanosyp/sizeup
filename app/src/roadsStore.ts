@@ -5,16 +5,19 @@
 import { File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { districts, inBuiltIn, whereToGet } from './basemap.ts';
+import { districts, whereToGet } from './basemap.ts';
 import type { Point } from './location.ts';
 import type { Route } from './nav/route.ts';
 import { type Block, blocksOn } from './nav/way.ts';
+import { nearBorder, oneInOver } from './border.ts';
+import { RADIUS_M, wayIn } from './wayIn.ts';
 import type { Truck } from './truck.ts';
-import { labelFor, packFor } from './packs.ts';
-import { fileOf, installed, liveOf, loadState, onPacksChanged } from './packStore.ts';
-import { checkSnapshot, CLOSURE_M, type ClosureSnapshot, closuresNear, CLOSURES_STALE_MS, NEAR_M, type NearClosure, type Road, type RoadSummary, type Spot, summarise } from './roads.ts';
+import { holderFor, label, labelFor } from './packs.ts';
+import { fileOf, type Installed, installed, liveOf, loadState, onPacksChanged } from './packStore.ts';
+import { checkSnapshot, CLOSURE_M, type ClosureSnapshot, closuresNear, CLOSURES_STALE_MS, ended, NEAR_M, type NearClosure, type Road, type RoadSummary, type Spot, summarise } from './roads.ts';
 import { boxAround } from './water.ts';
-import { builtIn } from './waterStore.ts';
+import { type Gap, wayNeeds } from './wayDistricts.ts';
+import { NO_LIMITS_OPEN, NO_ROADS_OPEN } from './trouble.ts';
 
 export type RoadQuery = <T>(sql: string, params: number[]) => Promise<T[]>;
 
@@ -29,10 +32,10 @@ function openDb(file: File): Promise<RoadQuery> {
   })());
 }
 
-async function roadsFile(p: Point): Promise<{ file: File; source: string } | null> {
-  const pack = packFor(await installed(), districts, p, null);
-  if (pack && pack.files['roads.sqlite']) return { file: fileOf(pack, 'roads.sqlite'), source: `District ${Number(pack.district)} pack, ${pack.built}` };
-  if (inBuiltIn(p)) return { file: await builtIn('roads.sqlite', require('../assets/map/roads.sqlite')), source: 'Geelong and Bellarine test area, carried in the app' };
+type RoadsFile = { file: File; source: string };
+async function roadsFile(p: Point): Promise<RoadsFile | null> { return fileIn(holderFor(await installed(), districts, p)); }
+async function fileIn(pack: Installed | null): Promise<RoadsFile | null> {
+  if (pack && pack.files['roads.sqlite']) return { file: fileOf(pack, 'roads.sqlite'), source: `${label(pack.district)} map, ${pack.built}` };
   return null;
 }
 
@@ -45,7 +48,18 @@ export async function findRoads(job: Point, q: RoadQuery, now: Date): Promise<Ro
   // Packs built before 25 Dec 2026 have no spot table.
   const has = (await q<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'spot'", [])).length > 0;
   const spots = has ? await q<Spot>(SPOTS, [y0, y1, x0, x1]) : null;
-  return summarise(job, roads, now, spots);
+  const sum = summarise(job, roads, now, spots);
+  // One way in (D74): the roads further round, from the same file.
+  try {
+    const [a0, b0, a1, b1] = boxAround(job, RADIUS_M);
+    const wide = await q<Road>(SQL, [b1, b0, a1, a0]);
+    const wideSpots = has ? await q<Spot>(SPOTS, [b0, b1, a0, a1]) : null;
+    const way = wayIn(job, wide, now, wideSpots);
+    // Only Victoria's roads are in the data, so near the border another way out may not be (X20).
+    const over = way?.one ? nearBorder(districts, job, RADIUS_M + 1000) : null;
+    sum.wayIn = over ? { one: false, text: oneInOver(over), line: null } : way;
+  } catch { sum.wayIn = null; }
+  return sum;
 }
 
 /** The limits, fords and seasonal tracks as far round the job as closures are listed, for the map (N22). */
@@ -72,25 +86,52 @@ export async function findOnWay(route: Route, q: RoadQuery): Promise<{ roads: Ro
   return { roads, spots };
 }
 
-/** Things on the route that can stop a truck, nearest first. undefined while looking, null when there is no road data. */
-export function useOnWay(route: Route | null, job: Point | null, snap: ClosureSnapshot | null, now: number, truck: Truck | null = null): Block[] | null | undefined {
-  const [got, setGot] = useState<{ route: Route; data: { roads: Road[]; spots: Spot[] } | null } | null>(null);
+type WayData = { roads: Road[]; spots: Spot[] };
+
+/**
+ * The same from every district the route passes that is on the phone, not only the job's (X5), each thing
+ * once and with its own district's date. gap: the districts there is no road data for. data: null for none at all.
+ */
+export async function readWay(route: Route): Promise<{ data: WayData | null; gap: Gap }> {
+  const packs = await installed();
+  const { read, gap } = wayNeeds(route, districts, packs.filter((k) => k.files['roads.sqlite']).map((k) => k.district));
+  const roads = new Map<number, Road>(), spots = new Map<number, Spot>(), failed: string[] = [];
+  await Promise.all(read.map(async (d) => {
+    try {
+      const f = (await fileIn(packs.find((k) => k.district === d) ?? null))!;
+      const got = await findOnWay(route, await openDb(f.file));
+      // Roads near a line between districts are in both files, under the same Vicmap number.
+      for (const r of got.roads) if (!roads.has(r.id)) roads.set(r.id, { ...r, source: f.source });
+      for (const s of got.spots) if (!spots.has(s.id)) spots.set(s.id, { ...s, source: f.source });
+    } catch { failed.push(d); }
+  }));
+  return { data: read.length > failed.length ? { roads: [...roads.values()], spots: [...spots.values()] } : null,
+    gap: { ...gap, districts: [...new Set([...gap.districts, ...failed])].sort() } };
+}
+
+/** blocks: things on the route that can stop a truck, nearest first; undefined while looking, null when there is no road data. gap: what part of the way has none. */
+export type OnWayState = { blocks: Block[] | null | undefined; gap: Gap | null };
+
+export function useOnWay(route: Route | null, snap: ClosureSnapshot | null, now: number, truck: Truck | null = null): OnWayState {
+  const [got, setGot] = useState<{ route: Route; data: WayData | null; gap: Gap | null } | null>(null);
+  // Read again when a district arrives, so a gap goes once it is filled.
+  const [gen, setGen] = useState(0);
+  useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
   useEffect(() => {
-    if (!route || !job) return;
+    if (!route) return;
     let live = true;
-    (async () => { const f = await roadsFile(job); return f && findOnWay(route, await openDb(f.file)); })().catch(() => null)
-      .then((data) => { if (live) setGot({ route, data }); });
+    readWay(route).catch(() => ({ data: null, gap: null })).then((r) => { if (live) setGot({ route, ...r }); });
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route]);
-  const data = got && got.route === route ? got.data : undefined;
-  const fresh = snap && now - snap.fetched <= CLOSURES_STALE_MS ? snap : null, day = new Date(now).toDateString();
-  return useMemo(() => {
+  }, [route, gen]);
+  const data = got && got.route === route ? got.data : undefined, gap = got && got.route === route ? got.gap : null;
+  const fresh = snap && now - snap.fetched <= CLOSURES_STALE_MS ? snap : null, day = new Date(now).toDateString(), over = ended(fresh?.items, now);
+  const blocks = useMemo(() => {
     if (!route || data === undefined) return undefined;
     const list = blocksOn(route, data?.roads ?? [], data?.spots ?? [], fresh, new Date(now), truck);
     return !data && !list.length ? null : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, data, fresh, day, truck]);
+  }, [route, data, fresh, day, over, truck]);
+  return { blocks, gap };
 }
 
 // ---- Closures snapshot ----
@@ -113,12 +154,12 @@ export async function fetchSnapshot(host: string, fetchFn: typeof fetch = fetch,
   try {
     const url = `${host}/closures.json`;
     const res = await fetchFn(url, { signal: ctl.signal, headers: labelFor(url) });
-    if (!res.ok) return `No closures from the host (HTTP ${res.status}).`;
+    if (!res.ok) return "Couldn't load road closures.";
     const s = checkSnapshot(await res.json());
     if (typeof s !== 'string') await kept().write(JSON.stringify(s));
     return s;
   } catch {
-    return 'No closures: probably no signal.';
+    return "Couldn't load road closures. There may be no signal.";
   } finally {
     clearTimeout(timer);
   }
@@ -169,10 +210,15 @@ export function useRoads(p: Point | null): RoadsState {
       const f = await roadsFile(p);
       if (!f) return { limits: null, summary: null, source: null, problem: `No road data on the phone for this place. ${whereToGet(p)}` };
       const db = await openDb(f.file);
-      return { summary: await findRoads(p, db, new Date()), limits: await findLimits(p, db), source: f.source, problem: null };
+      // The road list shows as soon as it is worked out, and the limits after it (speed plan step 8, P17).
+      const summary = await findRoads(p, db, new Date());
+      if (live) setSt((s) => ({ ...s, summary, source: f.source, problem: null }));
+      // A fault in the limits never takes the road list away (X14): the limits are said to be missing.
+      const limits = await findLimits(p, db).catch(() => null);
+      return { summary, limits, source: f.source, problem: limits ? null : NO_LIMITS_OPEN };
     })().then(
       (r) => { if (live) setSt((s) => ({ ...s, ...r })); },
-      (e) => { if (live) setSt((s) => ({ ...s, summary: null, limits: null, problem: `Could not read the road data: ${String(e)}` })); },
+      () => { if (live) setSt((s) => ({ ...s, summary: null, limits: null, problem: NO_ROADS_OPEN })); },
     );
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,7 +235,7 @@ export function useRoads(p: Point | null): RoadsState {
     };
     const host = liveOf(await loadState());
     let snap = await loadSnapshot();
-    if (!host) { show(null, 'Road closures are not set up yet: the closures feed has no host. Check VicTraffic.'); return; }
+    if (!host) { show(null, "This version of Sizeup can't load road closures. Check VicTraffic."); return; }
     if (!force && snap && Date.now() - snap.fetched < FRESH_MS) { show(snap, null); return; }
     show(snap, null, true);
     const got = await fetchSnapshot(host);
@@ -199,5 +245,7 @@ export function useRoads(p: Point | null): RoadsState {
   }, [at]);
 
   useEffect(() => { closures(false); return () => { run.current++; }; }, [closures]);
-  return { ...st, refresh: () => closures(true) };
+  // The same function from one draw to the next: screens set their 5 minute timer by it (X2).
+  const refresh = useCallback(() => { closures(true); }, [closures]);
+  return { ...st, refresh };
 }

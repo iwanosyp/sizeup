@@ -76,6 +76,7 @@ test('closures near the job, current only, and none from an old snapshot', () =>
   assert.ok(Math.abs(near[0].metres - 500) < 1);
   assert.equal(closureTitle(near[0]), 'Near Rd: fire');
   assert.equal(closureTitle(near[1]), 'Mid Rd: lane closed');
+  assert.equal(closureTitle({ ...near[1], impact: 'Road closed', planned: true, hours: '20:00 to 05:00' }), 'Mid Rd: road closed (planned works 20:00 to 05:00)');
   assert.equal(closuresNear(job, snap, 1000 + CLOSURES_STALE_MS + 1), null);
   assert.equal(typeof checkSnapshot({ format: 2 }), 'string');
   assert.equal(typeof checkSnapshot(snap), 'object');

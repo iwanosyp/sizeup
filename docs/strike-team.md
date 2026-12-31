@@ -1,6 +1,6 @@
 # Strike team mode
 
-Status: draft from a brainstorm with Alex, 25 Dec 2026. Mock-up: `docs/mockups/strike-team.html`. Not built. The first version, marks and empty water, is N17: `docs/strike-team-plan.md`, which wins where the two differ. Fill and Last spot are B10. Sharing marks and truck positions is N23, planned: `docs/strike-team-sharing.md` (D48). What Alex has decided is D25 to D30. Everything marked **Proposed** still needs a decision.
+Status: draft from a brainstorm with Alex, 25 Dec 2026. Mock-up: `docs/mockups/strike-team.html`. Not built. The first version, marks and empty water, is N17: `docs/strike-team-plan.md`, which wins where the two differ. Fill and Last spot are B10. Sharing marks and truck positions is N23, planned: `docs/strike-team-sharing.md` (not in the public copy) (D48). What Alex has decided is D25 to D30. Everything marked **Proposed** still needs a decision.
 
 ## The problem
 
@@ -25,7 +25,7 @@ A **deployment** the crew starts and ends, holding **marks** on the map. Every m
 | Fill point | Many | One the crew has used or been told about |
 | Gate, hazard | Many | |
 
-- **Mark here or mark there (Proposed).** Staging or a fill point is usually where the truck is. A fire front usually isn't. So a mark is either at the truck in one tap, or placed by moving the map under a fixed pin, which the app already does for the job's point.
+- **Mark here or mark there (Proposed).** Staging or a fill point is usually where the truck is. A fire front usually isn't. So a mark is either at the truck in one tap, or placed by moving the map under a fixed pin, which the app already does for the job's point. **Changed by D64, 27 Dec 2026:** every mark is placed, starting at the truck, and a long press on the map saves one where it was held.
 - **Say what it is, then save (D26).** Two taps at the truck, three for something placed on the map. Every mark has a name.
 - **Newer replaces older for the "one current" marks (Proposed).** Any mark can be moved or removed.
 

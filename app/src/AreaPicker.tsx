@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { nice } from './job.ts';
 import { font, themed } from './theme.ts';
-import { Tick, useLook } from './ui.tsx';
+import { PageTop, Tick, useLook } from './ui.tsx';
 
 type Props = {
   areas: string[];
@@ -24,9 +24,10 @@ export function AreaPicker({ areas, current, onPick, onCancel }: Props) {
   return (
     <View style={{ flex: 1 }}>
       <View style={s.top}>
-        <Text style={ui.h1}>Your area</Text>
-        <Text style={ui.body}>Pick the locality your brigade covers. When a road name is in several places, Sizeup puts the nearest first. Kept on this phone only.</Text>
-        <TextInput style={ui.input} value={filter} onChangeText={setFilter} placeholder="Search localities" placeholderTextColor={c.quiet} accessibilityLabel="Search localities" autoCapitalize="characters" />
+        <PageTop title="Your area" onBack={onCancel} />
+        <Text style={ui.body}>Places near here are listed first.</Text>
+        {current && <Pressable style={ui.link} onPress={() => onPick(null)} accessibilityRole="button" accessibilityLabel="Clear your area"><Text style={ui.linkText}>Clear {nice(current)}</Text></Pressable>}
+        <TextInput style={ui.input} value={filter} onChangeText={setFilter} placeholder="Search suburbs and towns" placeholderTextColor={c.quiet} accessibilityLabel="Search suburbs and towns" autoCapitalize="characters" />
       </View>
       <ScrollView contentContainerStyle={s.list} keyboardShouldPersistTaps="handled">
         {shown.map((a) => (
@@ -35,23 +36,15 @@ export function AreaPicker({ areas, current, onPick, onCancel }: Props) {
             <Text style={[s.rowText, a === current && ui.onText]}>{nice(a)}</Text>
           </Pressable>
         ))}
-        {!shown.length && <Text style={ui.body}>No locality by that name in this area's data.</Text>}
+        {!shown.length && <Text style={ui.body}>{areas.length ? "No suburb or town by that name in the maps on this phone." : 'Suburbs and towns come with the offline maps. Download your district first, in Offline maps.'}</Text>}
       </ScrollView>
-      <View style={s.bottom}>
-        {current && (
-          <Pressable style={[ui.btn, s.grow]} onPress={() => onPick(null)} accessibilityRole="button"><Text style={ui.btnText}>Clear</Text></Pressable>
-        )}
-        <Pressable style={[ui.btn, s.grow]} onPress={onCancel} accessibilityRole="button"><Text style={ui.btnText}>Back</Text></Pressable>
-      </View>
     </View>
   );
 }
 
 const styles = themed((c) => StyleSheet.create({
-  top: { padding: 16, gap: 12 },
+  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8 },
   list: { paddingBottom: 16 },
   place: { minHeight: 52, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: c.rule, flexDirection: 'row', gap: 10, alignItems: 'center' },
   rowText: { color: c.ink, fontFamily: font.regular, fontSize: 17 },
-  bottom: { flexDirection: 'row', gap: 8, padding: 16, borderTopWidth: 1, borderTopColor: c.rule },
-  grow: { flex: 1 },
 }));

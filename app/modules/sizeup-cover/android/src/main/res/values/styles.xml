@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- MapLibre's own: what covers a map until its first picture. Cream (#F0E9E1) when a theme doesn't say. -->
+  <attr name="maplibre_foregroundLoadColor" format="color" />
+  <!-- The page colours in src/theme.ts; test/theme.test.ts holds them the same. -->
+  <style name="SizeupCoverNight"><item name="maplibre_foregroundLoadColor">#070707</item></style>
+  <style name="SizeupCoverDay"><item name="maplibre_foregroundLoadColor">#EFEFEF</item></style>
+</resources>

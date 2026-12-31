@@ -98,7 +98,7 @@ A list, rows 60 high, each with a line under it:
 A map of every incident in the CFA feed that isn't Safe or a false alarm, opening on the job at a view about 20 km across. It can be panned, zoomed out to the whole state, and turned. The rest of Victoria is drawn from a small map carried in the app (`packs/state.py`, zoom 0 to 9), so away from the downloaded district it is roads and towns only.
 
 - A fire is an orange square (#E8742C), anything else a grey one (#9AA0A6), both with a black edge, 16 across. The job's pin shows.
-- Under the map, the incidents in view, nearest the job first: "**Grass fire**, going · small", then "Bellarine Hwy, 4.2 km NW · updated 05:02". Tap one to centre the map on it.
+- Under the map, the incidents in view, nearest the job first: "**Grass fire**, going", then "Bellarine Hwy, 4.2 km NW · updated 05:02". Tap one to centre the map on it.
 - At the top: "CFA feed · read 2 min ago".
 - It reads the feed when the page opens and every 2 minutes while it is open. Nothing about the job is sent (D19).
 - Under CFA's CC BY 4.0 licence (D34).

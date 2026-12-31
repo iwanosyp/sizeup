@@ -8,10 +8,12 @@ import { compass } from './weather.ts';
 const ordinary = (text: string) => /\bsealed\b/.test(text) && !/\bunsealed\b/.test(text);
 
 /** The job's own road, when it is worth knowing about. Closures and limits are drawn where they are (roadMarks.ts). */
+export const NO_ROAD = 'No road mapped within 150 m';
 export function accessNote(r: RoadSummary | null): string | null {
   if (!r) return null;
-  if (!r.access) return 'No road mapped within 150 m';
-  return ordinary(r.access.text) ? null : r.access.text;
+  if (!r.access) return NO_ROAD;
+  const one = r.wayIn?.one ? r.wayIn.text : null;
+  return [ordinary(r.access.text) ? null : r.access.text, one].filter(Boolean).join('. ') || null;
 }
 
 const byRoad = (w: WaterPoint | Ranked) => ('road' in w ? roadOf(w) : null);
@@ -38,4 +40,16 @@ export function waterNote({ result: r, busy, problem }: WaterState): string | nu
   if (!r.hydrants.length) return r.partial ? 'Finding hydrants...' : 'No hydrant in the data within 30 km.';
   if (r.partial) return PARTIAL;
   return r.by === 'line' ? 'Hydrant distances are in a straight line, not by road.' : null;
+}
+
+/**
+ * What an unverified tank or dam is, and where it comes from (F42): Vicmap's own layer and
+ * feature number, so anyone can look it up, and the pack it was read from once known.
+ */
+export function aboutWater(w: { id: number; kind: WaterPoint['kind'] }, from: string | null): { what: string; source: string } {
+  const what = w.kind === 'tank'
+    ? 'Vicmap maps this as a water tank, from aerial photos. Nobody has checked it is there, has water, or that a truck can reach it or draw from it.'
+    : 'Vicmap maps this as a dam, from aerial photos. Nobody has checked it holds water, or that a truck can reach it.';
+  const layer = w.kind === 'tank' ? 'water structures' : 'water points';
+  return { what, source: `Vicmap Hydro, © State of Victoria (CC BY 4.0): ${layer}, feature ${w.id}.${from ? ` ${from}.` : ''}` };
 }

@@ -12,11 +12,12 @@ The same app as on the phone, built with Expo for the web and served at `app.siz
 | `modules/sizeup-routing` | Valhalla 3.9.3 in WebAssembly (`../modules/sizeup-routing/web/`), one call at a time | `routing.ts` |
 | The Back button (`BackHandler`) | The browser's Back, through one spare history entry: it closes what is open and asks before finishing a job, as on Android. A reload still loses the job, which is only ever in memory | `back.ts` |
 | `modules/sizeup-intent` | A link such as `app.sizeup.au/?text=…`, read once | `intent.ts` |
+| `modules/sizeup-crash` | The browser's name and version. The page's own errors, and a page the browser stopped, are noted in `../src/crashStore.ts` | `crash.ts` |
 
 - **Start:** `App.tsx` opens storage and loads maplibre-gl, then starts the app. maplibre-gl and the routing
   engine are files of their own beside the app (`/maplibre/`, `/routing/`), not in the bundle.
-- **Offline:** `sw.template.js` becomes `sw.js`, a service worker that keeps every file of the build. The test
-  area's map data is copied into storage the first time it is used, as on the phone. Districts download
+- **Offline:** `sw.template.js` becomes `sw.js`, a service worker that keeps every file of the build. The rough
+  map of the state is copied into storage the first time it is used, as on the phone. Districts download
   into storage from `maps.sizeup.au`, which allows `app.sizeup.au` to read it (R2 CORS, 26 Dec 2026).
 - **Cross-origin isolated:** expo-sqlite's web version needs it, so `app.sizeup.au` sends COOP and COEP headers.
   Every outside service the app reads must allow it: maps, live and Open-Meteo do. CFA's feed doesn't, so the
@@ -36,9 +37,14 @@ Map updates: a browser can't say whether it is on Wi-Fi, so the daily check only
 screen says "Map update ready: District 7 (52 MB). Get it in Offline maps." (`packStore.ts`).
 
 Build: `bash web/build.sh [OUT]` from `app/` (default `web/dist`). Check: `node web/check.mjs` builds it and
-runs made-up jobs in Chromium, online and offline, including a street-only address. It is part of
+runs made-up jobs in Chromium, on a District 7 it downloads through setup (`tools/test-maps.sh` first), online and offline, including a street-only address. It is part of
 `node scripts/check.mjs`, and says "not run" where there is no Playwright, as on GitHub.
 Deploy: `bash ../web/upload.sh web/dist` (`../web/README.md`).
+
+Speed: `node web/speed.mjs [DIST] [slow]` times the maps as the speed review did (`../../`docs/speed-review-2026-12-30.md` (not in the public copy)`): stored, with the network off and the processor slowed 4 times, and with `slow` a first visit at 10 and 4 Mbps through one shared link. It also counts the maps built per job. For looking at, not a pass or fail, so it isn't in the check. `maplibre.tsx` records each map's times only when the speed check asks.
+
+Tablets: `node web/tablets.mjs OUT` saves a picture of 36 screens at tablet sizes and lists controls that are
+off the screen or small (N27, `docs/tablets.md` (not in the public copy)). It is for looking at, not a pass or fail, so it isn't in the check.
 
 Not checked here: Safari, an iPhone, the home screen, two weeks unused, and location and voice while driving.
 Those are S28's questions (`docs/site-and-browser-plan.md`).

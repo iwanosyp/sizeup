@@ -75,6 +75,22 @@ export function fitView(points: Point[], s: Size, top: number, foot: number, mos
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
+/** An Unverified ring and its word, as drawn on the maps: about this wide and tall. */
+export const RING_W = 84, RING_H = 56;
+
+/**
+ * Of these points, in order of how much they matter, the ones whose rings don't sit on one already
+ * kept (V8). The rest come back as the map is zoomed in. `others` are left out, not moved.
+ */
+export function apart<T extends Point>(points: T[], v: View, s: Size, w = RING_W, h = RING_H): { kept: T[]; others: number } {
+  const kept: { p: T; at: XY }[] = [];
+  for (const p of points) {
+    const at = toScreen(v, s, p);
+    if (!kept.some((k) => Math.abs(k.at.x - at.x) < w && Math.abs(k.at.y - at.y) < h)) kept.push({ p, at });
+  }
+  return { kept: kept.map((k) => k.p), others: points.length - kept.length };
+}
+
 export const LABEL_H = 48;
 /** About how wide a label is, from its words. */
 export const labelWidth = (text: string) => 64 + text.length * 12;

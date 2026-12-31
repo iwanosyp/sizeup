@@ -15,7 +15,7 @@ export function serve(files, request) {
   const found = Object.hasOwn(files, path) && path !== '/404';
   const [body, type] = files[found ? path : '/404'];
   // no-transform stops Cloudflare adding its analytics script to the pages: the policy says there is none.
-  // Pages for 5 minutes, so a fix shows quickly. Fonts for a month: they don't change.
-  const age = path.endsWith('.ttf') ? 2592000 : 300;
+  // Pages for 5 minutes, so a fix shows quickly. Fonts for a month: they don't change. Pictures for a day.
+  const age = path.endsWith('.ttf') ? 2592000 : path.endsWith('.webp') ? 86400 : 300;
   return new Response(request.method === 'HEAD' ? null : body, { status: found ? 200 : 404, headers: { ...HEADERS, 'Content-Type': type, 'Cache-Control': `public, no-transform, max-age=${found ? age : 60}` } });
 }

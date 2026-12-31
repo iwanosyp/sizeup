@@ -6,13 +6,17 @@ import { compass } from './weather.ts';
 import type { Point } from './location.ts';
 
 export type Kind = 'hydrant' | 'tank' | 'dam';
-export type WaterPoint = { id: number; kind: Kind; lat: number; lon: number; verified: string | null; substance: string | null };
+export type WaterPoint = {
+  id: number; kind: Kind; lat: number; lon: number; verified: string | null; substance: string | null;
+  /** Larger dams and small lakes, from their outline (D84): mapped area in m², and the name Vicmap gives. Not in older packs. */
+  area?: number | null; name?: string | null;
+};
 export type Ranked = WaterPoint & {
   /** Straight line from the job, metres. */
   line: number;
   /** Bearing from the job, degrees. */
   bearing: number;
-  /** By road, when routing worked: metres and seconds (times x 1.15, S11). */
+  /** By road, when routing worked: metres and seconds (times x 1.25, D100). */
   road: { metres: number; seconds: number } | null;
 };
 export type WaterResult = {
@@ -23,6 +27,8 @@ export type WaterResult = {
   why: string | null;
   /** True while hydrants further out are still being checked: the order may change. */
   partial?: boolean;
+  /** Mapped hydrants within 500 m in a straight line: a count of points, nothing about mains or flow. */
+  within500?: number;
   /** How many the crew marked empty or can't use on a deployment were left out (N17), of each list. */
   left?: { hydrants: number; mapped: number };
 };
@@ -45,13 +51,13 @@ export const CANDIDATES = 50;
 export const HYDRANT_MAX_M = 30000;
 /** The second look tries one hydrant in each block this wide, this many blocks at a time. */
 const BLOCK_M = 800, BATCH = 100;
-/** Then every hydrant in the quickest blocks: those within this many seconds of the third best, up to so many hydrants. */
-const BLOCK_SLACK_S = 120, REFINE = 600;
+/** Then every hydrant in the quickest blocks: those within this many seconds (after TIME_FACTOR) of the third best, up to so many hydrants. */
+const BLOCK_SLACK_S = 130, REFINE = 600;
 /** No road is quicker than this: the 110 km/h limit, in metres a second. */
 const TOP_SPEED = 110 / 3.6;
 export const SHOW = 3;
-/** Valhalla runs faster than Google; S11 and S16 found x1.15 puts 95% of sealed trips within 2 minutes. */
-export const TIME_FACTOR = 1.15;
+/** Valhalla runs faster than Google: a median 0.80 of its time on sealed roads (S11), and x1.15 still ran short on real drives (D100). */
+export const TIME_FACTOR = 1.25;
 /** Mapped water further than this in a straight line is not worth listing. */
 export const MAPPED_MAX_M = 5000;
 
@@ -187,6 +193,14 @@ export function dist(m: number): string {
 export const mins = (s: number) => (s < 90 ? '1 min' : `${Math.round(s / 60)} min`);
 
 export const kindLabel: Record<Kind, string> = { hydrant: 'Hydrant', tank: 'Tank', dam: 'Dam' };
+
+/** "Blue Lake, mapped area about 5.1 ha", "mapped area about 6,000 m²", or null for a dam mapped as a point. Never depth. */
+export function areaWords(w: WaterPoint): string | null {
+  if (!w.area || !(w.area > 0)) return null;
+  const a = w.area < 10000 ? `about ${(Math.max(100, Math.round(w.area / 100) * 100)).toLocaleString('en-AU')} m²` : `about ${(w.area / 10000).toFixed(1)} ha`;
+  const name = w.name ? w.name.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : null;
+  return [name, `mapped area ${a}`].filter(Boolean).join(', ');
+}
 
 /** One line for a water point: "1.2 km by road, 3 min · 600 m NE". */
 export function describe(w: Ranked): string {

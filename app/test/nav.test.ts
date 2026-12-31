@@ -28,8 +28,23 @@ test('reads a route: roundabouts are one step, with the exit', () => {
     ['roundabout', 1, 'Portarlington Road'], ['left', undefined, 'Mcadams Lane'], ['arrive', undefined, ''],
   ]);
   assert.ok(Math.abs(r.length / 1000 - raw[2].trip.summary.length) < 0.05);
-  assert.ok(Math.abs(r.time / raw[2].trip.summary.time - 1.15) < 0.02);
+  assert.ok(Math.abs(r.time / raw[2].trip.summary.time - 1.25) < 0.02);
   assert.equal(phrase(r.steps[1]), 'at the roundabout, take the third exit into High Street');
+});
+
+test('a roundabout knows which way the route leaves it', () => {
+  // In from the south, clockwise round a ring, out to the west, the north or the east.
+  const enc = (ps: [number, number][]) => { let o = '', la = 0, lo = 0; const e = (v: number) => { let n = v < 0 ? ~(v << 1) : v << 1; while (n >= 32) { o += String.fromCharCode((32 | (n & 31)) + 63); n >>= 5; } o += String.fromCharCode(n + 63); };
+    for (const [y, x] of ps) { const a = Math.round(y * 1e6), b = Math.round(x * 1e6); e(a - la); e(b - lo); la = a; lo = b; } return o; };
+  const at = (e: number, n: number): [number, number] => [-38 + n / 110540, 144.5 + e / (111320 * Math.cos((38 * Math.PI) / 180))];
+  const ring: [number, number][] = [[0, -10], [-10, 0], [0, 10], [10, 0]];
+  for (const [n, want] of [[1, -90], [2, 0], [3, 90]] as const) {
+    const [e, q] = ring[n], ps = [at(0, -200), ...ring.slice(0, n + 1).map(([x, y]) => at(x, y)), at(e * 20, q * 20)];
+    const m = (type: number, b: number, c: number, more = {}) => ({ type, instruction: 'x.', street_names: ['Test Road'], begin_shape_index: b, end_shape_index: c, length: 0.1, time: 10, ...more });
+    const r = parseRoute({ trip: { legs: [{ shape: enc(ps), maneuvers: [m(1, 0, 1), m(26, 1, 1 + n, { roundabout_exit_count: n }), m(27, 1 + n, 2 + n), m(4, 2 + n, 2 + n)] }] } }) as Route;
+    assert.equal(r.steps[0].turn, 'roundabout'); assert.equal(r.steps[0].exit, n);
+    assert.ok(Math.abs(r.steps[0].bend! - want) <= 2, `exit ${n}: ${r.steps[0].bend}`);
+  }
 });
 
 test('leaving Wallington across the median is not called a U-turn', () => {
@@ -147,8 +162,11 @@ test('every arrow points the way its words say', () => {
     return { in: pts[0], out: pts[pts.length - 2] };
   };
   for (const t of ['left', 'slight left', 'sharp left'] as const) { const p = tip(turnPath(t)); assert.ok(p.out[0] < p.in[0], t); }
-  for (const t of ['right', 'slight right', 'sharp right', 'u-turn', 'roundabout'] as const) { const p = tip(turnPath(t)); assert.ok(p.out[0] > p.in[0], t); }
+  for (const t of ['right', 'slight right', 'sharp right', 'u-turn'] as const) { const p = tip(turnPath(t)); assert.ok(p.out[0] > p.in[0], t); }
   assert.equal(tip(turnPath('straight')).out[0], 24);
+  // A roundabout's arrow leaves the way the route does (D114).
+  const out = (bend: number) => tip(turnPath('roundabout', bend)).out;
+  assert.ok(out(-90)[0] < 10); assert.ok(out(90)[0] > 38); assert.deepEqual(out(0), [24, 3]); assert.ok(out(180)[1] > 24 && out(180)[0] > 24);
 });
 
 test('parked well off the road: it waits, joins when it gets there, and finds a new way if it goes elsewhere', () => {

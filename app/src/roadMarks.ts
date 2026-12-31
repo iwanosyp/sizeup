@@ -1,14 +1,15 @@
 // Closures, hazards, limits and fords as marks on the maps (N22, D46). Closures and hazards are
 // DTP's; height and load limits, fords and tracks closed for the season are Vicmap's. A closed
 // length is drawn along its road. Each says what it is in the source's words. Facts only. Pure.
+import { closedWords } from './glance.ts';
 import { nice } from './job.ts';
 import type { Point } from './location.ts';
 import type { Block } from './nav/way.ts';
-import { away, type Closure, CLOSURE_M, current, dayLabel, decodeLine, LOW_M, metresToLine, NEAR_M, type Road, seasonallyClosed, type Spot, roadClosed } from './roads.ts';
+import { away, type Closure, CLOSURE_M, current, dayLabel, plannedNote, works, decodeLine, LOW_M, metresToLine, NEAR_M, type Road, seasonallyClosed, type Spot, roadClosed } from './roads.ts';
 import { fromMelbourne, when } from './time.ts';
 import { tooMuch, type Truck } from './truck.ts';
 
-export type RoadKind = 'closed' | 'hazard' | 'height' | 'load' | 'ford';
+export type RoadKind = 'closed' | 'hazard' | 'works' | 'height' | 'load' | 'ford';
 export type RoadMark = {
   /** The same as its Block's, when it is on the route. */
   id: string;
@@ -45,13 +46,13 @@ export function middle(line: [number, number][]): [number, number] {
 
 /** DTP's closures and hazards. Closed only when DTP says the road is closed. */
 export function closureMarks(job: Point, items: Closure[], now: number): RoadMark[] {
-  return items.filter((c) => current(c) && c.at.length).map((c) => {
+  return items.filter((c) => current(c, now) && c.at.length).map((c) => {
     const what = c.impact || c.subtype || c.type || 'Disruption', why = c.impact ? c.subtype || c.type : null;
     const at = c.updated ? fromMelbourne(c.updated) : null, metres = metresToLine(job, c.at);
     return {
-      id: `c${c.id}`, kind: roadClosed(c) ? 'closed' : 'hazard', at: c.at.length > 1 ? middle(c.at) : c.at[0], line: c.at.length > 1 ? c.at : null,
+      id: `c${c.id}`, kind: works(c) ? 'works' : roadClosed(c) ? 'closed' : 'hazard', at: c.at.length > 1 ? middle(c.at) : c.at[0], line: c.at.length > 1 ? c.at : null,
       title: why && why.toLowerCase() !== what.toLowerCase() ? `${what}: ${why.toLowerCase()}` : what, road: c.road && nice(c.road), detail: c.description,
-      source: `DTP${c.updated ? `, updated ${at === null ? c.updated : when(at, now)}` : ''}`, metres, near: metres <= CLOSURE_M, label: '',
+      source: `DTP${c.planned ? ` ${plannedNote(c)!.toLowerCase()}` : ''}${c.updated ? `, updated ${at === null ? c.updated : when(at, now)}` : ''}`, metres, near: metres <= CLOSURE_M, label: '',
     };
   });
 }
@@ -85,7 +86,7 @@ export function limitMarks(job: Point, roads: Road[], spots: Spot[], now: number
     if (ford) put(`f${r.id}`, 'ford', line, false, 'Ford', r.name, 'Ford');
     limits(`r${r.id}`, line, r.height, r.load, r.name, null);
   }
-  for (const s of spots) if (s.kind !== 'gate' && s.kind !== 'barrier') limits(`p${s.id}`, [[s.lon, s.lat]], s.height, s.load, s.name, s.updated);
+  for (const s of spots) if (s.kind !== 'gate' && s.kind !== 'barrier' && s.kind !== 'level_crossing') limits(`p${s.id}`, [[s.lon, s.lat]], s.height, s.load, s.name, s.updated);
   const out: RoadMark[] = [];
   for (const m of all.sort((a, b) => a.metres - b.metres)) add(out, m);
   return out;
@@ -100,7 +101,7 @@ export function withRoute(job: Point, marks: RoadMark[], blocks: Block[] | null 
     if (!id || !p || marks.some((m) => m.id === b.id)) continue;
     const kind: RoadKind = id[2] === 'h' ? 'height' : id[2] === 'l' ? 'load' : id[3] === 'f' ? 'ford' : 'closed';
     const at: [number, number] = [p.lon, p.lat], metres = metresToLine(job, [at]);
-    add(out, { id: b.id, kind, at, line: null, title: kind === 'closed' ? b.say : b.text, road: b.road && nice(b.road), detail: b.keep ? yours(b.keep) : null, source: `Vicmap${pack ? `, ${pack}` : ''}`,
+    add(out, { id: b.id, kind, at, line: null, title: kind === 'closed' ? b.say : b.text, road: b.road && nice(b.road), detail: b.keep ? yours(b.keep) : null, source: `Vicmap${b.source ?? pack ? `, ${b.source ?? pack}` : ''}`,
       metres, near: false, label: kind === 'ford' ? 'Ford' : /[\d.]+ (m|t)$/.exec(b.text)?.[0] ?? '' });
   }
   return out;
@@ -110,13 +111,27 @@ export function withRoute(job: Point, marks: RoadMark[], blocks: Block[] | null 
 export function countWords(marks: RoadMark[]): string | null {
   const n = (...k: RoadKind[]) => marks.filter((m) => m.near && k.includes(m.kind)).length;
   const some = (x: number, one: string) => (x ? `${x} ${one}${x === 1 ? '' : 's'}` : null);
-  return [n('closed') ? `${n('closed')} closed` : null, some(n('hazard'), 'hazard'), some(n('height', 'load'), 'limit'), some(n('ford'), 'ford')].filter(Boolean).join(', ') || null;
+  return [n('closed') ? closedWords(n('closed')) : null, some(n('hazard'), 'hazard'), n('works') ? `${n('works')} planned works` : null, some(n('height', 'load'), 'limit'), some(n('ford'), 'ford')].filter(Boolean).join(', ') || null;
 }
 
 /** The points to fit on the screen to see them all, with the job. A long closure counts only where it is near. */
 export function reach(job: Point, marks: RoadMark[]): Point[] {
   const near = marks.filter((m) => m.near).flatMap((m) => [m.at, ...(m.line ?? [])]).filter((p) => metresToLine(job, [p]) <= CLOSURE_M);
   return [job, ...near.map(([lon, lat]) => ({ lon, lat }))];
+}
+
+/**
+ * How far out road marks are drawn (D109). Further out they pile up and hide CFA's incidents: closures and
+ * hazards wait for about 50 km across a phone, and limits and fords, which are many, for about 12 km, but for
+ * those near the job or the truck, which come with the closures.
+ */
+export const CLOSURES_FROM = 9, LIMITS_FROM = 11;
+/** The zoom as far as marks go, so the drawn ones are only picked again when they change. */
+export const markLevel = (zoom: number) => (zoom >= LIMITS_FROM ? LIMITS_FROM : zoom >= CLOSURES_FROM ? CLOSURES_FROM : 0);
+/** The marks to draw at a zoom. keep: those drawn at any zoom, such as the ones on the route. */
+export function marksAt(marks: RoadMark[], zoom: number, keep: (m: RoadMark) => boolean = () => false): RoadMark[] {
+  if (zoom >= LIMITS_FROM) return marks;
+  return marks.filter((m) => keep(m) || (zoom >= CLOSURES_FROM && (m.near || !(m.kind === 'height' || m.kind === 'load' || m.kind === 'ford'))));
 }
 
 /** Two lists as one: the limits round the truck and those round where the map is looking (N17). An id is only unique within one pack. */
@@ -132,12 +147,14 @@ export function markWords(m: RoadMark, onRoute: boolean, from: 'the job' | 'the 
   return { title: m.title, where: `${at}${onRoute ? '. On the route Sizeup is giving' : ''}`, detail: m.detail, source: m.source };
 }
 
-const TOP: Record<RoadKind, number> = { ford: 0, load: 1, height: 1, hazard: 2, closed: 3 };
+const TOP: Record<RoadKind, number> = { works: 0, ford: 0, load: 1, height: 1, hazard: 2, closed: 3 };
 /** The marks for the map: a line for each closed length, and a point for every mark. */
 export const markShapes = (marks: RoadMark[]) => ({
   type: 'FeatureCollection',
   features: marks.flatMap((m) => {
-    const properties = { id: m.id, image: `road-${m.kind}`, label: m.label, top: TOP[m.kind], closed: m.kind === 'closed' };
+    // A height or load limit is written inside its sign, "4.3m" or "15t" (F11), so it has no words under it.
+    const sign = m.kind === 'height' || m.kind === 'load' ? m.label.replace(/ /g, '') : '';
+    const properties = { id: m.id, image: `road-${m.kind}`, label: sign ? '' : m.label, sign, top: TOP[m.kind], closed: m.kind === 'closed' };
     return [...(m.line ? [{ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: m.line } }] : []), { type: 'Feature', properties, geometry: { type: 'Point', coordinates: m.at } }];
   }),
 });

@@ -63,6 +63,8 @@ Before the first screen, once per install, and again if its wording changes:
 
 > **Before you use Sizeup**
 >
+> (The first two lines and "Unofficial. Not a warning service." were replaced on 29 Dec 2026, D68.)
+>
 > **Sizeup is unofficial.** It is not from CFA or EMV, and they have not checked it.
 >
 > **It is not a warning service.** For warnings, use VicEmergency.

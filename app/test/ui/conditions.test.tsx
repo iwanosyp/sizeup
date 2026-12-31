@@ -54,6 +54,8 @@ test('wind now, gusts, temperature and humidity, marked as a forecast', async ()
   expect(await screen.findByText('From NW 38 km/h')).toBeTruthy();
   expect(screen.getByText('Gusts 62 km/h')).toBeTruthy();
   expect(screen.getByText('36°C · humidity 9%')).toBeTruthy();
+  // Worked out on the phone, nothing sent (plan item 1).
+  expect(screen.getByText(/^Sunset \d\d:\d\d · last light about \d\d:\d\d$/)).toBeTruthy();
   expect(screen.getByText(/^Forecast · /)).toBeTruthy();
   expect(screen.getByText(/Wind on the fireground can be very different/)).toBeTruthy();
   expect(calls).toEqual([expect.stringMatching(/latitude=-38\.2&longitude=144\.5&/)]);
@@ -62,7 +64,7 @@ test('wind now, gusts, temperature and humidity, marked as a forecast', async ()
 test('a wind change is called out with its time', async () => {
   respond(HOT_DAY);
   await render(<Conditions point={job} now={NOW} />);
-  expect(await screen.findByText(`Wind change about ${clockOf(T0 + 3 * 3600)}: from NW to SW, 45 km/h, gusts 85`)).toBeTruthy();
+  expect(await screen.findByText(`Wind change between ${clockOf(T0 + 2 * 3600)} and ${clockOf(T0 + 3 * 3600)}: from NW to SW, 45 km/h, gusts 85`)).toBeTruthy();
   expect(screen.getByText(`Strongest gusts 85 km/h about ${clockOf(T0 + 3 * 3600)}.`)).toBeTruthy();
 });
 
@@ -76,7 +78,7 @@ test('a steady day says there is no change', async () => {
 test('no signal and nothing kept: says so, and can try again', async () => {
   noSignal();
   await render(<Conditions point={job} now={NOW} />);
-  expect(await screen.findByText(/probably no signal/)).toBeTruthy();
+  expect(await screen.findByText(/There may be no signal/)).toBeTruthy();
   respond(CALM);
   await fireEvent.press(screen.getByText('Get a new forecast'));
   expect(await screen.findByText('From E 8 km/h')).toBeTruthy();
@@ -92,7 +94,7 @@ test('the last forecast is kept for no signal, and greyed and warned when old', 
   calls = [];
   (Date.now as jest.Mock).mockReturnValue(NOW + 4 * 3600_000);
   await render(<Conditions point={{ lat: -38.21, lon: 144.52 }} now={NOW + 4 * 3600_000} />); // same area, 4 hours on
-  expect(await screen.findByText('From NW 38 km/h')).toBeTruthy();
+  expect(await screen.findByText('From SW 35 km/h')).toBeTruthy(); // the hour that has come, not the one it was fetched in (R2)
   expect(await screen.findByText(/Old forecast, from 4 h 0 min ago/)).toBeTruthy();
   expect(await screen.findByText(/Showing the last forecast/)).toBeTruthy();
 });
@@ -104,7 +106,7 @@ test('a kept forecast for another area is not shown', async () => {
   await act(async () => { await first.unmount(); });
   noSignal();
   await render(<Conditions point={{ lat: -37.81, lon: 144.96 }} now={NOW} />);
-  expect(await screen.findByText(/probably no signal/)).toBeTruthy();
+  expect(await screen.findByText(/There may be no signal/)).toBeTruthy();
   expect(screen.queryByText('From NW 38 km/h')).toBeNull();
 });
 
@@ -120,10 +122,11 @@ test('a fresh kept forecast is used without asking again', async () => {
   expect(calls).toEqual([]);
 });
 
-test('the service saying no is shown as it is', async () => {
+test('the service saying no is said in our words, not its own (W19)', async () => {
   respond({ error: true, reason: 'Daily API request limit exceeded. Please try again tomorrow.' });
   await render(<Conditions point={job} now={NOW} />);
-  expect(await screen.findByText(/Daily API request limit exceeded/)).toBeTruthy();
+  expect(await screen.findByText(/^Couldn't load the forecast\. Sizeup will try again soon\./)).toBeTruthy();
+  expect(screen.queryByText(/Daily API/)).toBeNull();
 });
 
 test('credit link and the fire danger link', async () => {

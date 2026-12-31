@@ -6,11 +6,15 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { font, themed } from './theme.ts';
+import { useOpenKey } from './openKey.ts';
 import { useLook } from './ui.tsx';
 
 export const ROUND = 56;
 /** The map's credit, just right of the stack button, level with its middle, rather than under it. */
 export const BESIDE_STACK = { bottom: 12 + ROUND / 2 - 12, left: 12 + ROUND + 8, right: 12 + ROUND + 8 };
+
+/** The same, with the whole width beside the stack, so the credit is one line: where the location button only comes once the map is moved, which folds the credit (D95, U15). */
+export const BESIDE_STACK_WIDE = { ...BESIDE_STACK, right: 8 };
 
 export type StackItem = {
   key: string;
@@ -22,7 +26,12 @@ export type StackItem = {
   on?: boolean;
 };
 
-export type Icon = 'stack' | 'close' | 'menu' | 'page' | 'map' | 'sound' | 'wind' | 'topo' | 'centre' | 'ahead' | 'overhead' | 'job' | 'hazards' | 'limits';
+/** The Warnings switch (D109), on every map with layers. It takes them off the map only: lists and messages stay. */
+export const warningsItem = (on: boolean, set: (on: boolean) => void): StackItem => ({ key: 'warnings', label: 'Warnings', icon: 'warnings', on, onPress: () => set(!on) });
+/** Said on a map with them off, so a clear map isn't taken for no warnings. */
+export const WARNINGS_OFF = 'Warnings are switched off on the map';
+
+export type Icon = 'stack' | 'close' | 'menu' | 'page' | 'map' | 'sound' | 'wind' | 'topo' | 'centre' | 'ahead' | 'overhead' | 'job' | 'hazards' | 'limits' | 'satellite' | 'warnings' | 'info';
 
 /** The few icons the stack and the location button use, drawn in the ink colour. */
 export function Glyph({ icon, color, size = 28, on = true }: { icon: Icon; color: string; size?: number; on?: boolean }) {
@@ -42,6 +51,9 @@ export function Glyph({ icon, color, size = 28, on = true }: { icon: Icon; color
       {icon === 'overhead' && <><Path d="M15 3 L20 13 H10 Z" fill={color} /><Circle cx={15} cy={20} r={6} {...line} /></>}
       {icon === 'hazards' && <Path d={'M15 4 L27 25 H3 Z M15 12 V17 M15 21 V21.1' + (on ? '' : ' M4 4 L26 26')} {...line} />}
       {icon === 'limits' && <Path d={'M6 5 H24 M6 25 H24 M15 9.5 V20.5 M11.5 12.5 L15 9 L18.5 12.5 M11.5 17.5 L15 21 L18.5 17.5' + (on ? '' : ' M4 4 L26 26')} {...line} />}
+      {icon === 'satellite' && <Path d={'M4 5 H26 V25 H4 Z M4 20 L11 13 L17 19 L20 16 L26 21 M19 10 A1.6 1.6 0 1 0 19.01 10' + (on ? '' : ' M2 2 L28 28')} {...line} />}
+      {icon === 'warnings' && <Path d={'M15 4 C10 4 8 8 8 13 V18 L5 22 H25 L22 18 V13 C22 8 20 4 15 4 M12 26 H18' + (on ? '' : ' M3 3 L27 27')} {...line} />}
+      {icon === 'info' && <Path d="M15 4 A11 11 0 1 0 15.01 4 M15 13.5 V21 M15 9 V9.2" {...line} />}
       {icon === 'job' && <Path d="M15 27 C15 27 6 17 6 11 A9 9 0 0 1 24 11 C24 17 15 27 15 27 Z M15 8 A3 3 0 1 0 15.01 8" {...line} />}
     </Svg>
   );
@@ -59,10 +71,13 @@ function Round({ icon, label, onPress, on, testID, role = 'button' }: { icon: Ic
 
 /** The stack, bottom left. bottom: how far up from the foot of the map it sits. */
 /** shown: false while another page is over it, which closes it. */
-export function MapStack({ items, bottom = 12, shown = true }: { items: StackItem[]; bottom?: number; shown?: boolean }) {
+export function MapStack({ items: given, bottom = 12, shown = true }: { items: StackItem[]; bottom?: number; shown?: boolean }) {
   const { mode } = useLook();
   const s = sheet(mode);
   const [open, setOpen] = useState(false);
+  // The key to the map's icons is the last line of every stack (D95, U17).
+  const openKey = useOpenKey();
+  const items: StackItem[] = openKey ? [...given, { key: 'key', label: 'What the icons mean', icon: 'info', onPress: openKey }] : given;
   // Too short for one column (a small phone, or a browser's bars): two, so the top ones can still be reached.
   const [room, setRoom] = useState(0);
   const two = room > 0 && bottom + (items.length + 1) * (ROUND + 10) > room;
@@ -75,15 +90,15 @@ export function MapStack({ items, bottom = 12, shown = true }: { items: StackIte
   return (
     <>
       <View pointerEvents="none" style={s.measure} onLayout={(e) => setRoom(e.nativeEvent.layout.height)} />
-      {open && <Pressable style={s.shade} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close the map layers" testID="stack-shade" />}
-      <View pointerEvents="box-none" style={[s.stack, { bottom }, two && open && s.two]}>
+      {open && <Pressable style={[s.shade, s.above]} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close the map layers" testID="stack-shade" />}
+      <View pointerEvents="box-none" style={[s.stack, { bottom }, open && s.wide, open && s.above, two && open && s.two]}>
         {open && items.map((it) => {
           const name = it.on === undefined ? it.label : `${it.label}: ${it.on ? 'on' : 'off'}`;
           return (
-            <View key={it.key} style={[s.item, two && s.half]}>
+            <View key={it.key} style={[s.item, two && s.half]} pointerEvents="box-none">
               <Round icon={it.icon} label={it.label} on={it.on} role={it.on === undefined ? 'button' : 'switch'} testID={`stack-${it.key}`}
                 onPress={() => { if (it.on === undefined) setOpen(false); it.onPress(); }} />
-              <View style={[s.tag, two && s.narrow]} pointerEvents="none"><Text style={[s.tagText, two && s.smaller]} numberOfLines={two ? 2 : 1} maxFontSizeMultiplier={1.3}>{name}</Text></View>
+              <View style={[s.tag, two && s.narrow]} pointerEvents="none"><Text style={[s.tagText, two && s.smaller]} numberOfLines={two ? 3 : 2} maxFontSizeMultiplier={1.3}>{name}</Text></View>
             </View>
           );
         })}
@@ -115,13 +130,16 @@ const sheet = themed((c) => StyleSheet.create({
   round: { width: ROUND, height: ROUND, borderRadius: ROUND / 2, backgroundColor: c.page, borderWidth: 1.5, borderColor: c.rule, alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(7,7,7,0.5)' },
   stack: { position: 'absolute', left: 12, gap: 10, alignItems: 'flex-start' },
+  wide: { right: 12 },
+  /** Open, over anything along the map's foot, such as the Download for a missing district (D119). */
+  above: { zIndex: 4 },
   measure: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 0 },
   two: { right: 12, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 6 },
   half: { width: '48%', gap: 6 },
   smaller: { fontSize: 16, lineHeight: 20 },
   narrow: { flexShrink: 1, paddingHorizontal: 6, paddingVertical: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tag: { backgroundColor: c.page, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 6 },
+  tag: { flexShrink: 1, backgroundColor: c.page, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 6 },
   tagText: { color: c.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 22 },
   locate: { position: 'absolute', right: 12 },
 }));

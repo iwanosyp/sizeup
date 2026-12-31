@@ -12,9 +12,10 @@ const feat = (id: string, over: Partial<Feature["properties"]> = {}, geometry: F
 
 test("a DTP record becomes a short closure", () => {
 	const c = toClosure(feat("1"))!;
-	assert.deepEqual(c, { id: "1", road: "Example Rd", type: "Incident", subtype: "Crash", status: "Active", impact: "Road closed",
+	assert.deepEqual(c, { id: "1", road: "Example Rd", type: "Incident", subtype: "Crash", status: "Active", impact: "Road closed", direction: "Both",
 		description: "Road closed between A St and B St", updated: "2026-12-24T09:12:00+11:00", at: [[144.51235, -38.2]] });
 	assert.equal(toClosure(feat("2", {}, null)), null);
+	assert.ok(!("direction" in toClosure(feat("5", { impact: { impactType: "Road closed" } }))!)); // left out when DTP gives none
 	assert.equal(toClosure({ ...feat("x"), properties: { ...feat("x").properties, id: undefined } })?.id, undefined);
 	assert.equal(toClosure(feat("3", { closedRoadName: "", declaredRoadName: "Princes Hwy" }))!.road, "Princes Hwy");
 });
@@ -69,6 +70,32 @@ test("closures.json is written when closures change, and kept fresh every 10 min
 	assert.equal(JSON.parse(store.get("closures.json")!).items.length, 2);
 	assert.equal((await refresh(env, 240_000 + 11 * 60_000, f)).written, true);
 	await assert.rejects(refresh(env, 0, (async () => new Response("no", { status: 401 })) as typeof fetch), /HTTP 401/);
+});
+
+test("with planned works on, closures on now go into closures.json, with both sources named (D81)", async () => {
+	const { env, store } = fakeEnv();
+	const planned = { features: [{ geometry: { type: "LineString", coordinates: [[144, -38], [144.01, -38]] }, properties: {
+		id: "w1", status: "Pending", closedRoadName: "EXAMPLE FWY", impact: { impactType: "Closures" }, description: "Works.",
+		duration: { start: "2026-12-01T00:00:00Z", end: "2027-01-01T00:00:00Z", recurrences: [] } } }] };
+	const f = (async (url: string) => Response.json(url.includes("/planned/") ? planned : { meta: { total_pages: 1 }, data: { features: [feat("a")] } })) as typeof fetch;
+	await refresh(env, Date.parse("2026-12-29T00:00:00Z"), f, true);
+	const snap = JSON.parse(store.get("closures.json")!);
+	assert.deepEqual(snap.items.map((c: { id: string }) => c.id), ["a", "planned:w1"]);
+	assert.match(snap.source, /Unplanned and Planned/);
+	assert.equal(snap.items[1].planned, true);
+});
+
+test("planned works are off: neither DTP's planned feed nor planned.json is read, and old ones go (D106)", async () => {
+	const { env, store } = fakeEnv(), asked: string[] = [], live = env.LIVE, get = live.get.bind(live);
+	live.get = (async (k: string) => { asked.push(k); return get(k); }) as typeof live.get;
+	store.set("planned.json", "not to be read");
+	store.set("closures.json", JSON.stringify({ format: 1, fetched: 0, source: "both", items: [{ id: "a" }, { id: "planned:w1", planned: true }] }));
+	const f = (async (url: string) => { asked.push(url); return Response.json({ meta: { total_pages: 1 }, data: { features: [feat("a")] } }); }) as typeof fetch;
+	assert.equal((await refresh(env, 60_000, f)).written, true);
+	assert.deepEqual(asked.filter((x) => x.includes("planned") && !x.includes("unplanned")), []);
+	const snap = JSON.parse(store.get("closures.json")!);
+	assert.deepEqual(snap.items.map((c: { id: string }) => c.id), ["a"]);
+	assert.doesNotMatch(snap.source, /and Planned/);
 });
 
 test("with no DTP key yet, it calls nothing and writes nothing", async () => {

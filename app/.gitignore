@@ -42,10 +42,8 @@ yarn-error.*
 
 # Sizeup
 /android
-assets/map/basemap.pmtiles
-assets/map/addresses.sqlite
-assets/map/water.sqlite
-assets/map/routing.tar
-assets/map/roads.sqlite
-assets/map/topo.pmtiles
-assets/map/state.pmtiles
+assets/map/*.pmtiles
+assets/map/*.sqlite
+assets/map/*.tar
+# District 7 for the checks (tools/test-maps.sh)
+/test-maps

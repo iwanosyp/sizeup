@@ -2,7 +2,7 @@
 OpenStreetMap .pbf file that Valhalla can build routing tiles from.
 
 Usage:
-  python vicmap_to_osm.py roads.geojson out.osm.pbf [speed_zones.geojson]
+  python vicmap_to_osm.py roads.geojson out.osm.pbf [speed_zones.geojson [roundabouts.geojson]]
 
 speed_zones.geojson: DTP "Speed Zones" (CC BY 4.0), cut to the area. Each
 road takes the speed zone nearest its middle (within 10 m) as maxspeed. On
@@ -29,6 +29,12 @@ Mapping (spike rules, from the codes seen around Geelong and the Bellarine):
   lines through the middle. Small clockwise one-way rings get
   junction=roundabout and no name; the connectors inside them are dropped, so
   routes go around and directions can say which exit.
+- Most roundabouts have no ring in Vicmap (254 of 299 around Geelong): the roads
+  meet at one node, and a point with that node's ufi in tr_road_infrastructure
+  says it is a roundabout. With roundabouts.geojson (those points), each such
+  node becomes a small ring, so routes go around it and say which exit (D114).
+  A loop with no such point is two divided roads crossing, not a roundabout.
+  The ring's size is assumed: 10 m, or less where a road there is short.
 - A rectangle around the data is tagged as Australia so Valhalla drives on
   the left.
 """
@@ -115,9 +121,12 @@ def zone_lookup(path):
     return find
 
 
-def roundabouts(feats, max_m=400):
+def roundabouts(feats, max_m=400, marks=None):
     """Return (ring road ufis, connector ufis inside a ring). A ring is a
-    clockwise loop of one-way roads up to max_m around."""
+    clockwise loop of one-way roads up to max_m around. marks: Vicmap's roundabout
+    points. Two divided roads crossing make the same loop, usually with traffic
+    lights, so a ring counts only with one of these points at it, or when it is as
+    good as a circle (D114)."""
     import math
     import shapely
     lat = next((f["geometry"]["coordinates"][0][1] for f in feats if f["geometry"]["type"] == "LineString"), -38.2)
@@ -135,7 +144,8 @@ def roundabouts(feats, max_m=400):
         if length <= max_m:
             seg[p["ufi"]] = (a, b, xy, length)
             out.setdefault(a, []).append(p["ufi"])
-    rings, discs = set(), []
+    rings, discs, crossings = set(), [], set()
+    points = None if marks is None else shapely.STRtree([shapely.Point(x * kx, y * 110540) for x, y in marks])
     for start, (a0, b0, _, len0) in seg.items():
         if start in rings:
             continue
@@ -155,7 +165,11 @@ def roundabouts(feats, max_m=400):
             continue
         ring = shapely.Polygon(xy)
         # Clockwise, and round rather than a long thin pair of carriageways.
-        if ring.exterior.is_ccw or not ring.is_valid or 4 * math.pi * ring.area / ring.length ** 2 < 0.6:
+        roundness = 4 * math.pi * ring.area / ring.length ** 2
+        if ring.exterior.is_ccw or not ring.is_valid or roundness < 0.6:
+            continue
+        if points is not None and roundness < CIRCLE and not len(points.query(ring, predicate="dwithin", distance=MARK_M)):
+            crossings.add(frozenset(found))
             continue
         rings.update(found)
         discs.append(ring.buffer(1.5))
@@ -168,14 +182,77 @@ def roundabouts(feats, max_m=400):
         line = shapely.LineString([(c[0] * kx, c[1] * 110540) for c in f["geometry"]["coordinates"]])
         if any(discs[i].contains(line) for i in tree.query(line)):
             inside.add(p["ufi"])
-    print(f"roundabouts {len(discs)}, connectors dropped {len(inside)}")
+    print(f"roundabouts {len(discs)}, connectors dropped {len(inside)}, loops with no roundabout point {len(crossings)}")
     return rings, inside
 
 
-def main(src, dst, zones_path=None):
+# A roundabout's point is on or in its ring; the nearest to a crossing that isn't one was 120 m off.
+MARK_M = 30
+# How round a loop is, 1 for a circle and 0.78 for a square. The few unmarked real ones are 0.94 or more; crossings reach 0.90.
+CIRCLE = 0.93
+RING_M = 10
+CLASSES = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "service", "track")
+
+
+def small_rings(ways, marked, nodes, new_node):
+    """Turn each marked node where three or more roads for cars meet into a small
+    clockwise one-way ring. ways: (id, refs, tags), changed in place: each road
+    then stops at the ring. Returns the ring's ways, one between each two roads."""
+    import math
+    legs = {}
+    for w, (_, refs, tags) in enumerate(ways):
+        for end in (0, -1):
+            if refs[end] in marked:
+                legs.setdefault(refs[end], []).append((w, end))
+    # Every size first, from the roads as drawn: a short road can have a ring at each end.
+    plan = []
+    for n, ls in legs.items():
+        cars = [ways[w][2] for w, _ in ls if ways[w][2]["highway"] != "path" and ways[w][2].get("motor_vehicle") != "no"]
+        if len(cars) < 3 or any(t.get("junction") == "roundabout" for t in cars):
+            continue
+        lon, lat = nodes[n]
+        kx, ky = 111320 * math.cos(math.radians(lat)), 110540
+        xy = lambda r, lon=lon, lat=lat, kx=kx: ((nodes[r][0] - lon) * kx, (nodes[r][1] - lat) * ky)
+        r = min([RING_M] + [0.4 * max(math.hypot(*xy(q)) for q in ways[w][1]) for w, _ in ls])
+        if r >= 3:
+            plan.append((n, ls, cars, xy, r, lon, lat, kx, ky))
+    arcs = []
+    for n, ls, cars, xy, r, lon, lat, kx, ky in plan:
+        at = lambda a, lon=lon, lat=lat, r=r, kx=kx: new_node(lon + r * math.sin(a) / kx, lat + r * math.cos(a) / ky)
+        on = []  # (bearing from the middle, node on the ring)
+        for w, end in ls:
+            refs = ways[w][1]
+            line = refs if end == 0 else refs[::-1]
+            i = next(i for i, q in enumerate(line) if i and math.hypot(*xy(q)) >= r)
+            (ax, ay), (bx, by) = xy(line[i - 1]), xy(line[i])
+            lo, hi = 0.0, 1.0  # where it crosses the circle
+            for _ in range(30):
+                k = (lo + hi) / 2
+                lo, hi = (k, hi) if math.hypot(ax + k * (bx - ax), ay + k * (by - ay)) < r else (lo, k)
+            a = math.atan2(ax + hi * (bx - ax), ay + hi * (by - ay)) % (2 * math.pi)
+            q = next((q for b, q in on if abs(b - a) < 1e-3), None) or at(a)
+            on.append((a, q))
+            line = [q] + line[i:]
+            refs[:] = line if end == 0 else line[::-1]
+        on = sorted(set(on))
+        limits = [int(t["maxspeed"]) for t in cars if t.get("maxspeed")]
+        tags = {"highway": min((t["highway"].replace("_link", "") for t in cars), key=CLASSES.index), "junction": "roundabout",
+                "oneway": "yes", "surface": "paved", **({"maxspeed": str(min(limits))} if limits else {})}
+        for (a, p), (b, q) in zip(on, on[1:] + on[:1]):  # bearings go up clockwise
+            if p == q:
+                continue
+            turn = (b - a) % (2 * math.pi)
+            steps = max(1, math.ceil(turn / (math.pi / 8)))
+            arcs.append(([p] + [at(a + turn * k / steps) for k in range(1, steps)] + [q], dict(tags)))
+    print(f"small rings {len(plan)} of {len(marked)} marked")
+    return arcs
+
+
+def main(src, dst, zones_path=None, marks_path=None):
     feats = json.load(open(src))["features"]
     zone_of = zone_lookup(zones_path) if zones_path else (lambda coords: None)
-    ring_roads, ring_middles = roundabouts(feats)
+    round_points = json.load(open(marks_path))["features"] if marks_path else None
+    ring_roads, ring_middles = roundabouts(feats, marks=None if round_points is None else [f["geometry"]["coordinates"][:2] for f in round_points])
     zoned = 0
     nodes = {}         # id -> (lon, lat)
     vic_node = {}      # Vicmap node ufi -> our node id
@@ -216,6 +293,12 @@ def main(src, dst, zones_path=None):
             continue
         ways.append((len(ways) + 1, refs, tags))
 
+    if marks_path:
+        ufis = {f["properties"]["ufi"] for f in round_points}
+        marked = {vic_node[u] for u in ufis if u in vic_node}
+        for refs, tags in small_rings(ways, marked, nodes, new_node):
+            ways.append((len(ways) + 1, refs, tags))
+
     xs = [c[0] for c in nodes.values()]
     ys = [c[1] for c in nodes.values()]
     pad = 0.05
@@ -239,4 +322,4 @@ def main(src, dst, zones_path=None):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    main(*sys.argv[1:5])

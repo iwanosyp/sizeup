@@ -1,0 +1,529 @@
+{
+  "waiting": [],
+  "releases": [
+    {
+      "version": "0.13.0",
+      "date": "2026-12-31",
+      "commit": "439fdbe",
+      "changes": [
+        {
+          "what": "A shorter Sources and about",
+          "text": "Sources and about now fits on about two screens. How Sizeup works, the sources, privacy and security are each a page of their own, with the same words as this website."
+        }
+      ]
+    },
+    {
+      "version": "0.12.1",
+      "date": "2026-12-31",
+      "commit": "46c2d58",
+      "changes": [
+        {
+          "what": "Fixed: district numbers on the map",
+          "text": "In Offline maps, each district's number now sits inside its district, so none are cut off or on top of each other."
+        }
+      ]
+    },
+    {
+      "version": "0.12.0",
+      "date": "2026-12-31",
+      "commit": "1d1e2dd",
+      "changes": [
+        {
+          "what": "Hydrants past a district border",
+          "text": "Near a CFA district border, the nearest water now includes hydrants, tanks and dams up to 20 km into the next district. You need the latest map for your district, in Offline maps."
+        },
+        {
+          "what": "Choose your own district",
+          "text": "Sizeup no longer comes with District 7 built in, so the app is smaller. Download your district in setup or Offline maps. Addresses, water and directions need it. If you used District 7 without downloading it, download it after this update."
+        }
+      ]
+    },
+    {
+      "version": "0.11.0",
+      "date": "2026-12-31",
+      "commit": "d8034b8",
+      "changes": [
+        {
+          "what": "Contours stay on the map",
+          "text": "On Android, contours no longer vanish when a sharper map comes in, or when you drive into another district."
+        },
+        {
+          "what": "The keyboard closes for the menu",
+          "text": "Opening the menu now closes the keyboard, so it no longer covers half of it."
+        },
+        {
+          "what": "Sizeup on its side",
+          "text": "In a browser tab, turning the phone sideways now puts the map beside the job, not squeezed above it."
+        }
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "date": "2026-12-31",
+      "commit": "af26636",
+      "changes": [
+        {
+          "what": "Small roundabouts in directions",
+          "text": "Directions now go round a small roundabout and say which exit, and the arrow points the way you leave. Some crossings that were called a roundabout no longer are. You need the latest directions for Victoria, in Offline maps."
+        },
+        {
+          "what": "When you'll arrive",
+          "text": "While you drive, the bar at the bottom says about what time you'll get there."
+        },
+        {
+          "what": "Close an alert",
+          "text": "Tap the X on an alert, or swipe it to the side. The ring round the X shows how long until it goes by itself. Power lines no longer show as an alert. They are still on the Job page and the map."
+        },
+        {
+          "what": "The wind card closes with a tap",
+          "text": "After you open the wind card, tap anywhere to close it."
+        }
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "date": "2026-12-31",
+      "commit": "525b727",
+      "changes": [
+        {
+          "what": "Directions start from where you are",
+          "text": "When your phone only knows roughly where it is, directions now start from there and say so. They no longer start from your station unless you choose it."
+        }
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-12-31",
+      "commit": "55104f7",
+      "changes": [
+        {
+          "what": "Fixed the cream flash on Android",
+          "text": "A map no longer flashes cream for a moment as it opens."
+        },
+        {
+          "what": "Tap any spot for directions",
+          "text": "Tap an empty spot on the Map, a job map or a deployment map to see how far it is and get directions there. A ring shows the spot. On a deployment you can also mark it."
+        },
+        {
+          "what": "Directions to your marks",
+          "text": "Tap one of your deployment marks on a job map to get directions to it."
+        }
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-12-31",
+      "commit": "14e3bc6",
+      "changes": [
+        {
+          "what": "Simpler offline maps",
+          "text": "Your first district brings directions for all of Victoria with it, so there is no separate download to choose. If your phone had a district before this, Offline maps has a button to get them."
+        },
+        {
+          "what": "Fixed: Wi-Fi in the browser version",
+          "text": "The browser version could say you were not on Wi-Fi when you were. If your browser doesn't tell Sizeup, it now says so, and asks before a big download."
+        }
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-12-31",
+      "commit": "aa3e66c",
+      "changes": [
+        {
+          "what": "Why there are no directions",
+          "text": "When Sizeup can't find the way from where you are, it now says if you need directions for all of Victoria. A button takes you to the download. Downloading a district from a map now brings them too."
+        },
+        {
+          "what": "No black map past a district's edge",
+          "text": "Moving the pin or driving into another district no longer runs onto a black map. If that district is on your phone, its streets show. If not, a rough map does."
+        }
+      ]
+    },
+    {
+      "version": "0.5.1",
+      "date": "2026-12-31",
+      "commit": "21d1659",
+      "changes": [
+        {
+          "what": "Fixed: smoother wind",
+          "text": "The wind on the map moves as smoothly as it first did."
+        }
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-12-31",
+      "commit": "a4e77b8",
+      "changes": [
+        {
+          "what": "Clearer maps when you zoom out",
+          "text": "Road closures, hazards, limits and fords no longer cover CFA incidents when the map is zoomed out. Zoom in and they come back. Any on your route always show."
+        },
+        {
+          "what": "Switch warnings off on the map",
+          "text": "The map layers now have a Warnings switch. It takes warning areas off the map until your next job, and the map says they are off. The list of warnings still has them all."
+        },
+        {
+          "what": "Fixed: Back from What the icons mean",
+          "text": "The phone's Back now goes back to the map you were on."
+        },
+        {
+          "what": "Fixed: jumpy wind",
+          "text": "The wind on the map moves more smoothly again."
+        },
+        {
+          "what": "Fixed: missing satellite photo",
+          "text": "In the Android app, District 7 could say it had no satellite photo when it had one."
+        },
+        {
+          "what": "A waitlist on the website",
+          "text": "Get the app on sizeup.au has a waitlist for Android and one for iPhone. Join by email, and we'll tell you when there is a version for your phone."
+        }
+      ]
+    },
+    {
+      "version": "0.4.1",
+      "date": "2026-12-31",
+      "commit": "875d65e",
+      "changes": [
+        {
+          "what": "The services we use, by name",
+          "text": "The privacy policy now names the services that pass a crash report on to us: Better Stack, Proton Mail and Slack. It also says Cloudflare gets your email address when you sign in to the browser version. Nothing new is sent."
+        }
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-12-31",
+      "commit": "203c12f",
+      "changes": [
+        {
+          "what": "Crash reports",
+          "text": "If Sizeup closes by itself, it now sends us a short report the next time it opens, so we can fix it. It says where in Sizeup's code it stopped, and never a job, an address or where you are. You can switch it off in Settings."
+        },
+        {
+          "what": "Clearer words about job details",
+          "text": "The notice on first launch now says how a pager message gets into Sizeup and how long it is kept. It says when any of it goes to Google. It also says Sizeup checks what you last copied, to offer Paste the job. The privacy policy says the same. The notice shows once more for you to agree to."
+        }
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-12-31",
+      "commit": "407bb2c",
+      "changes": [
+        {
+          "what": "Android test build closing",
+          "text": "The Android test build of 0.2.0 closed as soon as a map opened. We found the cause in the code and changed it. The change comes with the next Android build, and still has to be tried on a phone."
+        },
+        {
+          "what": "Road closures keep loading",
+          "text": "With a job, a deployment or Map open, closures now load again every 5 minutes. Before, a road closed after you opened a job didn't show."
+        },
+        {
+          "what": "Limits in every district on the way",
+          "text": "On the way now has low bridges, load limits, fords and gates from every district the route passes, not only the job's. If a district isn't on the phone, Sizeup says its limits weren't checked."
+        },
+        {
+          "what": "A shared job always shows",
+          "text": "A job shared to Sizeup while Map or the warnings list is open now comes up at once."
+        },
+        {
+          "what": "Small fixes to messages and the forecast",
+          "text": "Dismissing one hotspot message no longer hides another. A small warning area on a long straight road is no longer missed. A gust, temperature or humidity the forecast leaves out no longer shows as 0."
+        },
+        {
+          "what": "Go around it remembers every road",
+          "text": "After several uses on one drive, Sizeup could send you back down a road it had gone around earlier. Now it avoids all of them."
+        },
+        {
+          "what": "One road in, near the border",
+          "text": "Sizeup only has Victoria's roads. Near the border, it now says there may be another way in from NSW or South Australia."
+        },
+        {
+          "what": "Maps and downloads",
+          "text": "Hydrants and water come on the map as soon as their district has downloaded. If only some districts download, Sizeup says which. With no signal, the daily check for new maps tries again the next time you open Sizeup."
+        },
+        {
+          "what": "Old information goes on time",
+          "text": "Warnings, incidents and hotspots now go after 24 hours, even if Sizeup stays open. A wind change no longer says it starts before now. If the limits don't load, the road list stays and says so."
+        },
+        {
+          "what": "Marks and messages on a deployment",
+          "text": "Dismissing a message just as a mark is saving no longer loses the mark."
+        },
+        {
+          "what": "Planned road works are off for now",
+          "text": "Loading them was holding up live road closures. Live closures still show. Planned works will come back once there is a better way to load them."
+        },
+        {
+          "what": "Near the border, at a glance",
+          "text": "Near the border, the Fires, Warnings and Roads rows say what may be missing before you open them. The list of warnings and incidents says it too."
+        },
+        {
+          "what": "Places over the border",
+          "text": "A job just over the border, such as in Albury or Moama, now says it is outside Victoria. Directions wait until you have checked it."
+        },
+        {
+          "what": "Fires and hotspots kept for a day",
+          "text": "The last CFA incidents and satellite hotspots loaded are kept on the device for a day, as warnings are. A job or Map shows them at once, with when they were loaded, while new ones come in."
+        },
+        {
+          "what": "Roads sooner",
+          "text": "The Roads row on the Job page shows as soon as the road list is ready. The limits come on the map a moment later."
+        },
+        {
+          "what": "Warnings sooner",
+          "text": "Warnings come in sooner when Sizeup opens. The burn areas follow them."
+        },
+        {
+          "what": "First screen sooner in the browser",
+          "text": "In the browser version, the first screen comes up a few seconds sooner on a first visit. Headings change font a moment later."
+        }
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-12-31",
+      "commit": "ccfca13",
+      "changes": [
+        {
+          "what": "Longer driving times",
+          "text": "Sizeup's driving times were 1 to 2 minutes short on real drives. They are now about 9% longer."
+        },
+        {
+          "what": "Smoother maps",
+          "text": "Maps do less work while you drag them. The wind streaks now move in 4 steps a second, down from 12, which is easier on the device."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-31",
+      "commit": "123c688",
+      "changes": [
+        {
+          "what": "Fixed: marks in the wrong place",
+          "text": "In the browser, tapping or holding a map as it opened could put a spot or a mark kilometres away. Sizeup now waits for the map. Check any mark you made straight after opening a map."
+        },
+        {
+          "what": "Satellite photo",
+          "text": "Turn it on from the layers button on any map. It covers CFA Districts 6, 7, 14 and 15 so far, and needs signal close up."
+        },
+        {
+          "what": "Your own marks and notes",
+          "text": "On a deployment, name your own mark, add a Meeting point, and put a short note on any mark. A new Notes page keeps general notes, each with its time."
+        },
+        {
+          "what": "Marks that show their age",
+          "text": "A new mark is lilac, and goes paler as it gets older."
+        },
+        {
+          "what": "Messages on the way",
+          "text": "Warnings, road messages and wind changes show for 10 seconds, then fold into one small button. Show me takes the map to a road message's place, and Dismiss puts it away."
+        },
+        {
+          "what": "A plainer Job page",
+          "text": "It starts with anything on the way that can stop the truck. Rows have icons, and a new page says what the icons mean."
+        },
+        {
+          "what": "CFA fires near the way",
+          "text": "Sizeup flags every CFA fire within 2 km of the way ahead, whatever size CFA lists."
+        },
+        {
+          "what": "Planned road works",
+          "text": "Works from the Department of Transport and Planning (DTP) show with their hours, apart from live closures. Council closures may be missing."
+        },
+        {
+          "what": "Larger dams",
+          "text": "Larger dams and small lakes are on the map and in Water. They are marked Unverified, with their mapped area."
+        },
+        {
+          "what": "Level crossings and power lines",
+          "text": "Each shows as a quiet line on the way. Only power lines of 66 kV and up are in the data."
+        },
+        {
+          "what": "Near the border",
+          "text": "Sizeup says when fires and warnings past the border aren't covered."
+        },
+        {
+          "what": "Maps before you download",
+          "text": "With signal, the street map shows for a district you haven't downloaded. Water, limits and directions still need the download."
+        },
+        {
+          "what": "Faster in the browser",
+          "text": "On a first visit, addresses, streets and directions come up sooner."
+        },
+        {
+          "what": "Tablets",
+          "text": "The job's details sit beside the map, or under it when the tablet is upright. This hasn't been tried on a real tablet yet."
+        },
+        {
+          "what": "Plainer words",
+          "text": "Setup is three short steps. Error messages say what to do, and the privacy policy is shorter."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-29",
+      "commit": "18eed47",
+      "changes": [
+        {
+          "what": "VicEmergency warnings",
+          "text": "Warning areas are on every map and in one list. A line shows when a job is inside one."
+        },
+        {
+          "what": "Fire danger",
+          "text": "The fire danger rating and any Total Fire Ban show for the job's district."
+        },
+        {
+          "what": "Burn areas",
+          "text": "Mapped burn areas show on the map, each with its date."
+        },
+        {
+          "what": "Temperature, humidity and last light",
+          "text": "They are with the wind on the map, and on the Job page."
+        },
+        {
+          "what": "One road in",
+          "text": "Sizeup says when the mapped roads give only one way in to a job, and draws it on the map."
+        },
+        {
+          "what": "Directions across districts",
+          "text": "One download gives directions for all of Victoria, from one district to the next."
+        },
+        {
+          "what": "Directions to an estimated point",
+          "text": "They start straight away, and Sizeup still asks you to check the point."
+        },
+        {
+          "what": "Incidents",
+          "text": "Tap a CFA incident for when it started, its resources and directions to it."
+        },
+        {
+          "what": "Public buildings",
+          "text": "Schools, hospitals, fire stations, Neighbourhood Safer Places and more are on every map. Tap one for directions."
+        },
+        {
+          "what": "Satellite hotspots",
+          "text": "Close in, each one covers the ground the satellite saw. Repeats are taken out."
+        },
+        {
+          "what": "A quieter map",
+          "text": "The wind is now a small dot, and the fire danger rating a small label. Tap either for the rest."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-28",
+      "commit": "934cf7e",
+      "changes": [
+        {
+          "what": "Map in the menu",
+          "text": "See the wind, incidents, hotspots and water around you without starting a job."
+        },
+        {
+          "what": "Deployment marks on a job",
+          "text": "Marks show on the job's map too. Tap any mark for directions to it, or to remove it."
+        },
+        {
+          "what": "Has water",
+          "text": "On a deployment, mark a tank or dam that has water. It stays Unverified, and shows how old your mark is."
+        },
+        {
+          "what": "What a tank or dam is",
+          "text": "Tap one to see what it is and which record it came from."
+        },
+        {
+          "what": "Fixed: over the bay",
+          "text": "The map no longer says Port Phillip is outside Victoria."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-27",
+      "commit": "e8a6f92",
+      "changes": [
+        {
+          "what": "Fixed: the right district's data",
+          "text": "Water, roads and addresses now come only from the job's own district. If that district isn't on the phone, Sizeup says so."
+        },
+        {
+          "what": "Strike team deployments",
+          "text": "Mark places such as Staging, fill points, gates and hazards on one map. Hold the map to mark a spot. Your marks stay on your phone."
+        },
+        {
+          "what": "Past deployments",
+          "text": "A finished deployment is kept on the phone, with its map and timeline, until you delete it."
+        },
+        {
+          "what": "Empty water",
+          "text": "On a deployment, mark a hydrant, tank or dam Empty or Can't use. It is crossed out and left off the nearest lists."
+        },
+        {
+          "what": "Grid references",
+          "text": "On a deployment, type a six or eight digit grid reference to find the place."
+        },
+        {
+          "what": "Road issues on the map",
+          "text": "Closures, hazards, height and load limits and fords are drawn on the maps."
+        },
+        {
+          "what": "Your station",
+          "text": "When the phone gives no position, Sizeup can show the way from your station."
+        },
+        {
+          "what": "Places by name",
+          "text": "Find fire stations, hospitals, schools and halls by name."
+        },
+        {
+          "what": "Offline maps",
+          "text": "Tap districts on a map to download them. Downloads carry on while you use Sizeup."
+        },
+        {
+          "what": "On scene",
+          "text": "When you arrive or tap Stop, the map shows the job and the two nearest hydrants."
+        },
+        {
+          "what": "Fixed: directions",
+          "text": "Directions no longer start over while you are parked off the road."
+        },
+        {
+          "what": "Fixed: in the browser",
+          "text": "Sizeup no longer keeps asking for location, and works in more than one tab."
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-26",
+      "commit": "8bfa5f0",
+      "changes": [
+        {
+          "what": "In the browser",
+          "text": "The first browser version, for invited testers, beside the Android test version."
+        },
+        {
+          "what": "Directions",
+          "text": "Spoken, and worked out on the phone. They avoid posted limits your truck is over."
+        },
+        {
+          "what": "Water",
+          "text": "The nearest hydrants by driving distance, with tanks and dams kept apart as Unverified."
+        },
+        {
+          "what": "Conditions",
+          "text": "Wind now and any change in the next 12 hours, road closures, CFA incidents and satellite hotspots."
+        },
+        {
+          "what": "Offline maps",
+          "text": "Maps for every CFA district, with contours and tracks you can turn on."
+        }
+      ]
+    }
+  ]
+}

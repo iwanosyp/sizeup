@@ -6,6 +6,7 @@ import { loadSettings } from '../../src/settings.ts';
 import { SettingsScreen } from '../../src/SettingsScreen.tsx';
 import type { Truck } from '../../src/truck.ts';
 
+jest.mock('@maplibre/maplibre-react-native', () => ({})); // Settings has no map, only its Satellite switch
 jest.mock('expo-file-system', () => require('./fs.ts'));
 
 test.each([['truck', 'arrow'], ['arrow', 'arrow'], ['dot', 'dot']])('a kept marker of %s opens as %s, and the rest is kept', async (was, now) => {
@@ -59,15 +60,17 @@ test('D18: no truck by default; a kept truck comes back, and a broken one is dro
 test('D18: Your truck in Settings: pick one, then change its weight to the compliance plate', async () => {
   const set: (Truck | null)[] = [];
   const ui = await render(<SettingsScreen area={null} onArea={() => {}} look="night" onLook={() => {}} marker="arrow" onMarker={() => {}} truck={null} onTruck={(t) => set.push(t)} onBack={() => {}} />);
-  expect(screen.getByText(/every load and height limit on the way is flagged/)).toBeTruthy();
+  expect(screen.getByText(/Sizeup warns you of every load and height limit on the way, but doesn't avoid any/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: 'Heavy tanker' }));
   expect(set.at(-1)).toEqual({ kind: 'heavy', tonnes: 15, metres: 3.4 });
   await ui.rerender(<SettingsScreen area={null} onArea={() => {}} look="night" onLook={() => {}} marker="arrow" onMarker={() => {}} truck={set.at(-1)!} onTruck={(t) => set.push(t)} onBack={() => {}} />);
-  expect(screen.getByText(/Check them against the compliance plate/)).toBeTruthy();
+  expect(screen.queryByLabelText('Truck weight in tonnes')).toBeNull(); // one tap away (D95, U16)
+  await fireEvent.press(screen.getByLabelText('Heavy tanker, typical size. Check it'));
+  expect(screen.getByText(/^Check these against the compliance plate/)).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Truck weight in tonnes'), '13,9');
   await fireEvent(screen.getByLabelText('Truck weight in tonnes'), 'blur');
   expect(set.at(-1)).toEqual({ kind: 'heavy', tonnes: 13.9, metres: 3.4 });
-  await fireEvent.press(screen.getByRole('radio', { name: 'Not set' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Heavy tanker' })); // the chosen one again clears it
   expect(set.at(-1)).toBeNull();
 });
 
@@ -78,7 +81,7 @@ test('D36: Topo is off unless switched on, even if an older build had its own on
   expect((await loadSettings()).contours).toBe(true);
   const got: boolean[] = [];
   await render(<SettingsScreen area={null} onArea={() => {}} look="night" onLook={() => {}} marker="arrow" onMarker={() => {}} onTopo={(t) => got.push(t)} onBack={() => {}} />);
-  const sw = screen.getByRole('switch', { name: 'Topo' });
+  const sw = screen.getByRole('switch', { name: 'Contours and tracks' });
   expect(sw.props.accessibilityState.checked).toBe(false);
   await fireEvent.press(sw);
   expect(got).toEqual([true]);

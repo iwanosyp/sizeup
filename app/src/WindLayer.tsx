@@ -1,5 +1,5 @@
-// The wind moving on a map: thin streaks with a fading tail, white by night and black by day
-// (D21, W2), drawn by the map itself so they go under the pin, the hydrants, the marker and
+// The wind moving on a map: thin streaks with a fading tail, white by night and black by day,
+// yellow from 40 km/h, more and brighter as the wind rises (D21, W2, D55), drawn by the map itself so they go under the pin, the hydrants, the marker and
 // every box. They turn with the map. Each streak fades in, drifts and fades out on its own
 // clock, so they never all jump back at once. Sums in wind.ts.
 import { GeoJSONSource, Images, Layer } from '@maplibre/maplibre-react-native';
@@ -11,8 +11,16 @@ import { useLook } from './ui.tsx';
 import type { Forecast } from './weather.ts';
 import { type Flow, flowOf, streaks } from './wind.ts';
 
-const IMAGES = { 'wind-night': require('../assets/wind/night.png'), 'wind-day': require('../assets/wind/day.png') };
-/** About 12 steps a second: smooth enough at these speeds, and light on the phone. */
+const IMAGES = {
+  'wind-night': require('../assets/wind/night.png'), 'wind-day': require('../assets/wind/day.png'),
+  // From 40 km/h (D55): yellow by night, dark yellow by day. Never orange or red, which mean fires.
+  'wind-strong-night': require('../assets/wind/strong-night.png'), 'wind-strong-day': require('../assets/wind/strong-day.png'),
+};
+/**
+ * About 12 steps a second (D110), as it was at first. At 4 (D102) and at 8 the streaks jumped, and the whole
+ * map looked as if it lagged. Each step has the map drawn again, so with the map still this is what keeps the phone
+ * busiest (speed plan step 6).
+ */
 export const STEP_MS = 80;
 
 /** The phone's own "remove animations" setting. */
@@ -66,9 +74,9 @@ function Streaks({ flow, anchor, centre, zoom, reach, under }: { flow: NonNullab
 
   const points = useMemo(() => ({
     type: 'FeatureCollection',
-    features: streaks(anchor, { lat: cLat, lon: cLon }, z, flow.to, reach, ms, flow.pace, flow.moving)
-      .map((p) => ({ type: 'Feature', properties: { a: p.a }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })),
-  }), [anchor, cLat, cLon, z, flow.to, flow.pace, flow.moving, reach, ms]);
+    features: streaks(anchor, { lat: cLat, lon: cLon }, z, flow.to, reach, ms, flow.pace, flow.moving, flow.look.cell)
+      .map((p) => ({ type: 'Feature', properties: { a: Math.round(p.a * flow.look.a * 100) / 100 }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })),
+  }), [anchor, cLat, cLon, z, flow.to, flow.pace, flow.moving, flow.look, reach, ms]);
 
   return (
     <>
@@ -76,7 +84,7 @@ function Streaks({ flow, anchor, centre, zoom, reach, under }: { flow: NonNullab
       <GeoJSONSource id="wind" data={points as never}>
         <Layer type="symbol" id="wind-arrows" {...(under ? { beforeId: under } : {})}
           layout={{
-            'icon-image': `wind-${mode}`, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+            'icon-image': flow.look.strong ? `wind-strong-${mode}` : `wind-${mode}`, 'icon-size': flow.look.size, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
             'icon-rotate': flow.to, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
           }}
           paint={{ 'icon-opacity': ['get', 'a'] as never }} />

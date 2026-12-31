@@ -1,9 +1,9 @@
 // Past deployments (N24, docs/deployment-history.md). Made-up places only; nothing from a page (G5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMark, clearWater, type Deployment, markWater, moveMark, removeMark, start } from '../src/deployment.ts';
+import { addMark, addNote, clearWater, type Deployment, markWater, moveMark, noteMark, removeMark, start } from '../src/deployment.ts';
 import { deploymentStore, type Disk, FILE, PREV, TMP } from '../src/deploymentStore.ts';
-import { canCarryOn, countOf, deleteLine, lineWords, type Past, placeOf, readPast, spanOf, timeline, writePast } from '../src/pastDeployment.ts';
+import { canCarryOn, countOf, deleteLine, isEmpty, lineWords, type Past, placeOf, readPast, spanOf, timeline, writePast } from '../src/pastDeployment.ts';
 import { pastFile, pastStore } from '../src/pastStore.ts';
 
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -180,4 +180,20 @@ test('carrying on opens it as it was; never over an open one; stopped partway lo
   }
   assert.equal(canCarryOn(past(), T0 + 28 * HOUR), true);
   assert.equal(canCarryOn(past(), T0 + 29 * HOUR), false);
+});
+
+test('N30: notes are kept and timed with the marks, and one can be deleted for good', () => {
+  let d = addNote(start(T0), 'Fuel at the depot', T0 + MIN)!.after;
+  assert.equal(isEmpty(d), false, 'notes alone are worth keeping');
+  assert.equal(countOf(d), '1 note');
+  assert.equal(placeOf(d), null);
+  d = addMark(d, 'other', A, T0 + 2 * MIN, 'placed', 'Tree down').after;
+  d = noteMark(d, d.marks[0].id, 'One lane open')!.after;
+  const p = readPast(writePast(past(d)))!;
+  assert.deepEqual(p.deployment, d);
+  const l = timeline(p.deployment);
+  assert.deepEqual(l.map((x) => [x.words, x.point]), [['Fuel at the depot', null], ['Tree down marked', A]]);
+  assert.ok(lineWords(l[1], T0).includes('Your note: One lane open'));
+  const gone = deleteLine(d, l[0].key)!;
+  assert.deepEqual([gone.after.notes, gone.after.marks.length], [[], 1]);
 });

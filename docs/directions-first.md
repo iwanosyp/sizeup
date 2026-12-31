@@ -1,8 +1,8 @@
 # Directions first: the overhaul
 
-Status: built, 25 Dec 2026. All six steps are on `main`. Alex chose to go on without a phone run (25 Dec), so none of it has been on a phone or in a truck yet. Layout C, chosen by Alex from three mockups (D15). Roadmap step N10, which takes in N9. When it is built it replaces `docs/ux-simple.md`.
+Status: built, 25 Dec 2026. All six steps are on `main`. Run on Alex's phone 26 Dec, then used on a real deployment; done 30 Dec 2026 (Alex). Layout C, chosen by Alex from three mockups (D15). Roadmap step N10, which takes in N9. When it is built it replaces `docs/ux-simple.md`.
 
-Since N13 (`docs/pages-wind-map.md`, D21): More is gone, split into the Job page and the menu; Google Maps, Waze and topo are gone; the wind is streaks. Where this spec says More, read the Job page, or This job in the menu.
+Since N13 (`docs/pages-wind-map.md`, D21): More is gone, split into the Job page and the menu; Google Maps, Waze and topo are gone; the wind is streaks. Where this spec says More, read the Job page or the menu. Since D95 (N28 step 4) This job is gone too: Move the pin is in the menu and on the job map, and how the point was found is at the foot of the Job page.
 
 ![The five screens](img/directions-first.png)
 
@@ -63,12 +63,12 @@ That is one tap after typing. An address that isn't exact adds one more tap, on 
 
 ## When directions start by themselves
 
-Only when both are true:
+Since D76 (`docs/feedback-2026-12-29.md` (not in the public copy)), when both are true:
 
-- the crew tapped an exact address in the list, or the job came as a link with exact coordinates in Victoria
-- there is a route from where the phone is
+- the point was found in Victoria: an exact address or link, and also an estimate (the middle of the street, a corner, a nearby number, a named place, an address read from the job text, a pasted or typed point)
+- there is a route from where the phone is that ends within 1 km of the point (`END_MAX_M` in `nav/routing.ts`)
 
-Everything else opens **Check the point** first: an estimate, a corner, a street or suburb only, a pasted job, a point placed by hand, or a point outside Victoria. A wrong location matters more than a tap saved.
+The check still shows ("Middle of the street. Check it.") on the job map and on the way. It does not start by itself for a point outside Victoria, a suburb only, a street that is in several places, or a point the crew placed or moved: those open **Check the point** first.
 
 ## 2. Directions
 
@@ -82,10 +82,10 @@ Since N15 (D23, `docs/quiet-map.md`) the map has, instead of items 3 to 6 below:
 
 3. **The wind**, bottom left (see Wind). A wind change sits on top of it as a solid warning.
 4. **The job in a small map** (removed in N15), bottom right, 148 x 212, north up, with a white edge. It shows the pin and the two nearest hydrants as numbers. No wind arrows: they show once it swaps to the big job map (Alex, 25 Dec 2026). The whole thing is one button that swaps to the job map. It can't be dragged.
-5. **Bottom bar.** Time and distance left, then the full address and suburb, and **More**. The address is always on this screen because nobody was made to check it.
+5. **Bottom bar.** Time and distance left, "Arrive about 16:52" (D115; not off the route, with GPS lost or once there), then the full address and suburb, and **More**. The address is always on this screen because nobody was made to check it.
 6. Small print, with the age of the forecast.
 
-A closure, height limit, ford or gate on the route takes the place of the wind change until it is passed, as a solid warning: "Low bridge 2.7 m in 800 m". The wind change goes back when it's gone. If the route itself has one, **Go around it** is offered. Sizeup never changes the route for it by itself.
+A closure, height limit, ford or gate on the route takes the place of the wind change until it is passed, as a solid warning: "Low bridge 2.7 m in 800 m". The wind change goes back when it's gone. (Since D95 it folds away between: see Messages that fold, below.) If the route itself has one, **Go around it** is offered. Sizeup never changes the route for it by itself.
 
 Voice follows the old branch: the turn far out, then near, then warnings. A sound button sits on the map's right edge, under the turn.
 
@@ -93,10 +93,11 @@ Voice follows the old branch: the turn far out, then near, then warnings. A soun
 | --- | --- |
 | Finding the route | The job map shows at once, with "Finding the way..." in the bar. The screen never waits blank |
 | Off the route | "Off the route. Finding a new way..." |
-| GPS lost for 10 seconds | An outlined warning: "No GPS. You may not be where this shows." The marker stops |
+| GPS lost for 10 seconds | An outlined warning: "GPS lost. Showing your last position." The marker stops |
 | No route, or roads not on the phone | The job map, with "No directions from here" and a Google Maps button as the main action |
-| No position for 15 seconds, or only a rough one | The job map, with the way drawn from Your station: "From your station, not where you are", its time and distance, the first thing on the way, **Change start** and **Show the route**. Not spoken, and no truck shown. Directions take over when there is a position. No station set: **Choose a start** (D54) |
-| Location not allowed | The job map, with "Sizeup needs your location for directions" and an Allow button. Google Maps is beside it. The way from Your station shows here too (D54) |
+| Only a rough position, 75 m to 500 m out | Directions, from there: "Your position is only good to about 100 m. The first turns may be wrong." Not spoken. The way is found again when there is a better position (D113) |
+| No position for 15 seconds, or one more than 500 m out | The job map, with **Choose a start**: Your station, an address or a spot on the map, for this job. Then the way from there, "From your station, not where you are" or "From the start you chose, not where you are", its time and distance, the first thing on the way, **Change start** and **Show the route**. Not spoken, and no truck shown. Directions take over when there is a position (D54, D113) |
+| Location not allowed | The job map, with "Sizeup needs your location for directions" and an Allow button. Google Maps is beside it. **Choose a start** is here too (D54, D113) |
 | Phone locked or app left | Directions pause. They pick up where the truck is on return |
 | Arrived | The job map opens by itself, once |
 
@@ -107,6 +108,13 @@ Decided while building step 3:
 - **Warnings say what the data says.** Vicmap gives a height limit, not whether it is a bridge, so it reads "Height limit 2.7 m in 800 m". Load limits, barriers and tracks closed for the season are treated the same way. When a second one is further on, it is in the small line: "then road closed in 3.2 km".
 - A limit belongs to the road it is on, so driving over a low underpass on another road says nothing.
 - The warning box keeps to the left of the truck and grows upwards. Where that would cover the wind and its change (a small phone, or a browser's bars), it goes in a band above the map instead. The layers list opens in two columns when one doesn't fit.
+- **Messages that fold (D95, N28 step 3):** a road message, a warning the job is inside and a wind change each show for 10 seconds, then fold into the wind dot, which becomes a round folder about 62 across: wind on top, an icon for each below, a count on the corner for data that couldn't load. A tap on the folder or on a message opens one card with everything. The rules are in `app/src/messages.ts`.
+  - A road message opens again within 1 km and stays until the truck is past, goes around or dismisses it. Spoken at 5 km and 1 km, as before.
+  - **Show me** puts a second map over the drive, north up: the closed length, the route, and the way round as a dashed line with how much longer it takes. Under it, everything the source gives, with DTP's own words in quotes, and when it was updated and read. The turn stays above it and is still spoken. It goes back by itself 300 m before the next turn. Opened closer than that, it waits for the turn after.
+  - **Closing one early (D115):** each alert has an X, and a swipe to either side does the same. A ring round the X runs down over its 10 seconds (5 for data that couldn't load). Closed early, it folds as it would have. Within 1 km a road message has no ring, and its X is Dismiss. A level crossing or a warning area ahead has only the X, which dismisses it for the drive. Power lines are not an alert: they are on the Job page and the maps.
+  - The card from the wind dot closes with the next tap anywhere, and the map doesn't take that tap as a spot. Its own buttons still work.
+  - **Dismiss** takes away the icon and the voice for that drive, with Undo for 5 seconds. The marks on the map, the Job page and the lists keep it. It comes back if a warning's level or area changes, or DTP updates the closure, not for a new time alone. Stop, or another job, brings everything back.
+- **Roundabouts (D114):** "Roundabout, exit 2", with an arrow that leaves the ring the way the route does. Spoken: "at the roundabout, take the second exit into High Street". The line goes round the ring. Exits count from where you come in, clockwise, and only roads you can drive out of.
 - **Go around it** shows on every warning. If there is no other way, it says "No other way found" and keeps the route. A new route that still goes along the same bit of road counts as no other way.
 - A truck parked well off the road (a yard, a paddock) is shown where the phone is, and told the first turn once. A new way is found once it drives off the route, not while it hasn't reached it.
 - Going to the job map doesn't stop directions: they keep following and speaking until Finish job.
@@ -155,11 +163,11 @@ Decided while building step 2:
 The job map with the two choices in the bar: **Move it** and **Go**, Go being the main action with the time beside it. Above them, an outlined warning that says why:
 
 - "Estimated point. Check it."
-- "Only the suburb was found. Place the job."  Go stays off until the point is placed.
+- "Only the suburb was found. Place the pin."  Go stays off until the point is placed.
 - "This street is in 3 places. Check it." The suburbs show as buttons.
 - "Outside Victoria. Check it." (solid)
 
-The others follow the same pattern: "Middle of the street", "Corner", "Pasted point", "You placed this point", "Point moved 120 m by you", "Address read from the job text". How the point was found shows under it in small print.
+The others follow the same pattern: "Middle of the street", "Corner", "Pasted point", "You placed this pin", "Pin moved 120 m by you", "Address read from the job text". How the point was found shows under it in small print.
 
 Move it keeps today's way: the map moves under a fixed pin, then Done or Cancel.
 

@@ -7,7 +7,7 @@ Status: built and on `main`, 25 Dec 2026; not run on a phone. Asked for by Alex 
 1. **The truck, in Settings.** Pick Light tanker, Medium tanker, Heavy tanker or Pumper, or Not set (the default). Each comes with a typical weight and height, marked as typical, which the member can change to what is on the truck's compliance plate. Kept on the phone only.
 2. **Kept off by itself:** once the truck is set, a bridge or road with a load limit under the truck's weight, and a structure with a height limit under the truck's height plus 0.2 m. The route goes round it with no tap, and More says what it kept off. If there is no other way, the route stays and the warning says so: "No other way found".
 3. **Flagged, not avoided:** closures, fires near the road, fords, gates, barriers, seasonal closures, and any limit that is not under the truck. As now: shown ahead and spoken, with Go around it when tapped.
-4. **Fires near the road:** CFA incidents from CFA's public JSON feed, within 500 m of the route ahead (2 km for one not marked Small). Shown as a fact: "Grass fire 400 m off the road in 2 km", with CFA's own type, status and time under it. Not one within 300 m of the end of the route: that is most likely the job itself.
+4. **Fires near the road:** CFA incidents from CFA's public JSON feed, within 2 km of the route ahead, whatever size CFA gives (D82), and washaways within 500 m. Shown as a fact: "Grass fire 400 m off the road in 2 km", with CFA's own type, status and time under it. Not one within 300 m of the end of the route: that is most likely the job itself.
 
 With no truck set, nothing is kept off by itself: every limit is flagged, as it is now.
 

@@ -1,5 +1,6 @@
 // Night and day (docs/style-guide.html): which one shows, and that text can be read in both.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { modeFor, palettes, themed } from '../src/theme.ts';
 
@@ -36,4 +37,20 @@ test('styles are made once for each look', () => {
   assert.equal(s('night'), s('night'));
   assert.notEqual(s('day').page, s('night').page);
   assert.equal(n, 2);
+});
+
+test("N30: a mark's words and flame stand out on both lilacs (MarkTag.tsx)", async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/MarkTag.tsx', import.meta.url), 'utf8');
+  const hex = (name: string) => new RegExp(`${name}(?: =|:) '(#[0-9A-F]{6})'`).exec(src)![1];
+  for (const lilac of [hex('recent'), hex('fading')]) {
+    assert.ok(contrast('#070707', lilac) >= 7);
+    assert.ok(contrast(hex('FLAME_FRESH'), lilac) >= 3);
+  }
+});
+
+test('the cover on an Android map before its first picture is the page colour', () => {
+  const xml = readFileSync(new URL('../modules/sizeup-cover/android/src/main/res/values/styles.xml', import.meta.url), 'utf8');
+  const cover = (name: string) => xml.match(new RegExp(`name="${name}"><item name="maplibre_foregroundLoadColor">(#\\w+)<`))?.[1];
+  assert.equal(cover('SizeupCoverNight'), palettes.night.page);
+  assert.equal(cover('SizeupCoverDay'), palettes.day.page);
 });

@@ -1,6 +1,7 @@
 // The routing module for the browser build (S28, D44): Valhalla 3.9.3 compiled to WebAssembly
 // (app/modules/sizeup-routing/web), with the same open, matrix, route and close as on Android.
 // The engine is served beside the app at /routing/ and loaded the first time it is needed.
+import { inOrder } from '../src/builtIn.ts';
 import { blobOf } from './fileSystem.ts';
 
 type Engine = { FS: { mkdir(p: string): void; writeFile(p: string, d: Uint8Array): void; unlink(p: string): void };
@@ -13,10 +14,14 @@ const load = new Function('u', 'return import(u)') as (u: string) => Promise<{ d
 
 function start() {
   return (engine ??= (async () => {
-    const m = await (await load('/routing/sizeup-routing.mjs')).default({ print: () => {}, printErr: () => {} });
-    m.FS.mkdir('/t');
-    return m;
-  })());
+    // 5.9 MB on a first visit: it takes its place in the order (queue.ts), after the rough state map.
+    const done = await inOrder('sizeup-routing.wasm');
+    try {
+      const m = await (await load('/routing/sizeup-routing.mjs')).default({ print: () => {}, printErr: () => {} });
+      m.FS.mkdir('/t');
+      return m;
+    } finally { done(); }
+  })().catch((e) => { engine = null; throw e; }));
 }
 
 function answer(json: string) {
@@ -30,6 +35,8 @@ let turn: Promise<unknown> = Promise.resolve();
 const inTurn = <T>(job: () => Promise<T>): Promise<T> => { const r = turn.then(job, job); turn = r.catch(() => {}); return r; };
 
 export default {
+  /** Load the engine now, so directions don't wait for it (speed plan step 5). Not on Android. */
+  warm: () => { start().catch(() => {}); },
   /** Open the tiles: a path such as /doc/packs/d07/routing.tar, or a built-in file's web address. */
   open: (tarPath: string) => inTurn(() => openTiles(tarPath)),
   matrix: (json: string) => inTurn(async () => answer((await start()).matrix(json))),

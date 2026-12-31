@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metresPer } from '../src/mapView.ts';
-import { boxAngle, CELL, flowOf, LIFE_MS, LIGHT, MOST, paceOf, PACE, screenAngle, type Streak, streaks } from '../src/wind.ts';
+import { boxAngle, CELL, flowOf, LIFE_MS, LIGHT, lookOf, MOST, paceOf, PACE, screenAngle, type Streak, streaks } from '../src/wind.ts';
 import type { Forecast } from '../src/weather.ts';
 
 const T = Date.UTC(2026, 11, 25, 3);
@@ -77,4 +77,16 @@ test('still (an old forecast, or reduce motion): every streak solid, and none mo
   const a = streaks(job, job, 16, 45, 300, 0, PACE[1], false), b = streaks(job, job, 16, 45, 300, 9000, PACE[1], false);
   assert.ok(a.every((x) => x.a === 1));
   assert.deepEqual(a, b);
+});
+
+test('more and brighter arrows as the wind rises, yellow from 40, never closer than CELL (D55)', () => {
+  const looks = [5, 19, 20, 39, 40, 59, 60, 90].map(lookOf);
+  assert.deepEqual(looks.map((l) => l.cell), [120, 120, 80, 80, 60, 60, 50, 50]);
+  assert.deepEqual(looks.map((l) => l.strong), [false, false, false, false, true, true, true, true]);
+  for (let i = 1; i < looks.length; i++) assert.ok(looks[i].a >= looks[i - 1].a);
+  assert.ok(looks.every((l) => l.cell >= CELL && l.a <= 1));
+  const count = (kmh: number) => streaks(job, job, 16, 45, 400, 0, paceOf(kmh), false, lookOf(kmh).cell).length;
+  assert.ok(count(10) < count(30) && count(30) < count(50) && count(50) < count(70));
+  assert.ok(count(70) <= (Math.PI * 400 * 400) / (CELL * CELL) * 1.15);
+  assert.equal(flowOf(null, 0, false), null);
 });

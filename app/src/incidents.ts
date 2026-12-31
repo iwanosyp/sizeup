@@ -26,13 +26,17 @@ export type Incident = {
   kind?: 'fire' | 'washaway' | 'other';
   /** CFA's road and locality, as they come: "DOHERTYS RD", "MOUNT COTTRELL". */
   road?: string; locality?: string;
+  /** CFA's count of resources on it (resourceCount): crews, trucks, aircraft, other agencies' too (D77). */
+  resources?: number;
+  /** When it started (originDateTime), ms. */
+  started?: number;
 };
 export type IncidentFeed = { items: Incident[]; fetched: number };
 
 /** A fetch older than this is not used: the fires may have moved on. */
 export const FEED_STALE_MS = 30 * 60_000;
-/** Flagged when this close to the route ahead, or BIG_M for one CFA hasn't called small. */
-export const NEAR_M = 500, BIG_M = 2000;
+/** Flagged when this close to the route ahead: a fire, whatever size CFA gives it (D82), or a washaway. */
+export const FIRE_M = 2000, WASHAWAY_M = 500;
 /** Within this of the end of the route it is most likely the job itself. */
 export const JOB_M = 300;
 
@@ -44,6 +48,8 @@ export async function fetchIncidents(fetchFn: typeof fetch = fetch, timeoutMs = 
     const res = await fetchFn(url, { signal: ctl.signal });
     if (!res.ok) return null;
     const json = await res.json();
+    // An answer without its list is a failed read, not "no incidents" (R5).
+    if (!Array.isArray((json as { results?: unknown } | null)?.results)) return null;
     // The relayed copy says when the Worker read it, so its age is the feed's, not this request's.
     const at = Number((json as { sizeupFetched?: unknown } | null)?.sizeupFetched);
     return { items: readAll(json), fetched: Number.isFinite(at) && at > 0 ? Math.min(at, now()) : now() };
@@ -52,6 +58,22 @@ export async function fetchIncidents(fetchFn: typeof fetch = fetch, timeoutMs = 
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** "29/12/2026 14:37:00", a time on CFA's clock with no zone, as ms by UTC's clock. */
+function wall(v: unknown): number | null {
+  const m = typeof v === 'string' ? /^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(v.trim()) : null;
+  return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] ?? 0)) : null;
+}
+/**
+ * When it started, from originDateTime. That has no zone, so it is read on the same clock as the
+ * update time beside it, whose real time the feed also gives (lastUpdatedDt): Melbourne's.
+ */
+export function startOf(x: Record<string, unknown>): number | null {
+  const at = wall(x.originDateTime), upWall = wall(x.lastUpdateDateTime), up = Number(x.lastUpdatedDt);
+  if (at === null || upWall === null || !Number.isFinite(up) || up <= 0) return null;
+  const off = Math.round((upWall - up) / 900_000) * 900_000; // whole quarter hours: 11 h in summer
+  return Math.abs(off) <= 14 * 3600_000 ? at - off : null;
 }
 
 /** Every incident in the feed that isn't Safe or a false alarm. Anything that doesn't read is left out. */
@@ -67,7 +89,9 @@ export function readAll(json: unknown): Incident[] {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     out.push({ id: String(x.incidentNo ?? `${lat},${lon}`), type: String(x.incidentType ?? 'FIRE'), status: String(x.incidentStatus ?? ''),
       size: String(x.incidentSize ?? ''), lat, lon, updated: Number.isFinite(updated) ? updated : 0,
-      kind: washaway ? 'washaway' : x.category1 === 'Fire' ? 'fire' : 'other', road: text(x.name), locality: text(x.incidentLocation) });
+      kind: washaway ? 'washaway' : x.category1 === 'Fire' ? 'fire' : 'other', road: text(x.name), locality: text(x.incidentLocation),
+      ...(Number.isInteger(x.resourceCount) && (x.resourceCount as number) >= 0 ? { resources: x.resourceCount as number } : {}),
+      ...(startOf(x) !== null ? { started: startOf(x)! } : {}) });
   }
   return out;
 }
@@ -96,7 +120,7 @@ function nearest(route: Route, p: Point): { d: number; at: number; on: Point } {
   return best;
 }
 
-/** Fires near the route, as warnings: "Grass fire 400 m off the road", with CFA's words under it. */
+/** Fires near the route, as warnings: "Grass fire", 400 m off the road, with its status and time from CFA under it. */
 export function firesOn(route: Route, feed: IncidentFeed | null, now: number): Block[] {
   if (!feed || now - feed.fetched > FEED_STALE_MS || route.points.length < 2) return [];
   const end = route.points[route.points.length - 1];
@@ -106,23 +130,37 @@ export function firesOn(route: Route, feed: IncidentFeed | null, now: number): B
     const p = { lat: f.lat, lon: f.lon };
     if (metresBetween(p, end) < JOB_M) continue;
     const n = nearest(route, p);
-    if (n.d > (f.size.toUpperCase() === 'SMALL' ? NEAR_M : BIG_M)) continue;
+    if (n.d > (f.kind === 'washaway' ? WASHAWAY_M : FIRE_M)) continue;
     const name = fireName(f.type), on = n.d < 50;
     out.push({
       id: `i${f.id}`, at: n.at, road: null, off: [n.on],
-      text: on ? `${name} on the road` : `${name} ${showDistance(n.d)} off the road`,
-      say: on ? `${name} on the road` : `${name} ${sayDistance(n.d)} off the road`,
-      detail: `CFA: ${[f.type, f.status, f.updated ? `updated ${when(f.updated)}` : ''].filter(Boolean).join(', ')}`,
+      text: on ? `${name} on the road` : name, say: on ? `${name} on the road` : name,
+      ...(!on && { beside: { text: `${showDistance(n.d)} off the road`, say: `${sayDistance(n.d)} off the road` } }),
+      sig: [`i${f.id}`, f.type, f.status, f.size, on].join('|'),
+      detail: `${[f.status, f.updated ? `updated ${when(f.updated)}` : ''].filter(Boolean).join(', ')} (CFA)`.trim(),
     });
   }
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** What an incident's square and row say: "Grass fire", "going · small", "Bellarine Hwy, 4.2 km NW · updated 05:02". */
+/** "Started 14:10 · 17 resources", what CFA says of it beyond its place and update (D77); '' if nothing. */
+export function incidentMore(i: Incident, now = Date.now()): string {
+  return [i.started ? `started ${when(i.started, now)}` : '', i.resources !== undefined ? `${i.resources} ${i.resources === 1 ? 'resource' : 'resources'}` : '']
+    .filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase());
+}
+
+/** What directions to it call it: "Grass fire, Glenelg Hwy". */
+export function incidentName(i: Incident): string {
+  const w = incidentWords(i, i);
+  return [w.name, i.road ? nice(i.road) : i.locality ? nice(i.locality) : ''].filter(Boolean).join(', ');
+}
+
+/** What an incident's square and row say: "Grass fire", "going", "Bellarine Hwy, 4.2 km NW · updated 05:02". */
 export function incidentWords(i: Incident, job: Point, now = Date.now()): { name: string; how: string; where: string } {
   const t = i.type.trim().toUpperCase();
   const name = i.kind !== 'other' ? fireName(i.type) : t === 'OTHER' || !t ? 'Other incident' : t[0] + t.slice(1).toLowerCase();
-  const how = [i.status, i.size].map((x) => x.trim().toLowerCase()).filter(Boolean).join(' · ');
+  // CFA's feed says SMALL of big fires too (D82), so that word is never shown.
+  const how = [i.status, /small/i.test(i.size) ? '' : i.size].map((x) => x.trim().toLowerCase()).filter(Boolean).join(' · ');
   const place = [i.road, i.locality].map((x) => (x ? nice(x) : '')).filter(Boolean);
   const d = metresBetween(job, i);
   const off = d < 100 ? 'at the job' : `${showDistance(d)} ${compass(bearing(job, i))}`;
@@ -148,7 +186,7 @@ export const large = (i: Incident) => /large/i.test(i.size);
 /** When the feed was read, for the map's strip and the incidents map: old ones say so. */
 export function feedRead(feed: IncidentFeed, now: number): { text: string; old: boolean } {
   const old = now - feed.fetched > FEED_STALE_MS;
-  return { old, text: old ? `CFA feed · read ${clock(feed.fetched)}, ${ago(feed.fetched, now)}. It may be out of date.` : `CFA feed · read ${ago(feed.fetched, now)}` };
+  return { old, text: old ? `CFA · loaded ${clock(feed.fetched)}, ${ago(feed.fetched, now)}. It may be out of date.` : `CFA · loaded ${ago(feed.fetched, now)}` };
 }
 
 /** The incidents as map points (D22): each with its image, bigger when large, going ones drawn on top. */

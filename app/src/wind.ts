@@ -13,12 +13,27 @@ export const LIGHT = 5;
 export const PACE = [12, 22, 34, 48];
 export const paceOf = (kmh: number) => PACE[kmh < 20 ? 0 : kmh < 40 ? 1 : kmh < 60 ? 2 : 3];
 
-export type Flow = { to: number; pace: number; moving: boolean } | null;
+/**
+ * How the arrows look at a speed (D55): fewer and fainter in light wind, more and brighter as it
+ * rises, yellow from 40 km/h. Never closer than one per 50 points, so the map always shows
+ * through. `cell`: one arrow for about every cell by cell screen points; `a`: how solid, times
+ * the arrow's own; `strong`: drawn yellow; `size`: how big.
+ */
+export type Look = { cell: number; a: number; strong: boolean; size: number };
+export const LOOKS: { from: number; look: Look }[] = [
+  { from: 60, look: { cell: 50, a: 1, strong: true, size: 1.3 } },
+  { from: 40, look: { cell: 60, a: 0.9, strong: true, size: 1.15 } },
+  { from: 20, look: { cell: 80, a: 0.8, strong: false, size: 1 } },
+  { from: LIGHT, look: { cell: 120, a: 0.6, strong: false, size: 1 } },
+];
+export const lookOf = (kmh: number): Look => (LOOKS.find((l) => kmh >= l.from) ?? LOOKS[LOOKS.length - 1]).look;
+
+export type Flow = { to: number; pace: number; moving: boolean; look: Look } | null;
 
 /** What the arrows do: nothing with no forecast or light wind, still when it's old or the phone asks for less motion. */
 export function flowOf(f: Forecast | null, now: number, still: boolean): Flow {
   if (!f || f.now.speed < LIGHT) return null;
-  return { to: (f.now.dir + 180) % 360, pace: paceOf(f.now.speed), moving: !still && now - f.fetchedAt <= STALE_MS };
+  return { to: (f.now.dir + 180) % 360, pace: paceOf(f.now.speed), moving: !still && now - f.fetchedAt <= STALE_MS, look: lookOf(f.now.speed) };
 }
 
 /** The wind box's arrow, which is drawn pointing the way the wind goes when `from` is where it comes from: on a map turned by `bearing`. */
@@ -32,8 +47,8 @@ const frac = (x: number) => x - Math.floor(x);
 /** The same number in [0, 1) for the same inputs, and no pattern a crew would see. */
 const hash = (a: number, b: number, c: number) => frac(Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453);
 
-/** One streak for about every CELL by CELL screen points (D21: W2, thin streaks). */
-export const CELL = 39;
+/** At least this far apart, in screen points, whatever the wind (D55): the closest LOOKS allows. */
+export const CELL = 50;
 /** How long each streak lives: it fades in, drifts with the wind, fades out, and starts again somewhere else. */
 export const LIFE_MS = 2600;
 /** The part of its life spent fading in, and the same fading out. */
@@ -51,9 +66,9 @@ export type Streak = { /** The same streak from one moment to the next. */ id: s
  * go are past the edge of the screen. Still (an old forecast, or the phone set to reduce
  * motion): every streak solid, where it starts.
  */
-export function streaks(anchor: Point, centre: Point, zoom: number, to: number, reach: number, ms: number, pace: number, moving: boolean): Streak[] {
+export function streaks(anchor: Point, centre: Point, zoom: number, to: number, reach: number, ms: number, pace: number, moving: boolean, spacing = CELL): Streak[] {
   const m = metresPer(anchor.lat, zoom);
-  const cell = Math.max(CELL, Math.sqrt((Math.PI * reach * reach) / MOST)) * m;
+  const cell = Math.max(CELL, spacing, Math.sqrt((Math.PI * reach * reach) / MOST)) * m;
   const s = Math.sin(rad(to)), c = Math.cos(rad(to));
   const perLat = 111_320, perLon = 111_320 * Math.cos(rad(anchor.lat));
   const e = (centre.lon - anchor.lon) * perLon, n = (centre.lat - anchor.lat) * perLat;

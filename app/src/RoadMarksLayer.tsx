@@ -9,7 +9,8 @@ import { useLook } from './ui.tsx';
 
 export const ROAD_IMAGES = {
   'road-closed': require('../assets/road/closed.png'), 'road-hazard': require('../assets/road/hazard.png'), 'road-height': require('../assets/road/height.png'),
-  'road-load': require('../assets/road/load.png'), 'road-ford': require('../assets/road/ford.png'),
+  'road-load': require('../assets/road/load.png'), 'road-ford': require('../assets/road/ford.png'), 'road-works': require('../assets/road/works.png'),
+  'road-height-key': require('../assets/road/height-key.png'), 'road-load-key': require('../assets/road/load-key.png'),
 };
 const LINE = ['==', ['geometry-type'], 'LineString'], POINT = ['==', ['geometry-type'], 'Point'];
 
@@ -34,7 +35,11 @@ export const RoadMarksLayer = memo(function RoadMarksLayer({ marks, picked, unde
           layout={{ 'text-field': ['get', 'label'] as never, 'text-font': ['NotoSansMedium'], 'text-size': 14, 'text-anchor': 'top', 'text-offset': [0, 1.2] }}
           paint={{ 'text-color': c.ink, 'text-halo-color': c.page, 'text-halo-width': 2 }} />
         <Layer type="symbol" id="road-mark" filter={POINT as never}
-          layout={{ 'icon-image': ['get', 'image'] as never, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'top'] as never }} />
+          layout={{ 'icon-image': ['get', 'image'] as never, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'top'] as never,
+            // The limit inside the height and load signs (F11).
+            'text-field': ['get', 'sign'] as never, 'text-font': ['NotoSansMedium'], 'text-size': ['case', ['>', ['length', ['get', 'sign']], 4], 9, 11] as never,
+            'text-allow-overlap': true, 'text-ignore-placement': true }}
+          paint={{ 'text-color': '#070707' }} />
       </GeoJSONSource>
     </>
   );

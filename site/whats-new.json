@@ -2,6 +2,17 @@
   "waiting": [],
   "releases": [
     {
+      "version": "0.13.1",
+      "date": "2027-01-01",
+      "commit": "b89192c",
+      "changes": [
+        {
+          "what": "Fixed: one-way arrows and route numbers",
+          "text": "Most phones didn't show the arrows on one-way streets, or road numbers such as A10. Zoom in close to see the arrows."
+        }
+      ]
+    },
+    {
       "version": "0.13.0",
       "date": "2026-12-31",
       "commit": "439fdbe",

@@ -76,3 +76,13 @@ test('D79, D80: street names from zoom 14, and schools and hospitals named by Vi
     assert.ok(kinds.includes('"park"'));
   }
 });
+
+test('the map symbols come in both sizes: a sharp screen asks for @2x, and without it draws no one-way arrows or route numbers', () => {
+  const at = (f: string) => readFileSync(new URL(`../assets/map/sprites/${f}`, import.meta.url));
+  const one = JSON.parse(at('light.json').toString()), two = JSON.parse(at('light@2x.json').toString());
+  assert.deepEqual(Object.keys(two).sort(), Object.keys(one).sort());
+  for (const k of ['arrow', 'townspot', ...[1, 2, 3, 4, 5].map((n) => `generic_shield-${n}char`)]) assert.equal(two[k]?.pixelRatio, 2, k);
+  // A PNG keeps its width and height at bytes 16 and 20.
+  const big = at('light@2x.png'), small = at('light.png');
+  for (const b of [16, 20]) assert.equal(big.readUInt32BE(b), 2 * small.readUInt32BE(b));
+});

@@ -332,6 +332,7 @@ The labels, dots and buttons have only been drawn in a browser stand-in, so look
     - In Offline maps, are the numbers on the map of districts easy to read, 13, 14 and 27 included?
     - Update a phone that never downloaded District 7. It has no maps until you download it: is that clear?
 131. **Sources and about (D121):** open it from the menu, with a job open and without. Is it quick to find what you want? Open each row and come back with the phone's Back: does it return to Sources and about each time? With a job open, does Sources and licences say what this job uses? Do Help, Report a problem and What's new open the website?
+132. **One-way arrows and route numbers:** zoom in on a one-way street, by night and by day. Can you see which way it goes? Zoom out: do main roads show their numbers, such as A10?
 
 ## Emulator check
 

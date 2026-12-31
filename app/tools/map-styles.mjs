@@ -54,7 +54,7 @@ const day = flavour('light', [
 
 /**
  * Only places that help find a job keep their names: no cafes or shops (N10, step 2).
- * Names without icons, because the icons only come in one size and blur on a phone.
+ * Names without icons. The symbols the map does draw (arrows, route numbers) are in assets/map/sprites, in both sizes.
  */
 // Schools, hospitals and colleges come from Vicmap instead, drawn by PlaceLayer.tsx (D80), so none is named twice.
 const KEEP = ['park', 'aerodrome', 'station', 'stadium'];

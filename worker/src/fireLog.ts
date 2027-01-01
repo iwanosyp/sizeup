@@ -49,6 +49,9 @@ export function snapshotOf(json: unknown, t: number): Snapshot {
 /** Add a read to today's file when the last is 15 minutes old. The burn areas go in only when their ids change. */
 export async function logFires(env: Env, now = Date.now(), fetchFn: typeof fetch = fetch): Promise<{ logged: boolean; fires?: number }> {
 	const key = `fire-log/${new Date(now).toISOString().slice(0, 10)}.json`;
+	const head = await env.LIVE.head?.(key);
+	const lastT = Number(head?.customMetadata?.lastT);
+	if (Number.isFinite(lastT) && now - lastT < LOG_EVERY_MS) return { logged: false };
 	const old = await env.LIVE.get(key);
 	const day = old ? ((await old.json()) as Snapshot[]) : [];
 	if (day.length && now - day[day.length - 1].t < LOG_EVERY_MS) return { logged: false };
@@ -59,6 +62,9 @@ export async function logFires(env: Env, now = Date.now(), fetchFn: typeof fetch
 	const ids = (a: LoggedArea[] | undefined) => (a ?? []).map((x) => x.id).sort().join();
 	if (lastAreas && ids(lastAreas) === ids(snap.areas)) delete snap.areas;
 	day.push(snap);
-	await env.LIVE.put(key, JSON.stringify(day), { httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=300" } });
+	await env.LIVE.put(key, JSON.stringify(day), {
+		httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=300" },
+		customMetadata: { lastT: String(now) },
+	});
 	return { logged: true, fires: snap.fires.length };
 }

@@ -5,21 +5,27 @@ import type * as GL from 'maplibre-gl';
 import type { GeoJSONSource as GLSource, LayerSpecification, MapMouseEvent } from 'maplibre-gl';
 import { FetchSource, PMTiles, Protocol, type RangeResponse, type Source } from 'pmtiles';
 import { Asset } from 'expo-asset';
-import { createContext, forwardRef, type ReactNode, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, forwardRef, type ReactNode, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { View, type ViewStyle } from 'react-native';
+import { onPacksChanged } from '../src/packStore.ts';
 import { blobOf } from './fileSystem.ts';
 
 // ---- Files: pmtiles://file:///doc/... from browser storage; pmtiles://https://... read in pieces as
 // the map needs them, for a district that isn't stored (D96), with no header but the range asked for.
 class StoredFile implements Source {
-  private blob: Promise<Blob>;
-  constructor(private key: string) {
-    this.blob = blobOf(key).then((b) => { if (!b) throw new Error(`No map file ${key}`); return b; });
-  }
+  private blob: Promise<Blob> | null = null;
+  constructor(private key: string) {}
   getKey() { return this.key; }
+  private load(): Promise<Blob> {
+    if (!this.blob) {
+      this.blob = blobOf(this.key).then((b) => { if (!b) throw new Error(`No map file ${this.key}`); return b; });
+      this.blob.catch(() => { this.blob = null; files.delete(this.key); });
+    }
+    return this.blob;
+  }
   async getBytes(offset: number, length: number): Promise<RangeResponse> {
-    return { data: await (await this.blob).slice(offset, offset + length).arrayBuffer() };
+    return { data: await (await this.load()).slice(offset, offset + length).arrayBuffer() };
   }
 }
 // maplibre-gl is a module of its own, served beside the app at /maplibre/ with its worker and
@@ -35,6 +41,7 @@ export async function loadMapLibre() {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/maplibre/maplibre-gl.css'; document.head.appendChild(css);
 }
 const files = new Set<string>();
+onPacksChanged(() => { files.clear(); });
 /** The style ready for the browser: map files registered, and asset:// (the fonts and sprites) served beside the app. */
 function forWeb(style: object): GL.StyleSpecification {
   const st = JSON.parse(JSON.stringify(style).replaceAll('asset://', `${location.origin}/map/`)) as GL.StyleSpecification;
@@ -47,7 +54,7 @@ function forWeb(style: object): GL.StyleSpecification {
 
 // ---- The map, shared with what is drawn on it.
 type Pressable = { layers: () => string[]; onPress: (e: PressEvent) => void };
-type Ctx = { map: GL.Map; source?: string; presses: Set<Pressable> };
+type Ctx = { map: GL.Map; source?: string; layers?: Set<string>; presses: Set<Pressable> };
 const MapCtx = createContext<Ctx | null>(null);
 const useMap = () => { const c = useContext(MapCtx); if (!c) throw new Error('Inside a Map only'); return c; };
 const live = (m: GL.Map) => !(m as unknown as { _removed?: boolean })._removed;
@@ -213,15 +220,18 @@ export function GeoJSONSource({ id, data, onPress, children }: { id: string; dat
   const [ready, setReady] = useState(false);
   const press = useRef(onPress); press.current = onPress;
   const given = useRef<object | null>(null);
+  const layers = useMemo(() => new Set<string>(), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sub = useMemo(() => ({ ...c, source: id, layers }), [c, id, layers]);
   useLayoutEffect(() => {
     map.addSource(id, { type: 'geojson', data: data as GeoJSON.GeoJSON }); given.current = data;
-    const pr: Pressable = { layers: () => map.getStyle().layers.filter((l) => (l as { source?: string }).source === id).map((l) => l.id), onPress: (e) => press.current?.(e) };
+    const pr: Pressable = { layers: () => [...layers], onPress: (e) => press.current?.(e) };
     c.presses.add(pr);
     setReady(true);
     return () => {
       c.presses.delete(pr);
       if (!live(map)) return;
-      for (const l of pr.layers()) map.removeLayer(l);
+      for (const l of [...layers]) if (map.getLayer(l)) map.removeLayer(l);
+      layers.clear();
       if (map.getSource(id)) map.removeSource(id);
     };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,14 +240,14 @@ export function GeoJSONSource({ id, data, onPress, children }: { id: string; dat
     if (!ready || given.current === data) return;
     given.current = data; (map.getSource(id) as GLSource | undefined)?.setData(data as GeoJSON.GeoJSON);
   }, [data, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  return ready ? <MapCtx.Provider value={{ ...c, source: id }}>{children}</MapCtx.Provider> : null;
+  return ready ? <MapCtx.Provider value={sub}>{children}</MapCtx.Provider> : null;
 }
 
 type LayerProps = { id: string; type: LayerSpecification['type']; source?: string; 'source-layer'?: string; sourceLayer?: string;
   paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown; minzoom?: number; maxzoom?: number; beforeId?: string };
 
 export function Layer(p: LayerProps) {
-  const { map, source } = useMap();
+  const { map, source, layers } = useMap();
   const last = useRef<LayerProps>(p);
   useLayoutEffect(() => {
     const spec = { id: p.id, type: p.type, source: p.source ?? source, 'source-layer': p['source-layer'] ?? p.sourceLayer,
@@ -245,7 +255,8 @@ export function Layer(p: LayerProps) {
     for (const k of Object.keys(spec) as (keyof typeof spec)[]) if (spec[k] === undefined) delete spec[k];
     if (spec.type === 'background') delete spec.source;
     map.addLayer(spec as LayerSpecification, p.beforeId && map.getLayer(p.beforeId) ? p.beforeId : undefined);
-    return () => { if (live(map) && map.getLayer(p.id)) map.removeLayer(p.id); };
+    if (!p.source && layers) layers.add(p.id);
+    return () => { layers?.delete(p.id); if (live(map) && map.getLayer(p.id)) map.removeLayer(p.id); };
   }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const was = last.current; last.current = p;

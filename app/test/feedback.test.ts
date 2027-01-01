@@ -1,15 +1,23 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feedbackText, QUESTIONS, scrub, VERSION } from '../src/feedback.ts';
+import { feedbackMailUrl, feedbackText, QUESTIONS, scrub, summaryLines, VERSION } from '../src/feedback.ts';
 
-test('feedback carries answers and the version only', () => {
+test('feedback carries answers and the version only unless summary is included', () => {
   const t = feedbackText({ point: 'Had to move the pin', water: 'Right' }, 'Wind change was spot on');
   assert.equal(t.split('\n')[0], `Sizeup feedback (test group), version ${VERSION}`);
-  assert.match(t, /Was the point on the job\? Had to move the pin/);
+  assert.match(t, /Was the pin in the right spot\? Had to move the pin/);
   assert.match(t, /Did you use Sizeup's directions\? not answered/);
   assert.match(t, /Comment: Wind change was spot on$/);
   assert.equal(t.split('\n').length, QUESTIONS.length + 2);
+  const withSum = feedbackText({ point: 'Yes' }, '', { way: 'pasted', area: 'Drysdale', routeMetres: 8400, routeSeconds: 540, hydrants: 3, openSeconds: 600 });
+  assert.match(withSum, /How it opened: pasted/);
+  assert.match(withSum, /Area: Drysdale/);
+  assert.match(withSum, /Route: 8\.4 km, about 9 min/);
+  assert.match(withSum, /Hydrants found: 3/);
+  assert.match(withSum, /Job open: 10 min/);
+  assert.equal(summaryLines({ way: 'typed' }).length, 1);
+  assert.match(feedbackMailUrl(t), /^mailto:support@sizeup\.au\?subject=/);
 });
 
 test('page-like details typed into the comment are taken out', () => {

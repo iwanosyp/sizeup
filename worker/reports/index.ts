@@ -97,15 +97,16 @@ export async function hourly(env: Env, now = Date.now(), fetchFn: typeof fetch =
 	const old = all.filter((o) => now - o.uploaded.getTime() > (o.key.startsWith("new/") ? 2 * 24 * 3600_000 : KEEP_MS)).map((o) => o.key);
 	if (old.length) await env.REPORTS.delete(old.slice(0, 1000));
 	// Only the last two days' new kinds are looked at, so this stays small.
+	const recent = all.filter((x) => x.key.startsWith("new/") && !old.includes(x.key));
 	let told = 0;
-	for (const o of all.filter((x) => x.key.startsWith("new/") && !old.includes(x.key))) {
+	for (const o of recent) {
 		const key = o.key.split("/")[2]!.replace(/^kinds-(.+)-([0-9a-f]+\.json)$/, "kinds/$1/$2"), obj = await env.REPORTS.get(key);
 		const k = obj ? await obj.json<Kept>() : null;
 		if (!obj || !k || k.told) continue;
 		if (await tell(env, words(k), fetchFn)) { told++; await env.REPORTS.put(key, JSON.stringify({ ...k, told: true }), { onlyIf: { etagMatches: obj.etag } }); }
 	}
-	// Not in an hour that raised one: the beat would close it.
-	if (!told && env.CRASH_HEARTBEAT_URL) await fetchFn(env.CRASH_HEARTBEAT_URL.trim(), { method: "HEAD" }).catch(() => {});
+	// Don't beat while a recent crash is open (last 2 days): a HEAD beat resolves the Better Stack incident (B29).
+	if (!told && !recent.length && env.CRASH_HEARTBEAT_URL) await fetchFn(env.CRASH_HEARTBEAT_URL.trim(), { method: "HEAD" }).catch(() => {});
 }
 
 export default {

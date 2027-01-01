@@ -13,7 +13,6 @@ import { useLook } from './ui.tsx';
 
 /** Closer than this the squares are drawn: a 375 m pixel is about 6 px across. Further out, the small square of D21. */
 export const SQUARES_ZOOM = 11;
-const MAGENTA = '#D1345B';
 
 export const HOTSPOT_IMAGES = {
   'hotspot-new-day': require('../assets/hotspot/new.png'), 'hotspot-old-day': require('../assets/hotspot/old.png'),
@@ -22,11 +21,11 @@ export const HOTSPOT_IMAGES = {
 
 export const HotspotLayer = memo(function HotspotLayer({ feed, now, under, onPick }: { feed: HotspotFeed | null; now: number; under?: string; onPick?: (h: Hotspot) => void }) {
   // Redrawn when the feed is read again, and every 10 minutes for the age.
-  const slot = Math.floor(now / 600_000), { mode } = useLook();
+  const slot = Math.floor(now / 600_000), { mode, c } = useLook();
   const shapes = useMemo(() => hotspotShapes(feed, now), [feed, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   const squares = useMemo(() => hotspotSquares(feed, now), [feed, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!shapes.features.length) return null;
-  const edge = mode === 'night' ? '#ffffff' : '#000000';
+  const MAGENTA = c.magenta, edge = mode === 'night' ? c.white : c.black;
   const press = (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
     e.stopPropagation?.(); // not also a tap away on the map (D33)
     // The sharpest square under the finger: drawn last, listed first.

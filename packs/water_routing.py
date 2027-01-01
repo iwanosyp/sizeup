@@ -190,8 +190,9 @@ def water(work, area, box, out):
     if os.path.exists(out):
         os.remove(out)
     db = sqlite3.connect(out)
-    db.executescript("""CREATE TABLE water (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, lon INTEGER NOT NULL, lat INTEGER NOT NULL,
-                          substance TEXT, verified TEXT, org TEXT, status TEXT, area INTEGER, name TEXT);""")
+    db.executescript("""CREATE TABLE water (id INTEGER NOT NULL, kind TEXT NOT NULL, lon INTEGER NOT NULL, lat INTEGER NOT NULL,
+                          substance TEXT, verified TEXT, org TEXT, status TEXT, area INTEGER, name TEXT,
+                          PRIMARY KEY (kind, id));""")
     counts = {}
     # The outlines first, so a point dam inside one is left out: it is the same water.
     shapes = []
@@ -383,6 +384,7 @@ def roads(work, area, box, out):
                 spots[q["feature_type_code"]] = spots.get(q["feature_type_code"], 0) + 1
     db.execute("CREATE INDEX spot_lat ON spot(lat, lon)")
     db.execute("CREATE INDEX road_box ON road(y0, y1, x0, x1)")
+    db.execute("CREATE INDEX road_limits ON road(y0, y1, x0, x1) WHERE feature = 'ford' OR height IS NOT NULL OR load IS NOT NULL OR close_md IS NOT NULL")
     db.commit()
     db.execute("VACUUM")
     db.close()

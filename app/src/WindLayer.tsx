@@ -78,17 +78,21 @@ function Streaks({ flow, anchor, centre, zoom, reach, under }: { flow: NonNullab
       .map((p) => ({ type: 'Feature', properties: { a: Math.round(p.a * flow.look.a * 100) / 100 }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })),
   }), [anchor, cLat, cLon, z, flow.to, flow.pace, flow.moving, flow.look, reach, ms]);
 
+  const layout = useMemo(() => ({
+    'icon-image': flow.look.strong ? `wind-strong-${mode}` : `wind-${mode}`, 'icon-size': flow.look.size, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+    'icon-rotate': flow.to, 'icon-rotation-alignment': 'map' as const, 'icon-pitch-alignment': 'map' as const,
+  }), [flow.look.strong, flow.look.size, flow.to, mode]);
+
   return (
     <>
       <Images images={IMAGES} />
       <GeoJSONSource id="wind" data={points as never}>
         <Layer type="symbol" id="wind-arrows" {...(under ? { beforeId: under } : {})}
-          layout={{
-            'icon-image': flow.look.strong ? `wind-strong-${mode}` : `wind-${mode}`, 'icon-size': flow.look.size, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-            'icon-rotate': flow.to, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
-          }}
-          paint={{ 'icon-opacity': ['get', 'a'] as never }} />
+          layout={layout}
+          paint={WIND_PAINT} />
       </GeoJSONSource>
     </>
   );
 }
+
+const WIND_PAINT = { 'icon-opacity': ['get', 'a'] as never };

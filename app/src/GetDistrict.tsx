@@ -124,7 +124,7 @@ export function NoMap({ src, also = [], online = false }: { src: MapSource | nul
           : mine?.state === 'ask' && mine.ms ? (
             <>
               <Text style={ui.small}>{mine.net === 'unknown' ? "This browser can't tell if you're on Wi-Fi." : 'Not on Wi-Fi.'} {gotName} {got.length > 1 ? 'are' : 'is'} {size(mine.ms, mine.route)}{mine.route ? ', with directions for all of Victoria' : ''}.{missed.length ? ` Couldn't find ${labels(missed)}.` : ''}</Text>
-              <View style={s.row}>{btn(askWords(mine.net ?? 'other').yes, () => void getDistrict(list, true), true)}{btn('Not now', () => set(null))}</View>
+              <View style={s.row}>{btn('Not now', () => set(null))}{btn(askWords(mine.net ?? 'other').yes, () => void getDistrict(list, true), true)}</View>
             </>
           ) : mine?.state === 'done' ? (
             <>

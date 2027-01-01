@@ -92,7 +92,7 @@ const open = async (marker: Marker = 'arrow', at = end, sound = true, truck: Tru
 /** The directions screen is up, not the job map: only it has a location button that follows you. */
 const onDirections = () => !!screen.queryByTestId(/^locate-(centre|ahead|overhead)$/);
 const swap = async () => { await layout(); await press('Job map'); await settle(10); };
-const go = async () => { await fireEvent.press(screen.getByText('Go')); await settle(10); };
+const go = async () => { await fireEvent.press(screen.getByText('Directions')); await settle(10); };
 const layout = async () => { const m = screen.getAllByTestId('map')[0].parent!; await fireEvent(m, 'layout', { nativeEvent: { layout: { width: 390, height: 500 } } }); await settle(10); };
 
 beforeEach(() => {
@@ -182,7 +182,7 @@ test.each(['no way there', 'no roads on the phone'])('%s: No directions from her
   await open();
   await gps(1);
   expect(screen.getByText('No directions from here')).toBeTruthy();
-  expect(screen.queryByText('Go')).toBeNull();
+  expect(screen.queryByText('Directions')).toBeNull();
   await fireEvent.press(screen.getByRole('link', { name: /^Open in Google Maps/ })); await settle(10);
   expect(opened).toEqual([expect.stringMatching(/^https:\/\/www\.google\.com\/maps\/dir\/.*destination=-?\d/)]);
 });
@@ -194,7 +194,7 @@ test('no way there without directions for all of Victoria: says they are needed,
   expect(screen.getByText(/^To start outside the job's district, you need directions for all of Victoria/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Get them in Offline maps' })); await settle(10);
   // The map server has none to give here: the page says they are missing, and why, not nothing (D111).
-  expect(screen.getByText("Directions from one district to another aren't on this phone yet.")).toBeTruthy();
+  expect(screen.getByText("Directions for all of Victoria aren't on this phone yet.")).toBeTruthy();
 });
 
 test('no way there with directions for all of Victoria on the phone: nothing more to get', async () => {
@@ -246,7 +246,7 @@ test('D54: no position: the way from a start chosen for the job, the station her
   expect(screen.getByTestId('source-planned')).toBeTruthy();
   expect(mockS.asked[0].locations[0]).toMatchObject({ lat: expect.closeTo(point.lat, 3) });
   mockCam.length = 0;
-  await go(); // the job was typed, so its point is checked first
+  await tap('Show the route');
   expect(mockCam.length).toBeGreaterThan(0); // the whole way in view
   expect(screen.getByText('Show the route')).toBeTruthy();
   expect(onDirections()).toBe(false);
@@ -494,7 +494,7 @@ test('D23: no small map; Job map in the stack swaps to the job map, and Go comes
   expect(screen.queryByTestId('small-1', { includeHiddenElements: true })).toBeNull();
   await swap();
   expect(onDirections()).toBe(false);
-  await tap('Go');
+  await tap('Directions');
   expect(onDirections()).toBe(true);
   expect(mockS.asked).toHaveLength(1); // the same route, not found again
 });

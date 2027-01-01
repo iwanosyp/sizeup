@@ -56,6 +56,23 @@ export const tidy = (text: string, max: number) => text.trim().slice(0, max).tri
 /** A general note on the deployment (N30, D98): typed by the crew, with when it was written. */
 export type Note = { id: string; at: number; text: string };
 
+/** Pinned quick-tap deployment brief fields (B20): kept on this device only, never from a pager message (G5). */
+export type BriefKey = 'radio' | 'sector' | 'team' | 'relief';
+export const BRIEF_KEYS: readonly BriefKey[] = ['radio', 'sector', 'team', 'relief'];
+export const BRIEF_LABEL: Record<BriefKey, string> = { radio: 'Radio channel', sector: 'Sector', team: 'Strike team', relief: 'Relief' };
+export const BRIEF_LEN = 40;
+export type Brief = Partial<Record<BriefKey, string>>;
+
+export function setBrief(d: Deployment, key: BriefKey, text: string): Deployment {
+  const clean = tidy(text, BRIEF_LEN);
+  const next: Brief = { ...d.brief };
+  if (clean) next[key] = clean; else delete next[key];
+  const has = BRIEF_KEYS.some((k) => !!next[k]);
+  const out: Deployment = { ...d };
+  if (has) out.brief = next; else delete out.brief;
+  return out;
+}
+
 export type WaterState = 'empty' | 'cant-use' | 'has-water';
 export const WATER_LABEL: Record<WaterState, string> = { empty: 'Empty', 'cant-use': "Can't use", 'has-water': 'Has water' };
 
@@ -104,6 +121,8 @@ export type Deployment = {
   gone: Gone[];
   /** General notes, in the order they were written. */
   notes: Note[];
+  /** Pinned brief fields (radio channel, sector, strike team, relief). */
+  brief?: Brief;
   /** The warnings the crew dismissed, for the whole deployment (D95): what each is known by, never its words. */
   quieted?: string[];
 };
@@ -304,11 +323,15 @@ export function asDeployment(v: unknown): Deployment | null {
   if (!Array.isArray(notes) || !notes.every(isWritten)) return null;
   if (!Array.isArray(was) || !was.every(isGone)) return null;
   const gone = was.map((g): Gone => (g.what === 'mark' ? { what: 'mark', was: mark(g.was), why: g.why, at: g.at } : { what: 'water', was: note(g.was), why: g.why, at: g.at }));
+  const brief: Brief = {};
+  if (isObj(v.brief)) for (const k of BRIEF_KEYS) if (isText(v.brief[k])) brief[k] = tidy(v.brief[k] as string, BRIEF_LEN);
+  const hasBrief = BRIEF_KEYS.some((k) => !!brief[k]);
   return { v: VERSION, started: v.started, marks: v.marks.map(mark), water: v.water.map(note), gone, notes: notes.map(({ id, at, text }): Note => ({ id, at, text })),
+    ...(hasBrief && { brief }),
     // Left out if it isn't right: a warning then shows again, which is the safe way to be wrong.
     ...(Array.isArray(v.quieted) && v.quieted.length && v.quieted.every((q) => typeof q === 'string') && { quieted: v.quieted as string[] }) };
 }
 
 export function writeDeployment(d: Deployment): string {
-  return JSON.stringify({ v: d.v, started: d.started, marks: d.marks, water: d.water, gone: d.gone, notes: d.notes, quieted: d.quieted });
+  return JSON.stringify({ v: d.v, started: d.started, marks: d.marks, water: d.water, gone: d.gone, notes: d.notes, ...(d.brief && { brief: d.brief }), quieted: d.quieted });
 }

@@ -45,8 +45,8 @@ export function MarkScreen({ now, onPick, onCancel, line, columns = 2 }: Props) 
 }
 
 const sheet = themed((c) => StyleSheet.create({
-  top: { paddingHorizontal: 16, paddingBottom: 8, gap: 2 },
-  body: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
+  top: { paddingHorizontal: 16, paddingBottom: 8, gap: 2, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  body: { paddingHorizontal: 16, paddingBottom: 16, gap: 8, maxWidth: 640, width: '100%', alignSelf: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { flexBasis: '48%', flexGrow: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: c.ink, borderRadius: 8, paddingHorizontal: 12 },
   tileText: { color: c.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 22, flexShrink: 1 },

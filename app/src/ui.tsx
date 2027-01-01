@@ -113,6 +113,7 @@ const sheet = themed((c) => StyleSheet.create({
   mainText: { color: c.white },
   on: { backgroundColor: c.ink },
   onText: { color: c.page },
+  disabled: { opacity: 0.45 },
   choices: { flexDirection: 'row', borderWidth: 1, borderColor: c.ink, borderRadius: 8, overflow: 'hidden' },
   choice: { flex: 1, minHeight: 50, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   choiceNext: { borderLeftWidth: 1, borderLeftColor: c.ink },

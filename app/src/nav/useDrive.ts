@@ -188,7 +188,7 @@ export function useDrive({ to, what, guide, sound }: Options) {
     const timer = setInterval(() => {
       const l = live.current, now = Date.now();
       if (l.rougher && !l.route && !l.busy && now - l.roughAt >= BETTER_MS) onFix(l.rougher); // no other came
-      if (l.lastFix && now - Math.max(l.lastFix, since) > LOST_MS) put(k, { lost: true });
+      if (l.lastFix && now - Math.max(l.lastFix, since) > LOST_MS) setKept((x) => (x.key === k && !x.lost ? { ...x, lost: true } : x));
       if (!l.lastFix && !l.rougher && now - since > NO_FIX_MS) {
         setKept((x) => (x.key === k && !x.trouble ? { ...x, trouble: 'gps' } : x));
         if (!stop) setRetry((n) => n + 1);

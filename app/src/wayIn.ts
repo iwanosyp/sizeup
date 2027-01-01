@@ -57,8 +57,7 @@ export function wayIn(job: Point, roads: Road[], now: Date, spots: Spot[] | null
     if (pts.length < 2) return;
     const a = node(pts[0]), b = node(pts[pts.length - 1]);
     if (a === b) return; // a closed loop on itself joins nothing
-    const gated = gates.some((g) => near(g, pts, kx, ky) <= GATE_M);
-    edges.push({ a, b, len: lenOf(pts, kx, ky), road: r, pts, track: r.class === 7, gated });
+    edges.push({ a, b, len: lenOf(pts, kx, ky), road: r, pts, track: r.class === 7, gated: false });
   };
   for (const { r, pts } of lines) {
     let from = 0;
@@ -98,7 +97,16 @@ export function wayIn(job: Point, roads: Road[], now: Date, spots: Spot[] | null
   const byRoad = cut(edges, far, O, J, roadsOnly);
   if (!byRoad) return null;
   if (byRoad.through) {
-    const gateNote = !cut(edges, far, O, J, ungated)?.through ? ' A mapped gate or barrier is on one of them.' : '';
+    if (gates.length) {
+      const padLon = GATE_M / kx, padLat = GATE_M / ky;
+      for (const e of edges) {
+        if (e.track) continue;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const pt of e.pts) { if (pt[0] < x0) x0 = pt[0]; if (pt[0] > x1) x1 = pt[0]; if (pt[1] < y0) y0 = pt[1]; if (pt[1] > y1) y1 = pt[1]; }
+        e.gated = gates.some((g) => g.lon >= x0 - padLon && g.lon <= x1 + padLon && g.lat >= y0 - padLat && g.lat <= y1 + padLat && near(g, e.pts, kx, ky) <= GATE_M);
+      }
+    }
+    const gateNote = gates.length && !cut(edges, far, O, J, ungated)?.through ? ' A mapped gate or barrier is on one of them.' : '';
     return { one: false, text: `More than one way in, by the roads within ${km(OUT_M)}.${gateNote}`, line: null };
   }
   // One road in: where it joins, how far along it, and how much of that is unsealed.

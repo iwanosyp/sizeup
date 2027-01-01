@@ -6,6 +6,7 @@ import Svg, { G, Path, Text as SvgText } from 'react-native-svg';
 import { labelSpot } from './labelSpot.ts';
 import { type District, outlineRings, short } from './packs.ts';
 import { font } from './theme.ts';
+import { thing } from './tablet.ts';
 import { useLook } from './ui.tsx';
 
 type Props = {
@@ -76,7 +77,7 @@ export function DistrictKey({ busy = false }: { busy?: boolean }) {
   );
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }} testID="district-key">
-      {swatch(c.ink, c.ink, 0, 'On this phone')}
+      {swatch(c.ink, c.ink, 0, `On this ${thing()}`)}
       {swatch(c.rule, c.rule, 0, 'Not downloaded')}
       {busy && swatch(c.azure, c.azure, 0, 'Downloading')}
       {swatch('transparent', c.azure, 3, 'Chosen')}

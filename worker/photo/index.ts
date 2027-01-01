@@ -58,16 +58,19 @@ export function findTile(s: Square, id: number): Entry | null {
 	return null;
 }
 
-const kept = new Map<string, Square>(); // the squares asked for lately: a map asks for many tiles of one
-async function square(env: Env, key: string): Promise<Square | null> {
+const kept = new Map<string, Promise<Square | null>>(); // the squares asked for lately: a map asks for many tiles of one
+function square(env: Env, key: string): Promise<Square | null> {
 	const have = kept.get(key);
 	if (have) return have;
-	const o = await env.MAPS.get(key, { range: { offset: 0, length: HEAD } });
-	if (!o) return null;
-	const s = await readSquare(await o.arrayBuffer());
+	const p = (async () => {
+		const o = await env.MAPS.get(key, { range: { offset: 0, length: HEAD } });
+		if (!o) return null;
+		return readSquare(await o.arrayBuffer());
+	})();
+	p.then((s) => { if (!s && kept.get(key) === p) kept.delete(key); }, () => { if (kept.get(key) === p) kept.delete(key); });
 	if (kept.size >= 40) kept.delete(kept.keys().next().value!);
-	kept.set(key, s);
-	return s;
+	kept.set(key, p);
+	return p;
 }
 
 const none = (status: number, cache: string) => new Response(null, { status, headers: { "Cache-Control": cache } });
@@ -84,6 +87,7 @@ export async function answer(req: Request, env: Env): Promise<Response> {
 		if (!s) return none(404, SHORT); // not copied, or not yet
 		const e = findTile(s, tileId(z, x, y));
 		if (!e) return none(404, LONG); // Vicmap has no photo there
+		if (req.method === "HEAD") return new Response(null, { headers: { "Content-Type": "image/webp", "Cache-Control": LONG, "Content-Length": String(e.length) } });
 		const o = await env.MAPS.get(key, { range: { offset: s.data + e.offset, length: e.length } });
 		if (!o) return none(404, SHORT);
 		return new Response(await o.arrayBuffer(), { headers: { "Content-Type": "image/webp", "Cache-Control": LONG } });

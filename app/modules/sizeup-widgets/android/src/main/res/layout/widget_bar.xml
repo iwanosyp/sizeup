@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_bar_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="horizontal"
+  android:gravity="center_vertical"
+  android:padding="8dp"
+  android:background="#070707">
+
+  <TextView
+    android:id="@+id/btn_primary"
+    android:layout_width="0dp"
+    android:layout_height="48dp"
+    android:layout_weight="1"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:textSize="14sp"
+    android:textColor="#FFFFFF"
+    android:background="#3454D1"
+    android:text="Paste job" />
+
+  <TextView
+    android:id="@+id/btn_second"
+    android:layout_width="0dp"
+    android:layout_height="48dp"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:textSize="14sp"
+    android:textColor="#EFEFEF"
+    android:background="#070707"
+    android:text="Find" />
+
+  <TextView
+    android:id="@+id/btn_third"
+    android:layout_width="0dp"
+    android:layout_height="48dp"
+    android:layout_weight="1"
+    android:layout_marginStart="6dp"
+    android:gravity="center"
+    android:textStyle="bold"
+    android:textSize="14sp"
+    android:textColor="#EFEFEF"
+    android:background="#070707"
+    android:text="Map" />
+</LinearLayout>

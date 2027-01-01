@@ -8,6 +8,7 @@ import { SHOWN } from './addressSearch.ts';
 import { nice } from './job.ts';
 import { findLocation, formatPoint, type Point } from './location.ts';
 import { PlacePoint } from './PlacePoint.tsx';
+import { thing } from './tablet.ts';
 import { Back, useLook, Warning } from './ui.tsx';
 import { findPlaces, nearestPlaces, placeAt, placeSource } from './places.ts';
 import { places } from './placeRows.ts';
@@ -58,8 +59,8 @@ export function ChoosePlace({ kind, area, near, station: own = null, onClear, on
       <Text style={ui.h1} accessibilityRole="header">{station ? 'Your station' : 'Where are you starting from?'}</Text>
       </View>
       <Text style={ui.body}>{station
-        ? `${step ? 'It sets your area, so addresses near it come first. ' : ''}When the phone gives no position, you can choose to start from here. Kept on this phone only.`
-        : 'For this job only. Directions take over when the phone knows where it is.'}</Text>
+        ? `${step ? 'It sets your area, so addresses near it come first. ' : ''}When the ${thing()} gives no position, you can choose to start from here. Kept on this ${thing()} only.`
+        : `For this job only. Directions take over when the ${thing()} knows where it is.`}</Text>
       <TextInput style={ui.input} value={typed} onChangeText={(t) => { setTyped(t); setProblem(null); }} autoFocus placeholder={station ? "Drysdale, or 12 High St" : "12 High St"} placeholderTextColor={c.quiet}
         accessibilityLabel={station ? 'Your station. Station name or address' : 'Start. Address, street or corner'} autoCorrect={false} autoComplete="off" autoCapitalize="words" />
       {own && !text && (
@@ -70,7 +71,7 @@ export function ChoosePlace({ kind, area, near, station: own = null, onClear, on
           <Text style={ui.btnText}>{formatPoint(point)}</Text>
         </Pressable>
       )}
-      {stations.length > 0 && <Text style={ui.h2}>{text ? 'Fire stations' : 'Fire stations near your area'}</Text>}
+      {stations.length > 0 && <Text style={ui.h2} accessibilityRole="header">{text ? 'Fire stations' : 'Fire stations near your area'}</Text>}
       {stations.map((f) => (
         <Pressable key={`${f.point.lat},${f.point.lon}`} style={{ minHeight: 60, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={f.name}
           onPress={() => setPin({ name: f.name, point: f.point })}>
@@ -78,13 +79,13 @@ export function ChoosePlace({ kind, area, near, station: own = null, onClear, on
           <Text style={ui.small}>{placeSource(f)}</Text>
         </Pressable>
       ))}
-      {stations.length > 0 && rows.length > 0 && <Text style={ui.h2}>Addresses</Text>}
+      {stations.length > 0 && rows.length > 0 && <Text style={ui.h2} accessibilityRole="header">Addresses</Text>}
       {rows.filter((r) => !station || r.kind !== 'named').slice(0, SHOWN).map((r) => {
         const w = placeNote(r), street = nice(r.street), suburb = nice(r.suburb), name = [street, suburb].filter(Boolean).join(', ');
         return (
           <Pressable key={r.key} style={{ minHeight: 60, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={[street, w, suburb].filter(Boolean).join(', ')}
             onPress={() => { r.match().then((m) => {
-              if (!m.point) { setProblem('That place has no point on this phone. Pick it on the map.'); return; }
+              if (!m.point) { setProblem(`That place has no point on this ${thing()}. Pick it on the map.`); return; }
               const p = { lat: m.point.lat, lon: m.point.lon };
               if (!station && r.kind === 'address') onPick({ name, point: p }); else setPin({ name, point: p });
             }, () => setProblem("Couldn't open that address. Pick it on the map.")); }}>
@@ -94,7 +95,7 @@ export function ChoosePlace({ kind, area, near, station: own = null, onClear, on
         );
       })}
       {(problem ?? found?.problem) && <Warning>{problem ?? found!.problem}</Warning>}
-      {!!text && !point && found?.text === text && !found.problem && !rows.length && !stations.length && <Text style={ui.name}>Not in the maps on this phone.</Text>}
+      {!!text && !point && found?.text === text && !found.problem && !rows.length && !stations.length && <Text style={ui.name}>Not in the maps on this {thing()}.</Text>}
       <Pressable style={ui.btn} onPress={() => setPin({ name: null, point: null })} accessibilityRole="button"><Text style={ui.btnText}>Pick on the map</Text></Pressable>
       {onClear && <Pressable style={ui.btn} onPress={onClear} accessibilityRole="button"><Text style={ui.btnText}>Clear your station</Text></Pressable>}
     </ScrollView>

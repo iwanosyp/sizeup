@@ -41,7 +41,13 @@ export default {
   open: (tarPath: string) => inTurn(() => openTiles(tarPath)),
   matrix: (json: string) => inTurn(async () => answer((await start()).matrix(json))),
   route: (json: string) => inTurn(async () => answer((await start()).route(json))),
-  close: () => inTurn(async () => { if (opened) { (await start()).close(); opened = null; } }),
+  close: () => inTurn(async () => {
+    if (!opened) return;
+    opened = null;
+    const m = await start();
+    m.close();
+    try { m.FS.unlink('/t/routing.tar'); } catch { /* already gone */ }
+  }),
 };
 
 async function openTiles(tarPath: string): Promise<boolean> {
@@ -49,10 +55,14 @@ async function openTiles(tarPath: string): Promise<boolean> {
   const m = await start();
   const blob = tarPath.startsWith('/doc') ? await blobOf('file://' + tarPath) : await (await fetch(tarPath)).blob();
   if (!blob) throw new Error(`No routing file at ${tarPath}`);
-  if (opened) { m.close(); m.FS.unlink('/t/routing.tar'); }
+  if (opened) {
+    opened = null;
+    m.close();
+    try { m.FS.unlink('/t/routing.tar'); } catch { /* already gone */ }
+  }
   m.FS.writeFile('/t/routing.tar', new Uint8Array(await blob.arrayBuffer()));
   const config = await (await fetch('/routing/config.json')).text();
-  m.open(config);
+  if (!m.open(config)) throw new Error(`Could not open routing file at ${tarPath}`);
   opened = tarPath;
-    return true;
+  return true;
 }

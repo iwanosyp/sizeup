@@ -2,6 +2,53 @@
   "waiting": [],
   "releases": [
     {
+      "version": "0.14.0",
+      "date": "2027-01-01",
+      "commit": "626494c",
+      "changes": [
+        {
+          "what": "Fixed: updated offline maps take effect straight away",
+          "text": "After an offline map or directions update, Sizeup now reloads the new roads, addresses and water straight away instead of waiting for a restart."
+        },
+        {
+          "what": "Fixed: water shown across district borders on Map and deployments",
+          "text": "When you pan or drive into another downloaded district on Map or a deployment, hydrants, tanks and dams now load for where you are looking."
+        },
+        {
+          "what": "Easier taps, safer prompts and keyboard room",
+          "text": "Tapping a map layer's label now switches it on or off. Removing an offline map asks first, Back closes tapped map cards, and the keyboard stays clear of what you type."
+        },
+        {
+          "what": "Test group: feedback opens when you finish a job",
+          "text": "Finishing a job now opens How did it go? with a pre-filled email to support@sizeup.au and an optional unticked summary box. Pager messages are never included."
+        },
+        {
+          "what": "Faster maps and cleaner wording on phones and tablets",
+          "text": "Road hazard, hotspot and fire checks along a route are faster, with fewer map redraws while driving. Tablet screens now say this tablet instead of this phone, and map cards and buttons match across screens."
+        },
+        {
+          "what": "One-tap offline map updates and swipeable past deployments",
+          "text": "Offline maps now show each update and its size straight away with one Update all button. In Past deployments, swipe a row left to Rename or Delete it."
+        },
+        {
+          "what": "Clearer Settings and a deployment brief on Notes",
+          "text": "Settings are now grouped into truck and brigade, map and directions (with Look near the top), and privacy. Deployment Notes now has a pinned brief for radio channel, sector, strike team and relief above a combined log of notes and marks."
+        },
+        {
+          "what": "Strike team Fill and Last spot",
+          "text": "The deployment menu now has Fill (your fill points first, then hydrants, then unverified water) and Last spot for directions back to your Working mark."
+        },
+        {
+          "what": "Directions and wind change notifications on Android",
+          "text": "Active directions now show a quiet notification so you can jump straight back to the map. Open deployments also notify you 30 minutes before a forecast wind change while Sizeup is in the background."
+        },
+        {
+          "what": "Android home screen widgets",
+          "text": "Six home screen widgets are now available on Android: Quick launch, Active job, Nearby incidents, Local conditions, Deployment, and Nearest water."
+        }
+      ]
+    },
+    {
       "version": "0.13.2",
       "date": "2027-01-01",
       "commit": "087db07",

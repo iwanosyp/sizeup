@@ -4,7 +4,7 @@
 import { PowerLayer } from './PowerLayer.tsx';
 import { PlaceLayer } from './PlaceLayer.tsx';
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, type NativeSyntheticEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { Point } from './location.ts';
 import { SatelliteLayer } from './Satellite.tsx';
@@ -289,6 +289,11 @@ export function Directions({ drive: d, to, job, hydrants, coming, acts, items, u
   const crowded = band && height > 0 && height < 12 + upperH + 8 + ABOVE_STACK; // the wind and the stack side by side
   const stop = useStop(d, coming, band, acts);
 
+  const rawCentre = following || !looking ? you.point : looking;
+  const cLat = Math.round(rawCentre.lat * 200) / 200, cLon = Math.round(rawCentre.lon * 200) / 200;
+  const windCentre = useMemo(() => ({ lat: cLat, lon: cLon }), [cLat, cLon]);
+  const pickMark = useCallback((id: string | null) => { markedAt.current = Date.now(); onMark(id); }, [onMark]);
+
   return (
     <View style={{ flex: 1 }}>
       {!side && <TurnBand drive={d} tab={tab} />}
@@ -299,14 +304,14 @@ export function Directions({ drive: d, to, job, hydrants, coming, acts, items, u
         {error ? <Text style={s.msg}>{error}</Text> : !style ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} /> : (
           <Map key={mode} style={{ flex: 1 }} mapStyle={style as never} logo={false} attribution={false} compass={false} onPress={() => { if (mark && Date.now() - markedAt.current > 300) onMark(null); }}
             onDidFinishLoadingMap={() => setLoaded(true)}
-            onRegionWillChange={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { if (e.nativeEvent.userInteraction) { setTouched((n) => n + 1); setTurned(e.nativeEvent.bearing); setFollowing(false); } }}
-            onRegionIsChanging={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { bearingTo.current?.(e.nativeEvent.bearing); if (e.nativeEvent.userInteraction) { setTurned(e.nativeEvent.bearing); setFollowing(false); } }}
-            onRegionDidChange={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { bearingTo.current?.(e.nativeEvent.bearing); setTurned(e.nativeEvent.bearing); setLooking({ lon: e.nativeEvent.center[0], lat: e.nativeEvent.center[1] }); setLooked(e.nativeEvent.zoom); }}>
+            onRegionWillChange={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { if (e.nativeEvent.userInteraction) { setTouched((n) => n + 1); setTurned(Math.round(e.nativeEvent.bearing)); setFollowing(false); } }}
+            onRegionIsChanging={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { bearingTo.current?.(e.nativeEvent.bearing); if (e.nativeEvent.userInteraction) { setTurned(Math.round(e.nativeEvent.bearing)); setFollowing(false); } }}
+            onRegionDidChange={(e: NativeSyntheticEvent<ViewStateChangeEvent>) => { bearingTo.current?.(e.nativeEvent.bearing); setTurned(Math.round(e.nativeEvent.bearing)); setLooking({ lon: e.nativeEvent.center[0], lat: e.nativeEvent.center[1] }); setLooked(e.nativeEvent.zoom); }}>
             <Camera ref={camera} initialViewState={opening} />
             <TopoLayer on={topo} style={style} />
             <SatelliteLayer style={style} />
             <PowerLayer under={UNDER} />
-            <PlaceLayer under={UNDER} />
+            <PlaceLayer under={UNDER} box={[windCentre.lon - 0.15, windCentre.lat - 0.15, windCentre.lon + 0.15, windCentre.lat + 0.15]} />
             <GeoJSONSource id="route" data={line as never}>
               <Layer type="line" id="route-edge" beforeId={UNDER} layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.white, 'line-width': 15 }} />
               <Layer type="line" id="route-line" beforeId={UNDER} layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.azure, 'line-width': 10 }} />
@@ -317,11 +322,11 @@ export function Directions({ drive: d, to, job, hydrants, coming, acts, items, u
               </GeoJSONSource>
             )}
             {/* A tilted map sees a long way up the screen. */}
-            <WindLayer on={arrows} f={forecast} now={now} anchor={job} centre={following || !looking ? you.point : looking} zoom={following || !looking ? zoom : looked} reach={Math.max(600, height * 2.2)} under={UNDER} />
+            <WindLayer on={arrows} f={forecast} now={now} anchor={job} centre={windCentre} zoom={following || !looking ? zoom : looked} reach={Math.max(600, height * 2.2)} under={UNDER} />
             <WarningLayer feed={warnings} off={!warned} light under="route-edge" />
             <HotspotLayer feed={hotspots} now={now} under={UNDER} />
             <IncidentLayer feed={incidents} under={UNDER} />
-            <RoadMarksLayer marks={drawn} picked={mark} under={UNDER} onPick={(id) => { markedAt.current = Date.now(); onMark(id); }} />
+            <RoadMarksLayer marks={drawn} picked={mark} under={UNDER} onPick={pickMark} />
             {/* Water the crew marked on a deployment, crossed out (N17). */}
             <MarkedWaterLayer notes={marked} />
             <Marker id="to" lngLat={[to.lon, to.lat]} anchor="bottom"><Pin /></Marker>

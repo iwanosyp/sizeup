@@ -71,6 +71,8 @@ test('reading the feed: two requests, neither about the job; no signal gives not
   assert.deepEqual([got!.items.length, got!.fetched, got!.newest], [1, T, T - 60_000]);
   const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
   assert.equal(await fetchHotspots(down, 1000), null);
+  const bad = (async () => ({ ok: true, json: async () => ({ error: 'bad' }) })) as unknown as typeof fetch;
+  assert.equal(await fetchHotspots(bad, 1000), null);
 });
 
 const r = parseRoute(JSON.parse(readFileSync(new URL('./routes.json', import.meta.url), 'utf8'))[13]) as Route;

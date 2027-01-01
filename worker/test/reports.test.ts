@@ -72,7 +72,11 @@ test("each hour: an alert that didn't get through is sent again, old reports go,
 	assert.equal(t.alerts().length, 1); assert.equal(t.kinds()[0]!.told, true);
 	assert.equal(t.calls.at(-1)!.url, "https://beat.test/x/fail"); // no beat after it, which would close it
 	t.calls.length = 0;
+	// An hour later the crash is still recent, so no HEAD beat is sent to close the incident (B29).
 	await hourly(t.env, NOW + 2 * 3600_000, t.net);
+	assert.deepEqual(t.calls, []);
+	// Once the 2-day window passes, the new/ marker is deleted and the liveness beat resumes.
+	await hourly(t.env, NOW + 2 * 24 * 3600_000 + 1, t.net);
 	assert.deepEqual(t.calls, [{ url: "https://beat.test/x", body: undefined }]);
 	await hourly(t.env, NOW + KEEP_MS + 1, t.net);
 	assert.equal(t.files.size, 0);

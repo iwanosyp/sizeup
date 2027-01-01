@@ -91,7 +91,7 @@ A crash report names the code it stopped in. Android's names are kept as written
 | `src/JobScreen.tsx`, `src/JobMap.tsx`, `src/MoreScreen.tsx` | The job: address, full map and one main action; the map itself; everything else |
 | `src/mapView.ts`, `src/mapNotes.ts`, `src/check.ts` | The job map's sums (opening zoom, where labels go), its short words, and when the point must be checked. Pure |
 | `src/wind.ts`, `src/WindLayer.tsx` | The wind moving on the maps: which way, how fast, where the arrows sit, and when they stay still |
-| `src/Directions.tsx`, `src/WindBox.tsx`, `src/You.tsx`, `src/TurnIcon.tsx` | The directions screen, the wind box on both maps, the arrow or dot, and the turn pictures |
+| `src/Directions.tsx`, `src/WindDot.tsx`, `src/You.tsx`, `src/TurnIcon.tsx` | The directions screen, the wind dot on both maps, the arrow or dot, and the turn pictures |
 | `src/deploymentRoads.ts` | The same marks for the deployment map, from the truck and where the map is looking (D47) |
 | `src/roadMarks.ts`, `src/RoadMarksLayer.tsx`, `tools/road-icons.mjs` | Closures, hazards, limits and fords on the maps (D46): which and where, the drawing, and its images |
 | `src/MapStack.tsx`, `src/Motion.tsx` | The stack of map actions and the location button (D23), and the page slide and fade |
@@ -343,7 +343,7 @@ Before a new Android build goes to anyone, open the same commit on an emulator (
 gh api -X POST repos/iwanosyp/sizeup/actions/workflows/emulator.yml/dispatches -f ref=main
 ```
 
-**It has not passed yet.** On 31 Dec 2026 it got through first launch, setup and the download, and opened a job on its map. It found that a job from another app could stay on Finding the way for good, since fixed. It couldn't read that screen either: Android's screen reader waits for a still one, and the seconds were counting up. On 0.13.2 it said No GPS yet, as it should: that Android had no Google services, which the position comes through. It has them now.
+**It first passed on 1 Jan 2027, on 0.13.2:** first launch, setup, the District 7 download, a job from another app with directions, the Job page and the deployment map. On the way it found that a job from another app could stay on Finding the way for good (fixed in 0.13.2). It needs an Android with Google's services, which the phone's position comes through. A failure now is worth looking into before a build goes out.
 
 A phone gets the `arm64` build, so a fault in that machine code alone can still get past. It says nothing about GPS, speech or speed, and does not replace the phone test.
 

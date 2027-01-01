@@ -50,6 +50,46 @@ const FILLER = new Set(['STATION', 'THE', 'OF', 'AND']);
 /** Do the words typed say a kind of place: "fire", "school", "church"? */
 export const saysKind = (typed: string) => words(typed).some((w) => !!KIND_WORDS[w]);
 
+type PlaceIndex = {
+  tokens: string[][];
+  extraBase: number[];
+  byKind: Map<PlaceKind, number[]>;
+  byPrefix: Map<string, number[]>;
+};
+const indexCache = new WeakMap<Places, PlaceIndex>();
+function indexOf(all: Places): PlaceIndex {
+  let idx = indexCache.get(all);
+  if (idx) return idx;
+  const tokens: string[][] = new Array(all.list.length);
+  const extraBase: number[] = new Array(all.list.length);
+  const byKind = new Map<PlaceKind, number[]>();
+  const byPrefix = new Map<string, number[]>();
+  for (let i = 0; i < all.list.length; i++) {
+    const p = all.list[i];
+    const n = words(p.name);
+    tokens[i] = n;
+    let base = 0;
+    const seen = new Set<string>();
+    for (const x of n) {
+      if (!FILLER.has(x) && !KIND_WORDS[x]) base++;
+      if (x.length >= 2) {
+        const pre = x.slice(0, 2);
+        if (!seen.has(pre)) {
+          seen.add(pre);
+          const list = byPrefix.get(pre);
+          if (list) list.push(i); else byPrefix.set(pre, [i]);
+        }
+      }
+    }
+    extraBase[i] = base;
+    const klist = byKind.get(p.kind);
+    if (klist) klist.push(i); else byKind.set(p.kind, [i]);
+  }
+  idx = { tokens, extraBase, byKind, byPrefix };
+  indexCache.set(all, idx);
+  return idx;
+}
+
 /**
  * The places whose name holds every word typed, each as the start of a word in the name, or a
  * word that says the kind. Fewest extra words first, then the nearest. Empty for one letter.
@@ -60,23 +100,43 @@ export function findPlaces(all: Places, typed: string, near: Point | null = null
   const kinds = new Set(t.map((w) => KIND_WORDS[w]).filter(Boolean));
   const rest = t.filter((w) => !KIND_WORDS[w]);
   if (!rest.length) return [];
-  const out: { p: Place; extra: number; m: number }[] = [];
-  for (const p of all.list) {
-    if ((kinds.size && !kinds.has(p.kind)) || (only && !only.includes(p.kind))) continue;
-    const n = words(p.name);
-    if (!rest.every((w) => n.some((x) => x.startsWith(w)))) continue;
-    out.push({ p, extra: n.filter((x) => !FILLER.has(x) && !KIND_WORDS[x]).length - rest.length, m: near ? metresBetween(near, p.point) : 0 });
+  const idx = indexOf(all);
+  // Narrow candidates to the smallest 2-letter prefix bucket (or requested kind bucket).
+  let candidates: number[] | null = null;
+  for (const w of rest) {
+    if (w.length < 2) continue;
+    const bucket = idx.byPrefix.get(w.slice(0, 2));
+    if (!bucket) return [];
+    if (!candidates || bucket.length < candidates.length) candidates = bucket;
   }
+  if (!candidates && only && only.length === 1) candidates = idx.byKind.get(only[0]) ?? [];
+  const onlySet = only ? new Set(only) : null;
+  const out: { p: Place; extra: number; m: number }[] = [];
+  const check = (i: number) => {
+    const p = all.list[i];
+    if ((kinds.size && !kinds.has(p.kind)) || (onlySet && !onlySet.has(p.kind))) return;
+    const n = idx.tokens[i];
+    if (!rest.every((w) => n.some((x) => x.startsWith(w)))) return;
+    out.push({ p, extra: idx.extraBase[i] - rest.length, m: near ? metresBetween(near, p.point) : 0 });
+  };
+  if (candidates) { for (let j = 0; j < candidates.length; j++) check(candidates[j]); }
+  else { for (let i = 0; i < all.list.length; i++) check(i); }
   return out.sort((a, b) => a.extra - b.extra || a.m - b.m || a.p.name.localeCompare(b.p.name)).slice(0, most).map((x) => x.p);
 }
 
 /** The nearest place of these kinds within max metres of a point: what a station picked on the map is called (V7). */
 export function placeAt(all: Places, p: Point, kinds: PlaceKind[], max = 150): Place | null {
+  const idx = indexOf(all);
   let best: { p: Place; m: number } | null = null;
-  for (const x of all.list) {
-    if (!kinds.includes(x.kind) || Math.abs(x.point.lat - p.lat) > 0.01 || Math.abs(x.point.lon - p.lon) > 0.013) continue;
-    const m = metresBetween(p, x.point);
-    if (m <= max && (!best || m < best.m)) best = { p: x, m };
+  for (const k of kinds) {
+    const list = idx.byKind.get(k);
+    if (!list) continue;
+    for (let j = 0; j < list.length; j++) {
+      const x = all.list[list[j]];
+      if (Math.abs(x.point.lat - p.lat) > 0.01 || Math.abs(x.point.lon - p.lon) > 0.013) continue;
+      const m = metresBetween(p, x.point);
+      if (m <= max && (!best || m < best.m)) best = { p: x, m };
+    }
   }
   return best?.p ?? null;
 }
@@ -86,5 +146,15 @@ export const placeSource = (p: Place) => `Vicmap Features of Interest${p.checked
 
 /** The nearest places of these kinds to a point, nearest first: the list of stations to pick from (F7). */
 export function nearestPlaces(all: Places, p: Point, kinds: PlaceKind[], most = 6): Place[] {
-  return all.list.filter((x) => kinds.includes(x.kind)).map((x) => ({ x, m: metresBetween(p, x.point) })).sort((a, b) => a.m - b.m).slice(0, most).map((y) => y.x);
+  const idx = indexOf(all);
+  const out: { x: Place; m: number }[] = [];
+  for (const k of kinds) {
+    const list = idx.byKind.get(k);
+    if (!list) continue;
+    for (let j = 0; j < list.length; j++) {
+      const x = all.list[list[j]];
+      out.push({ x, m: metresBetween(p, x.point) });
+    }
+  }
+  return out.sort((a, b) => a.m - b.m).slice(0, most).map((y) => y.x);
 }

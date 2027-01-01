@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { nice } from './job.ts';
 import { font, themed } from './theme.ts';
+import { thing } from './tablet.ts';
 import { PageTop, Tick, useLook } from './ui.tsx';
 
 type Props = {
@@ -36,15 +37,16 @@ export function AreaPicker({ areas, current, onPick, onCancel }: Props) {
             <Text style={[s.rowText, a === current && ui.onText]}>{nice(a)}</Text>
           </Pressable>
         ))}
-        {!shown.length && <Text style={ui.body}>{areas.length ? "No suburb or town by that name in the maps on this phone." : 'Suburbs and towns come with the offline maps. Download your district first, in Offline maps.'}</Text>}
+        {!shown.length && <Text style={[ui.body, s.empty]}>{areas.length ? `No suburb or town by that name in the maps on this ${thing()}.` : 'Suburbs and towns come with the offline maps. Download your district first, in Offline maps.'}</Text>}
       </ScrollView>
     </View>
   );
 }
 
 const styles = themed((c) => StyleSheet.create({
-  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8 },
-  list: { paddingBottom: 16 },
+  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  list: { paddingBottom: 16, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  empty: { paddingHorizontal: 16, paddingTop: 8 },
   place: { minHeight: 52, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: c.rule, flexDirection: 'row', gap: 10, alignItems: 'center' },
   rowText: { color: c.ink, fontFamily: font.regular, fontSize: 17 },
 }));

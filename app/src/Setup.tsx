@@ -2,7 +2,7 @@
 // also sets the area, then the maps around it. Every step can be left for later and changed in
 // Settings. A job that comes in first opens straight away, before setup.
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChoosePlace, type Chosen } from './ChoosePlace.tsx';
 import { inTab, OfflineMaps } from './OfflineMaps.tsx';
 import type { Point } from './location.ts';
@@ -67,7 +67,7 @@ function TruckStep({ truck, onTruck, onNext }: { truck: Truck | null; onTruck: (
       <Text style={ui.small}>Setup, step 1 of 3</Text>
       <Text style={ui.h1} accessibilityRole="header">Your truck</Text>
       <Text style={ui.body} selectable>So directions avoid bridges too low or too weak for it.</Text>
-      {KINDS.map(pick)}
+      <View accessibilityRole="radiogroup" style={{ gap: 14 }}>{KINDS.map(pick)}</View>
       <Text style={ui.small} selectable>Uses typical sizes. Check them against the compliance plate in Settings.</Text>
       <Pressable style={ui.go} onPress={onNext} accessibilityRole="button"><Text style={ui.goText}>Next</Text></Pressable>
       <Text style={ui.small}>You can leave this for later.</Text>

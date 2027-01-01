@@ -259,8 +259,14 @@ export function inside(p: Point, w: Shape): boolean {
 }
 
 /** Metres from p to the nearest edge of the area (outer rings and holes); Infinity with no area. Flat metres around p. */
-export function edgeMetres(p: Point, w: Shape): number {
+export function edgeMetres(p: Point, w: Shape, maxM = Infinity): number {
   const kx = 111320 * Math.cos((p.lat * Math.PI) / 180), ky = 110540;
+  if (maxM < Infinity && w.parts.length) {
+    const b = boxOf(w);
+    const bx = p.lon < b[0] ? (b[0] - p.lon) * kx : p.lon > b[2] ? (p.lon - b[2]) * kx : 0;
+    const by = p.lat < b[1] ? (b[1] - p.lat) * ky : p.lat > b[3] ? (p.lat - b[3]) * ky : 0;
+    if (bx * bx + by * by > maxM * maxM) return Infinity;
+  }
   let best = Infinity;
   for (const part of w.parts) for (const r of part) {
     let ax = (r[0][0] - p.lon) * kx, ay = (r[0][1] - p.lat) * ky;
@@ -284,9 +290,10 @@ export type Near = Warning & { metres: number; in: boolean };
 /** Warnings and Community Updates, with how far each is from p. Within 30 km: those p is inside first, then nearest edge. All: highest first, then nearest. */
 export function listed(f: WarningFeed | null, p: Point | null, all: boolean): Near[] {
   if (!f) return [];
+  const cap = all ? Infinity : NEAR_M;
   const out = f.items.map((w) => {
     const i = p ? inside(p, w) : false;
-    return { ...w, in: i, metres: !p ? Infinity : i ? 0 : w.parts.length ? edgeMetres(p, w) : w.at ? Math.hypot(...offset(p, w.at)) : Infinity };
+    return { ...w, in: i, metres: !p ? Infinity : i ? 0 : w.parts.length ? edgeMetres(p, w, cap) : w.at ? Math.hypot(...offset(p, w.at)) : Infinity };
   });
   if (all) return out.sort((a, b) => rank(a.level) - rank(b.level) || a.metres - b.metres);
   return out.filter((w) => w.metres <= NEAR_M).sort((a, b) => Number(b.in) - Number(a.in) || a.metres - b.metres || rank(a.level) - rank(b.level));

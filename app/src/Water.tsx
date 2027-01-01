@@ -17,7 +17,7 @@ function Row({ w, n, unverified, onDirections }: { w: Ranked; n: number; unverif
   const [open, setOpen] = useState(false);
   // D24: two short lines, the way there first: "40 m by road, 1 min", then "Hydrant · 40 m NNE · checked Aug 2026".
   const road = roadOf(w);
-  const there = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
+  const there = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, in a straight line`;
   const checked = unverified ? 'mapped, never checked' : checkedText(w.verified);
   const what = [unverified ? `Unverified ${kindLabel[w.kind].toLowerCase()}` : kindLabel[w.kind], areaWords(w), road ? `${dist(w.line)} ${compass(w.bearing)}` : null, checked].filter(Boolean).join(' · ');
   return (
@@ -44,7 +44,7 @@ function Row({ w, n, unverified, onDirections }: { w: Ranked; n: number; unverif
 export function HydrantRow({ w, n, size, onPress }: { w: Ranked; n: number; size: number; onPress: () => void }) {
   const { mode } = useLook();
   const s = styles(mode), road = roadOf(w);
-  const there = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, straight line`;
+  const there = road ? `${dist(road.metres)} by road, ${mins(road.seconds)}` : `${dist(w.line)} ${compass(w.bearing)}, in a straight line`;
   return (
     <Pressable style={s.line} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Hydrant ${n}: ${there}`}>
       <View style={s.badge}><Text style={s.badgeText} maxFontSizeMultiplier={1}>{String(n)}</Text></View>

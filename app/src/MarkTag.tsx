@@ -6,9 +6,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { fadeOf, type Mark, markName, type MarkKind } from './deployment.ts';
 import { HELD_SHOWN, MARK_LINES, MARK_PATH, pastTagLines, tagLines } from './marks.ts';
-import { font } from './theme.ts';
+import { font, palettes } from './theme.ts';
 
-const LIGHT = '#EFEFEF', DARK = '#070707';
+const LIGHT = palettes.night.ink, DARK = palettes.night.page;
 /** The one colour for "your mark, and recent": VicEmergency's levels, incidents and hydrants have the others. */
 export const LILAC = { recent: '#C3A6FF', fading: '#E3D7FF' };
 /** The flame: darker on a lilac tag, the incident orange on an outline. */

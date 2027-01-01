@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { AppState, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { addressPacks, findAddress as lookUp, localities, nearestLocality } from './src/addresses.ts';
 import { dropOldCopies } from './src/builtIn.ts';
 import { warmRouting } from './src/warmRouting.ts';
@@ -27,7 +27,7 @@ import { SettingsScreen } from './src/SettingsScreen.tsx';
 import { Sources } from './src/About.tsx';
 import { type MenuPage, type Page } from './src/Pages.tsx';
 import { Feedback } from './src/Feedback.tsx';
-import { TEST_BUILD } from './src/feedback.ts';
+import { type JobSummary, TEST_BUILD } from './src/feedback.ts';
 import type { Match } from './src/address.ts';
 import { movedBy, startsByItself } from './src/check.ts';
 import { IconKey } from './src/IconKey.tsx';
@@ -58,6 +58,10 @@ import { type Fit, type From, readGrid, within } from './src/grid.ts';
 import { GridScreen } from './src/GridScreen.tsx';
 import { setDeploymentEdit, setDeploymentMarks, setMarkedWater } from './src/markedWaterStore.ts';
 import { NO_ADDRESSES_OPEN, NO_MAPS_YET, NoMaps } from './src/trouble.ts';
+import { parseWidgetAction } from './src/widgets.ts';
+import { setWidgetActiveJob, setWidgetDeployment, setWidgetLook, setWidgetNearestWater, setWidgetQuickLaunch } from './src/widgetStore.ts';
+import { parseIncidentLink } from './src/incidentPush.ts';
+import { requestNotifyPermission } from './modules/sizeup-notify';
 
 const CLIP_MAX = 2000;
 
@@ -80,6 +84,8 @@ function Sizeup() {
   const [finishing, setFinishing] = useState(false); // Back on the job map: asked before it goes
   const [finished, setFinished] = useState(false); // a job was just finished: offer feedback
   const [feedback, setFeedback] = useState(false);
+  const [jobSummary, setJobSummary] = useState<JobSummary | null>(null);
+  const jobSummaryRef = useRef<JobSummary | null>(null);
   const directionsUp = useRef(false); // and it is really showing, not still finding the way
   // Picking a point with no job yet: Cancel goes back to the address screen.
   const [picking, setPicking] = useState(false);
@@ -159,21 +165,26 @@ function Sizeup() {
     changing.current = run.catch(() => {});
     return run;
   }, []);
-  const changeDeployment = useCallback((d: Deployment) => inTurn((cur) => (cur?.started === d.started ? { ...d, quieted: cur.quieted } : d)), [inTurn]);
+  const changeDeployment = useCallback((d: Deployment) => inTurn((cur) => (cur ? (cur.started === d.started ? { ...d, quieted: cur.quieted } : d) : null)), [inTurn]);
   const quietDeployment = useCallback((quieted: string[]) => inTurn((cur) => cur && { ...cur, quieted }), [inTurn]);
   useEffect(() => { setDeploymentEdit({ now: () => openNow.current, change: changeDeployment }); return () => setDeploymentEdit(null); }, [changeDeployment]);
   /** Finish: kept in Past deployments first, then closed. One that can't be read is only deleted. */
-  const endDeployment = useCallback(async (): Promise<Finished['state']> => {
-    let r: Finished;
-    if (deployment.state === 'open') {
-      const at = placeOf(deployment.deployment);
-      // Its name is a nicety: finishing never waits long for it.
-      const near = at && await Promise.race([nearestLocality(at).catch(() => null), new Promise<null>((ok) => { setTimeout(() => ok(null), 1500); })]);
-      r = await pasts.finish(near && nice(near), Date.now());
-    } else r = (await deployments.end()) ? { state: 'done', kept: false } : { state: 'not-closed' };
-    if (r.state === 'done') { setDeployment({ state: 'none' }); setFinding(false); setJustFinished(r.kept); }
-    return r.state;
-  }, [deployment]);
+  const endDeployment = useCallback((): Promise<Finished['state']> => {
+    const run = changing.current.then(async (): Promise<Finished['state']> => {
+      let r: Finished;
+      const open = openNow.current;
+      if (open) {
+        const at = placeOf(open);
+        // Its name is a nicety: finishing never waits long for it.
+        const near = at && await Promise.race([nearestLocality(at).catch(() => null), new Promise<null>((ok) => { setTimeout(() => ok(null), 1500); })]);
+        r = await pasts.finish(near && nice(near), Date.now());
+      } else r = (await deployments.end()) ? { state: 'done', kept: false } : { state: 'not-closed' };
+      if (r.state === 'done') { openNow.current = null; setDeployment({ state: 'none' }); setFinding(false); setJustFinished(r.kept); }
+      return r.state;
+    });
+    changing.current = run.catch(() => {});
+    return run;
+  }, []);
 
   // Directions start by themselves, once, for an exact point and for an estimated one whose road
   // is within 1 km (D76, check.ts startsByItself). Not for one
@@ -213,7 +224,7 @@ function Sizeup() {
           if (!cur || cur.receivedAt !== j.receivedAt) return cur;
           if (r.kind === 'point') return { ...cur, point: r.point, original: r.point, note: r.note ?? null, resolving: false, found: r };
           if (r.kind === 'address') { findAddress(cur.receivedAt, r.query); return { ...cur, address: r.query, resolving: false, locating: true }; }
-          return { ...cur, resolving: false, note: r.kind === 'failed' ? `${r.reason} You can open the link in Google Maps, or place the point yourself.` : null };
+          return { ...cur, resolving: false, note: r.kind === 'failed' ? `${r.reason} You can open the link in Google Maps, or place the pin yourself.` : null };
         });
       });
     }
@@ -226,9 +237,46 @@ function Sizeup() {
   }, []);
 
   const fromLaunch = useCallback((l: Launch | null) => {
+    const widgetAction = parseWidgetAction(l?.data);
+    if (widgetAction) {
+      setMenu(null);
+      setAbout(false);
+      setMaps(false);
+      setSources(false);
+      if (widgetAction === 'map') {
+        setLooking(true);
+      } else if (widgetAction === 'find') {
+        setLooking(false);
+        if (deployment.state === 'open') setFinding(true);
+      } else if (widgetAction === 'paste') {
+        setLooking(false);
+        void Clipboard.getStringAsync().then((raw) => {
+          const t = raw.trim();
+          if (t && t.length <= CLIP_MAX && readsAsJob(t)) start(t, 'clipboard');
+        }).catch(() => {});
+      } else if (widgetAction === 'deployment' || widgetAction === 'mark') {
+        setLooking(false);
+        setFinding(false);
+      } else if (widgetAction === 'job') {
+        setLooking(false);
+      }
+      return;
+    }
+    const incident = parseIncidentLink(l?.data);
+    if (incident) {
+      setLooking(false);
+      setMenu(null);
+      setAbout(false);
+      setMaps(false);
+      setSources(false);
+      setPage('drive');
+      setJob({ ...makeJob('', 'link'), title: incident.title, point: incident.point, original: incident.point });
+      setDriving(true);
+      return;
+    }
     const text = launchText(l);
     if (text) start(text, l?.action?.endsWith('VIEW') ? 'link' : 'shared');
-  }, [start]);
+  }, [start, deployment.state]);
 
   const readClipboard = useCallback(async () => {
     if (jobRef.current) return;
@@ -339,7 +387,13 @@ function Sizeup() {
     return () => h.remove();
   });
 
-  const finish = () => { forgetPhotos(); setDriving(false); setFinishing(false); setJob(null); setFinished(TEST_BUILD); setFinding(false); readClipboard(); };
+  const finish = () => {
+    const snap = jobSummaryRef.current ? { ...jobSummaryRef.current, ...(job ? { openSeconds: Math.max(0, Math.round((Date.now() - job.receivedAt) / 1000)) } : {}) } : null;
+    jobSummaryRef.current = null;
+    forgetPhotos(); setDriving(false); setFinishing(false); setJob(null); setFinding(false); readClipboard();
+    if (TEST_BUILD && !openNow.current) { setJobSummary(snap); setFinished(true); setFeedback(true); }
+    else { setJobSummary(null); setFinished(TEST_BUILD); }
+  };
   const openAreas = () => { localities().then(setAreas, () => setAreas([])); };
   /** Settings, from the first screen or from a job's menu. In a job the area can't be changed: it would close the job. */
   const settingsScreen = (back: () => void, toSources: () => void, onArea?: () => void) => (
@@ -349,7 +403,9 @@ function Sizeup() {
       truck={settings.truck} onTruck={(truck) => change({ ...settingsRef.current, truck })} view={settings.view} onView={(view) => change({ ...settingsRef.current, view })}
       arrows={settings.arrows} onArrows={(arrows) => change({ ...settingsRef.current, arrows })}
       topo={settings.contours} onTopo={(contours) => change({ ...settingsRef.current, contours })}
-      crashReports={settings.crashReports} onCrashReports={(crashReports) => change({ ...settingsRef.current, crashReports })} onSources={toSources} onBack={back} />
+      crashReports={settings.crashReports} onCrashReports={(crashReports) => change({ ...settingsRef.current, crashReports })}
+      incidentAlerts={settings.incidentAlerts} onIncidentAlerts={(incidentAlerts) => { change({ ...settingsRef.current, incidentAlerts }); if (incidentAlerts) void requestNotifyPermission(); }}
+      onSources={toSources} onBack={back} />
   );
   const since = deployment.state === 'open' ? deployment.deployment.started : 0;
   const dOff = offOn.started === since ? offOn : { started: since };
@@ -357,6 +413,19 @@ function Sizeup() {
   const from: Start | null = job && startFor?.job === job.receivedAt ? startFor.start : null; // never the station unasked (D113)
   const mode = modeFor(settings.look, useColorScheme());
   useLayoutEffect(() => coverMaps(mode), [mode]); // before a map is made
+  const activeDep = deployment.state === 'open' ? deployment.deployment : null;
+  useEffect(() => { setWidgetLook(mode); }, [mode]);
+  useEffect(() => {
+    setWidgetQuickLaunch({ deploymentActive: !!activeDep, deploymentName: activeDep?.brief?.team ?? activeDep?.brief?.sector ?? null });
+    if (!activeDep) setWidgetDeployment(null);
+  }, [activeDep]);
+  useEffect(() => {
+    if (!job) {
+      setWidgetActiveJob(null);
+      setWidgetNearestWater({ jobActive: false, hydrants: [], unverified: [] });
+    }
+  }, [job]);
+
   const root = [s.root, { backgroundColor: palettes[mode].page }];
   if (!fonts) return <View style={root} />;
 
@@ -369,7 +438,7 @@ function Sizeup() {
     {/* Android draws edge to edge: keep clear of the status bar and the gesture or button bar, with a little more (Alex). */}
     <SafeAreaView style={root} edges={['top', 'bottom', 'left', 'right']} onStartShouldSetResponderCapture={touched}>
       <StatusBar style={mode === 'day' ? 'dark' : 'light'} />
-      <View style={s.inner}>
+      <KeyboardAvoidingView style={s.inner} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <View style={{ flex: 1 }} importantForAccessibility={choosing || iconKey ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!choosing || iconKey}>
         {!ready ? null : settings.notice < NOTICE ? (
           // Before anything else, a shared job included: it opens once this is agreed (D23).
@@ -381,7 +450,9 @@ function Sizeup() {
             district={settings.station ? districtNear(districts, settings.station.point) : areaDistrict} area={settings.area} near={centre} now={now}
             onDone={() => change({ ...settingsRef.current, setup: SETUP })} />
         ) : feedback ? (
-          <ScrollView contentContainerStyle={{ padding: 16 }}><Feedback startOpen onDone={() => { setFeedback(false); setFinished(false); }} /></ScrollView>
+          <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            <Feedback startOpen summary={jobSummary} onDone={() => { setFeedback(false); setFinished(false); setJobSummary(null); }} />
+          </ScrollView>
         ) : areas ? (
           <AreaPicker areas={areas} current={settings.area}
             onCancel={() => setAreas(null)}
@@ -411,6 +482,7 @@ function Sizeup() {
             onDone={(p) => { setDriving(false); setJob({ ...job, point: p }); setNudging(false); }} />
         ) : job ? (
           <JobScreen key={job.receivedAt} job={job} now={now} from={from} onStart={() => setChoosing('start')}
+            onSummary={(sum) => { jobSummaryRef.current = sum; }}
             onMove={() => { setMenu(null); setNudging(true); }}
             onAddress={(a) => { setJob({ ...job, address: a, locating: true, match: null }); findAddress(job.receivedAt, a); }}
             onPick={(t) => { started.current = job.receivedAt; setDriving(false); setJob({ ...job, address: null, point: null, original: null, locating: true, match: null }); findAddress(job.receivedAt, t, true); }}
@@ -469,7 +541,7 @@ function Sizeup() {
             grid={deployed && finding ? { from: gridFrom, typed: findTyped, onFit: (typed, fit, near) => { setFindTyped(typed); setGridFit({ text: readGrid(typed)?.text ?? typed, typed, fit, near }); } } : null}
             deployment={deployed
               ? { name: 'Back to the deployment', under: 'Your marks on the map', go: () => setFinding(false) }
-              : { name: 'Start a deployment', under: 'Strike team marks, kept on this phone', go: startDeployment }} />
+              : { name: 'Start a deployment', under: `Strike team marks, kept on this ${thing()}`, go: startDeployment }} />
         )}
         {job && finishing && <Finishing onKeep={() => setFinishing(false)} onFinish={finish} />}
         </View>
@@ -487,7 +559,7 @@ function Sizeup() {
               }} />
           </View>
         )}
-      </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
     </SafeAreaProvider>
     </OpenKeyProvider>

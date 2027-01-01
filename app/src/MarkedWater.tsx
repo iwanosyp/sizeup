@@ -7,11 +7,11 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { checkAge, WATER_LABEL, type WaterNote } from './deployment.ts';
 import { shortAge } from './marks.ts';
-import { font } from './theme.ts';
+import { font, palettes } from './theme.ts';
 import { clock } from './time.ts';
 import { kindLabel } from './water.ts';
 
-const LIGHT = '#EFEFEF', DARK = '#070707', QUIET = '#B4B4B4', AZURE = '#3454D1';
+const LIGHT = palettes.night.ink, DARK = palettes.night.page, QUIET = palettes.night.quiet, AZURE = palettes.night.azure;
 
 /** The crossed-out ring by itself. */
 export function CrossGlyph({ dashed, size = 32 }: { dashed: boolean; size?: number }) {

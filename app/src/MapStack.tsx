@@ -94,11 +94,13 @@ export function MapStack({ items: given, bottom = 12, shown = true }: { items: S
       <View pointerEvents="box-none" style={[s.stack, { bottom }, open && s.wide, open && s.above, two && open && s.two]}>
         {open && items.map((it) => {
           const name = it.on === undefined ? it.label : `${it.label}: ${it.on ? 'on' : 'off'}`;
+          const press = () => { if (it.on === undefined) setOpen(false); it.onPress(); };
           return (
             <View key={it.key} style={[s.item, two && s.half]} pointerEvents="box-none">
-              <Round icon={it.icon} label={it.label} on={it.on} role={it.on === undefined ? 'button' : 'switch'} testID={`stack-${it.key}`}
-                onPress={() => { if (it.on === undefined) setOpen(false); it.onPress(); }} />
-              <View style={[s.tag, two && s.narrow]} pointerEvents="none"><Text style={[s.tagText, two && s.smaller]} numberOfLines={two ? 3 : 2} maxFontSizeMultiplier={1.3}>{name}</Text></View>
+              <Round icon={it.icon} label={it.label} on={it.on} role={it.on === undefined ? 'button' : 'switch'} testID={`stack-${it.key}`} onPress={press} />
+              <Pressable style={[s.tag, two && s.narrow]} onPress={press} accessible={false}>
+                <Text style={[s.tagText, two && s.smaller]} numberOfLines={two ? 3 : 2} maxFontSizeMultiplier={1.3}>{name}</Text>
+              </Pressable>
             </View>
           );
         })}

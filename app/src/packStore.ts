@@ -29,10 +29,16 @@ async function writeJson(f: File, v: unknown) {
 
 function ensure(d: Directory) { if (!d.exists) d.create({ intermediates: true }); }
 
+let stateKept: Promise<State> | null = null;
 export async function loadState(): Promise<State> {
-  return { lastCheck: 0, host: null, ...(await readJson<State>(stateFile())) };
+  if (!stateKept) {
+    const read = readJson<State>(stateFile()).then((s) => ({ lastCheck: 0, host: null, ...s }));
+    stateKept = read;
+    read.catch(() => { if (stateKept === read) stateKept = null; });
+  }
+  return { ...(await stateKept) };
 }
-export async function saveState(s: State) { ensure(root()); await writeJson(stateFile(), s); }
+export async function saveState(s: State) { ensure(root()); await writeJson(stateFile(), s); stateKept = Promise.resolve({ ...s }); }
 export const hostOf = (s: State) => (s.host ?? PACKS_URL).replace(/\/+$/, '');
 /** Where live files come from: the host set in Offline maps if there is one, otherwise live.sizeup.au. */
 export const liveOf = (s: State) => (s.host ?? LIVE_URL).replace(/\/+$/, '');
@@ -40,13 +46,19 @@ export const liveOf = (s: State) => (s.host ?? LIVE_URL).replace(/\/+$/, '');
 // Listeners, so the map and address search reopen after a pack changes.
 const listeners = new Set<() => void>();
 export function onPacksChanged(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
+const beforeListeners = new Set<() => Promise<void> | void>();
+export function onBeforePacksChange(fn: () => Promise<void> | void) { beforeListeners.add(fn); return () => { beforeListeners.delete(fn); }; }
+async function beforeChange() {
+  await Promise.all([...beforeListeners].map((fn) => Promise.resolve().then(fn).catch(() => {})));
+}
 // The packs on the phone, read once and kept (speed plan, P5): every map, water, roads and address lookup
 // asks, and each read lists the folder, opens each manifest and sizes every file. Forgotten before
 // anything is told the packs changed, and whenever an install starts or fails part way, so a pack
 // that isn't whole is never kept as one.
 let kept: Promise<Installed[]> | null = null;
+let vicKept: Promise<{ file: File; m: RoutingManifest } | null> | null = null;
 /** Also for tests, which wipe the files without an install. */
-export const forgetPacks = () => { kept = null; };
+export const forgetPacks = () => { kept = null; vicKept = null; stateKept = null; };
 const forget = forgetPacks;
 const changedNow = () => { forget(); listeners.forEach((f) => f()); };
 
@@ -165,7 +177,8 @@ async function installing(host: string, m: Manifest, onProgress?: (p: Progress) 
     if (t) t.delete();
     throw typeof err === 'string' ? err : 'The download failed. Try again.';
   }
-  // All files are here and checked: take the old manifest away, swap, write the new one.
+  // All files are here and checked: release open routing/SQLite handles, take the old manifest away, swap, write the new one.
+  await beforeChange();
   const mf = new File(dir, 'manifest.json');
   if (mf.exists) mf.delete();
   for (const [f, t] of fresh) {
@@ -180,6 +193,7 @@ async function installing(host: string, m: Manifest, onProgress?: (p: Progress) 
 }
 
 export async function remove(district: string) {
+  await beforeChange();
   const d = dirOf(district);
   if (d.exists) d.delete();
   changedNow();
@@ -243,11 +257,18 @@ export function checkRouting(m: unknown): string | null {
 
 /** The statewide routing file and its manifest, if it is on the phone whole. */
 export async function vicRouting(): Promise<{ file: File; m: RoutingManifest } | null> {
-  const d = vicDir();
-  if (!d.exists) return null;
-  const m = await readJson<RoutingManifest>(new File(d, 'manifest.json'));
-  const f = new File(d, 'routing.tar');
-  return m && f.exists && f.size === m.files['routing.tar'].size ? { file: f, m } : null;
+  if (!vicKept) {
+    const read = (async () => {
+      const d = vicDir();
+      if (!d.exists) return null;
+      const m = await readJson<RoutingManifest>(new File(d, 'manifest.json'));
+      const f = new File(d, 'routing.tar');
+      return m && f.exists && f.size === m.files['routing.tar'].size ? { file: f, m } : null;
+    })();
+    vicKept = read;
+    read.catch(() => { if (vicKept === read) vicKept = null; });
+  }
+  return vicKept;
 }
 
 export async function fetchRouting(host: string, fetchFn: typeof fetch = fetch): Promise<RoutingManifest | string> {
@@ -289,6 +310,7 @@ export async function installRouting(host: string, m: RoutingManifest, onProgres
     if (tmp.exists) tmp.delete();
     throw typeof err === 'string' ? err : 'The download failed. Try again.';
   }
+  await beforeChange();
   const mf = new File(dir, 'manifest.json');
   if (mf.exists) mf.delete();
   const dest = new File(dir, 'routing.tar');

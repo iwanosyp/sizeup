@@ -39,7 +39,7 @@ export function Conditions({ point, now, head = true, state }: { point: Point | 
     <View style={ui.section}>
       <View style={ui.head}>
         {head && <Text style={ui.h2}>Conditions</Text>}
-        {f && <Text style={ui.small} selectable>Forecast · {clock(f.fetchedAt)} · {ago(f.fetchedAt, now)}</Text>}
+        {f && <Text style={ui.small} selectable>Forecast, {clock(f.fetchedAt)}, {ago(f.fetchedAt, now)}</Text>}
       </View>
 
       {!f && busy && <ActivityIndicator color={c.ink} style={{ alignSelf: 'flex-start' }} />}

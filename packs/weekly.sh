@@ -42,7 +42,7 @@ one() {
   local d=$1 o keep args same mins r start
   o=$W/out/d$d; rm -rf "$o"; mkdir -p "$o"; start=$(date +%s)
   # The district as it is now, and its basemap and topo unless FULL=1.
-  if ! curl -sf -A okhttp/4.12.0 -o "$o/old.json" "https://maps.sizeup.au/d$d-manifest.json"; then echo "d$d FAILED: no manifest on maps.sizeup.au" >> "$LOG"; return; fi
+  if ! curl -sf -A okhttp/4.12.0 -H 'X-Sizeup-App: 1' -o "$o/old.json" "https://maps.sizeup.au/d$d-manifest.json"; then echo "d$d FAILED: no manifest on maps.sizeup.au" >> "$LOG"; return; fi
   keep=$("$PY" -I - "$o" "${FULL:-0}" <<'K'
 import hashlib, json, os, subprocess, sys
 o, full = sys.argv[1], sys.argv[2] == "1"
@@ -50,7 +50,7 @@ m = json.load(open(os.path.join(o, "old.json")))
 if not full:
     for name in ("basemap.pmtiles", "topo.pmtiles"):
         f = m["files"][name]; p = os.path.join(o, name)
-        subprocess.run(["curl", "-sf", "-A", "okhttp/4.12.0", "-o", p, "https://maps.sizeup.au/" + f["path"]], check=True)
+        subprocess.run(["curl", "-sf", "-A", "okhttp/4.12.0", "-H", "X-Sizeup-App: 1", "-o", p, "https://maps.sizeup.au/" + f["path"]], check=True)
         assert hashlib.sha256(open(p, "rb").read()).hexdigest() == f["sha256"], name
 # The Protomaps build the kept basemap came from, so the new manifest names the right one.
 print(m["sources"]["basemap.pmtiles"].split("Protomaps build ")[1].split(",")[0] if not full else "")
@@ -104,7 +104,7 @@ vic() {
   if ! "$PY" "$P/state_routing.py" "$v" --roads-dir "$W/roads" --zones-dir "$W/zones" > "$W/vic-build.log" 2>&1; then
     echo "vic routing FAILED in the build: $(tail -1 "$W/vic-build.log" | cut -c1-200)" >> "$LOG"; return; fi
   rm -rf "$W/roads" "$v/work"; mins=$(( ($(date +%s) - start) / 60 ))
-  live=$(curl -sf -A okhttp/4.12.0 https://maps.sizeup.au/vic-routing-manifest.json | "$PY" -c "import json,sys; print(json.load(sys.stdin).get('input',''))" 2>/dev/null)
+  live=$(curl -sf -A okhttp/4.12.0 -H 'X-Sizeup-App: 1' https://maps.sizeup.au/vic-routing-manifest.json | "$PY" -c "import json,sys; print(json.load(sys.stdin).get('input',''))" 2>/dev/null)
   if [ -n "$live" ] && [ "$live" = "$(cat "$v/input.sha256")" ]; then echo "vic routing unchanged (${mins} min)" >> "$LOG"; rm -rf "$v"; return; fi
   if [ -n "${DRY:-}" ]; then echo "vic routing changed, not uploaded: DRY=1 (${mins} min)" >> "$LOG"; return; fi
   if r=$(bash "$P/upload_routing.sh" 2>&1 | tail -1) && [[ $r == *matches ]]; then echo "$r (${mins} min)" >> "$LOG"; else echo "vic routing FAILED in the upload: $r" >> "$LOG"; fi

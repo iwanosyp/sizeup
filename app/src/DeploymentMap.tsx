@@ -4,7 +4,7 @@
 // the crew marked crossed out (step 4). Kept apart from the job map: a job opens on top of it.
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker, type PressEventWithFeatures, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { NoMap } from './GetDistrict.tsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, type NativeSyntheticEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { NO_LIMITS, useDeploymentRoads } from './deploymentRoads.ts';
 import { HotspotLayer } from './HotspotLayer.tsx';
@@ -223,14 +223,14 @@ export function DeploymentMap({ onHold, onTap, dropped = null, home, opensOn, yo
   useEffect(() => { if (inc || spot || picks || mark || chosen || pickedWater) setPlc(null); }, [inc, spot, picks, mark, chosen, pickedWater]);
   const away = () => { if (Date.now() - tapped.current < 300) return; setPlc(null); setPicks(null); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(null); };
   const pick = (w: WaterPoint) => { tapped.current = Date.now(); setPicks(null); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(w); };
-  const open = !!spot || !!inc || !!mark || !!picked;
+  const open = !!plc || !!spot || !!inc || !!mark || !!picked;
   useEffect(() => {
     if (!open || !shown) return;
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { setPicks(null); setSpot(null); setInc(null); setMarked(null); return true; });
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { setPlc(null); setPicks(null); setSpot(null); setInc(null); setMarked(null); return true; });
     return () => h.remove();
   }, [open, shown]);
   const box = useMemo(() => (rest.zoom >= WATER_ZOOM ? boundsOf(rest, size) : null), [rest, size]);
-  const inView = useWaterIn(opened, box);
+  const inView = useWaterIn(rest, box);
   const notMarked = useMemo(() => inView.list.filter((w) => !waterNote(water, w)), [inView.list, water]);
   const dots = useMemo(() => ({ type: 'FeatureCollection', features: notMarked.filter((w) => w.kind === 'hydrant').map((w) => ({ type: 'Feature', properties: { id: w.id }, geometry: { type: 'Point', coordinates: [w.lon, w.lat] } })) }), [notMarked]);
   // Nearest the middle first; one whose ring would sit on another's waits for a closer zoom (V8).
@@ -247,6 +247,12 @@ export function DeploymentMap({ onHold, onTap, dropped = null, home, opensOn, yo
   const tags = useMemo(() => new globalThis.Map(crowd(marks, view, size, now).map((t) => [t.id, t])), [marks, view, size, now]);
   // Distances in the words are from the truck when it is known, else from where the map opened.
   const from = you?.point ?? home;
+
+  const pickPlace = useCallback((p: Parameters<typeof setPlc>[0]) => { tapped.current = Date.now(); setPicks(null); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(null); setPlc(p); }, [onMark, onWater]);
+  const pickWarning = useCallback((ids: string[]) => { tapped.current = Date.now(); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(null); setPicks({ ids, i: 0 }); }, [onMark, onWater]);
+  const pickSpot = useCallback((h: Parameters<typeof setSpot>[0]) => { setPicks(null); setInc(null); setMarked(null); onMark(null); onWater(null); setSpot(h); }, [onMark, onWater]);
+  const pickInc = useCallback((i: Parameters<typeof setInc>[0]) => { setPicks(null); setSpot(null); setMarked(null); onMark(null); onWater(null); setInc(i); }, [onMark, onWater]);
+  const pickRoadMark = useCallback((id: string | null) => { setPicks(null); setSpot(null); setInc(null); onMark(null); onWater(null); setMarked(id); }, [onMark, onWater]);
 
   return (
     <View style={s.wrap} testID="deployment-map" onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (w && h && (w !== size.w || h !== size.h)) setSize({ w, h }); }}>
@@ -268,14 +274,14 @@ export function DeploymentMap({ onHold, onTap, dropped = null, home, opensOn, yo
             <TopoLayer on style={style} />
             <SatelliteLayer style={style} />
             <PowerLayer under="address_label" />
-            <PlaceLayer under="address_label" onPick={(p) => { tapped.current = Date.now(); setPicks(null); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(null); setPlc(p); }} />
+            <PlaceLayer under="address_label" box={boundsOf(rest, size)} onPick={pickPlace} />
             <WindLayer on={arrows} f={wind.f} now={wind.now} anchor={opened} centre={rest} zoom={view.zoom} reach={Math.hypot(win.width, win.height) / 2 + 120} under="address_label" />
             {/* Over the roads and under the hotspots, incidents, hydrants and labels. A tap in an area is a spot there, which names the warning (D112): only the triangle picks it. */}
             <WarningLayer feed={warnings} off={!warned} picked={picked?.id ?? null} under="address_label" areasPick={false}
-              onPick={(ids) => { tapped.current = Date.now(); setSpot(null); setInc(null); setMarked(null); onMark(null); onWater(null); setPicks({ ids, i: 0 }); }} />
-            <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={(h) => { setPicks(null); setInc(null); setMarked(null); onMark(null); onWater(null); setSpot(h); }} />
-            <IncidentLayer feed={incidents} under="address_label" onPick={(i) => { setPicks(null); setSpot(null); setMarked(null); onMark(null); onWater(null); setInc(i); }} />
-            <RoadMarksLayer marks={drawn} picked={mark?.id ?? null} under="address_label" onPick={(id) => { setPicks(null); setSpot(null); setInc(null); onMark(null); onWater(null); setMarked(id); }} />
+              onPick={pickWarning} />
+            <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={pickSpot} />
+            <IncidentLayer feed={incidents} under="address_label" onPick={pickInc} />
+            <RoadMarksLayer marks={drawn} picked={mark?.id ?? null} under="address_label" onPick={pickRoadMark} />
             <GeoJSONSource id="dep-hydrants" data={dots as never} onPress={dotPressed}>
               <Layer type="circle" id="dep-hydrant-dot" paint={{
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 7] as never, 'circle-color': c.turquoise, 'circle-stroke-color': c.black,
@@ -324,7 +330,7 @@ export function DeploymentMap({ onHold, onTap, dropped = null, home, opensOn, yo
           <View style={s.said}>
             {!!near && (
               <Pressable style={s.count} onPress={wide ? toHome : toAll} accessibilityRole="button" accessibilityLabel={wide ? `Back to ${refName}` : `Roads near ${refName}: ${near}. Show`} testID="road-count">
-                <Text style={s.pillText}>{wide ? `Back to ${refName}` : near}</Text>
+                <Text style={ui.warningText}>{wide ? `Back to ${refName}` : near}</Text>
               </Pressable>
             )}
           </View>
@@ -405,8 +411,7 @@ const sheet = themed((c) => StyleSheet.create({
   msg: { color: c.ink, fontFamily: font.regular, fontSize: 17, padding: 16 },
   corner: { zIndex: 5, flexWrap: 'wrap', position: 'absolute', left: 12, right: 12, top: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   said: { flexShrink: 1, alignItems: 'flex-start', gap: 6 },
-  count: { minHeight: 40, justifyContent: 'center', backgroundColor: c.page, borderWidth: 2, borderColor: c.magenta, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
-  pillText: { color: c.ink, fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
+  count: { minHeight: 48, justifyContent: 'center', backgroundColor: c.page, borderWidth: 2, borderColor: c.magenta, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
   hide: { position: 'absolute', right: 4, top: 4, minHeight: 48, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 8, alignItems: 'center' },
   north: { position: 'absolute', right: 12, top: 12 },

@@ -28,6 +28,13 @@ test("long lengths of road are thinned, ends kept", () => {
 	assert.deepEqual(c.at.at(-1), [144.4, -38]);
 });
 
+test("multi-part and area geometries are kept, not dropped (B29)", () => {
+	const ml = toClosure(feat("m1", {}, { type: "MultiLineString", coordinates: [[[144.1, -38.1], [144.2, -38.1]], [[144.3, -38.2], [144.4, -38.2]]] }))!;
+	assert.deepEqual(ml.at, [[144.1, -38.1], [144.2, -38.1], [144.3, -38.2], [144.4, -38.2]]);
+	const poly = toClosure(feat("p1", {}, { type: "Polygon", coordinates: [[[144.1, -38.1], [144.2, -38.1], [144.2, -38.2], [144.1, -38.1]]] }))!;
+	assert.equal(poly.at.length, 4);
+});
+
 test("pages to one snapshot: inactive left out, repeats once, stable order", () => {
 	const s = snapshot([{ data: { features: [feat("b"), feat("a"), feat("z", { eventLocationStatus: "Inactive" })] } }, { data: { features: [feat("a")] } }], 5);
 	assert.deepEqual(s.items.map((c) => c.id), ["a", "b"]);

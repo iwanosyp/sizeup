@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import { ago, away, closureTitle } from './roads.ts';
 import { fromMelbourne, when } from './time.ts';
 import type { RoadsState } from './roadsStore.ts';
+import { thing } from './tablet.ts';
 import { useLook, Warning } from './ui.tsx';
 
 /** VicTraffic, DTP's public closures map (not checked from the build machine). */
@@ -19,7 +20,7 @@ export function Roads({ state, now = Date.now(), head = true }: { state: RoadsSt
   if (!r && !problem && !closureNote && !closures) return null;
   return (
     <View style={ui.section}>
-      {head && <Text style={ui.h2}>Roads</Text>}
+      {head && <Text style={ui.h2} accessibilityRole="header">Roads</Text>}
       {problem && <Text style={ui.body} selectable>{problem}</Text>}
       {r && (
         <>
@@ -41,7 +42,7 @@ export function Roads({ state, now = Date.now(), head = true }: { state: RoadsSt
             )
           ))}
           {!r.notes.length && <Text style={ui.small} selectable>{r.gates ? 'No seasonal closures, fords, load limits, or height limits under 4.6 m in the data within 2 km.' : 'No seasonal closures or fords in the data within 2 km.'}</Text>}
-          <Text style={ui.small} selectable>{r.gates ?? 'The map on this phone is an older one. It has no gates or barriers, and few height or load limits. Update it in Offline maps.'}</Text>
+          <Text style={ui.small} selectable>{r.gates ?? `The map on this ${thing()} is an older one. It has no gates or barriers, and few height or load limits. Update it in Offline maps.`}</Text>
           {source && <Text style={ui.small} selectable>Road data: {source}. Vicmap Transport, © State of Victoria (CC BY 4.0).</Text>}
         </>
       )}
@@ -61,7 +62,7 @@ export function Roads({ state, now = Date.now(), head = true }: { state: RoadsSt
       ))}
       {closures && closures.length > 5 && <Text style={ui.small} selectable>{closures.length - 5} more further away.</Text>}
       <View style={ui.buttons}>
-        {closures !== null || fetched ? (
+        {closures !== null || fetched || (closureNote && !closureNote.includes("can't load road closures")) ? (
           <Pressable style={ui.btn} onPress={refresh} accessibilityRole="button"><Text style={ui.btnText}>Check again</Text></Pressable>
         ) : null}
         <Pressable style={ui.btn} onPress={() => Linking.openURL(VICTRAFFIC_URL).catch(() => {})} accessibilityRole="link"><Text style={ui.btnText}>Open VicTraffic</Text></Pressable>

@@ -9,7 +9,7 @@ import { districts, whereToGet } from './basemap.ts';
 import type { Point } from './location.ts';
 import { decode } from './nav/route.ts';
 import { holderFor, label } from './packs.ts';
-import { fileOf, installed, onPacksChanged, vicRouting } from './packStore.ts';
+import { fileOf, installed, onBeforePacksChange, onPacksChanged, vicRouting } from './packStore.ts';
 import { boxAround, byRoad, leavingOut, MAPPED_MAX_M, matrixRequest, metresBetween, nearest, type Ranked, searchHydrants, SHOW, type WaterPoint, type WaterResult, withRoads } from './water.ts';
 import { leaveOutMarked, type WaterNote } from './deployment.ts';
 import { useMarkedWater } from './markedWaterStore.ts';
@@ -18,14 +18,28 @@ export type Query = (sql: string, params: number[]) => Promise<WaterPoint[]>;
 export type Engine = { open(tar: string): Promise<unknown>; matrix(json: string): Promise<string>; route?(json: string): Promise<string> };
 
 const dbs: Record<string, Promise<Query>> = {};
-onPacksChanged(() => { for (const k of Object.keys(dbs)) delete dbs[k]; });
+const handles = new Set<SQLite.SQLiteDatabase>();
+async function closeDbs() {
+  for (const k of Object.keys(dbs)) delete dbs[k];
+  const open = [...handles];
+  handles.clear();
+  await Promise.all(open.map((db) => db.closeAsync?.().catch(() => {})));
+}
+onBeforePacksChange?.(closeDbs);
+onPacksChanged(() => { void closeDbs(); });
 
 function openDb(file: File): Promise<Query> {
-  return (dbs[file.uri] ??= (async () => {
-    const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
-    const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
-    return (sql: string, params: number[]) => db.getAllAsync<WaterPoint>(sql, params);
-  })());
+  if (!dbs[file.uri]) {
+    const p = (async () => {
+      const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
+      const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
+      handles.add(db);
+      return (sql: string, params: number[]) => db.getAllAsync<WaterPoint>(sql, params);
+    })();
+    p.catch(() => { if (dbs[file.uri] === p) delete dbs[file.uri]; });
+    dbs[file.uri] = p;
+  }
+  return dbs[file.uri];
 }
 
 import { builtIn } from './builtIn.ts';
@@ -131,7 +145,7 @@ export function useHydrantsIn(job: Point | null, box: number[] | null): { list: 
     if (!job || !box) return;
     let live = true;
     (async () => {
-      const f = await filesFor(job);
+      const f = await districtFiles(job);
       const l = f ? await hydrantsIn(await openDb(f.water), box) : [];
       if (live) setGot({ list: l ?? [], tooMany: !l });
     })().catch(() => { if (live) setGot({ list: [], tooMany: false }); }); // the water card says why
@@ -144,7 +158,14 @@ export function useHydrantsIn(job: Point | null, box: number[] | null): { list: 
 /** Every water point in a box, hydrants, tanks and dams, for the deployment map (N17), or null when there are too many. */
 export async function waterIn(q: Query, [w, s, e, n]: number[]): Promise<WaterPoint[] | null> {
   const e6 = (d: number) => Math.round(d * 1e6);
-  const got = await q(`${SQL} LIMIT ${DOTS + 1}`, [e6(s), e6(n), e6(w), e6(e)]);
+  const params = [e6(s), e6(n), e6(w), e6(e)];
+  let got: WaterPoint[];
+  if (!old.has(q)) {
+    try { got = await q(`${SQL} LIMIT ${DOTS + 1}`, params); }
+    catch (err) { if (!/no such column/i.test(String(err))) throw err; old.add(q); got = await q(`${OLD_SQL} LIMIT ${DOTS + 1}`, params); }
+  } else {
+    got = await q(`${OLD_SQL} LIMIT ${DOTS + 1}`, params);
+  }
   return got.length > DOTS ? null : got;
 }
 
@@ -156,7 +177,7 @@ export function useWaterIn(at: Point | null, box: number[] | null): { list: Wate
     if (!at || !box) { setGot({ list: [], tooMany: false }); return; }
     let live = true;
     (async () => {
-      const f = await filesFor(at);
+      const f = await districtFiles(at);
       const l = f ? await waterIn(await openDb(f.water), box) : [];
       if (live) setGot({ list: l ?? [], tooMany: !l });
     })().catch(() => { if (live) setGot({ list: [], tooMany: false }); });

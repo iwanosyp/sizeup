@@ -11,7 +11,7 @@ import { useWaterFrom } from './waterFrom.ts';
 import { forgetToasts } from './Toast.tsx';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { addMark, addNote, type Change, checkWords, clearWater, deleteNote, type Deployment, editNote, lastActivity, leftOpen, MARK_NOTE_LEN, markName, markWater, type MarkKind, moveMark, NAME_LEN, NOTE_LEN, noteMark, ONE_ONLY, removeMark, WATER_LABEL, waterNote, type WaterState } from './deployment.ts';
+import { addMark, addNote, BRIEF_LABEL, type Change, checkWords, clearWater, deleteNote, type Deployment, editNote, lastActivity, leftOpen, MARK_NOTE_LEN, markName, markWater, type MarkKind, moveMark, NAME_LEN, NOTE_LEN, noteMark, ONE_ONLY, removeMark, setBrief, WATER_LABEL, waterNote, type WaterState } from './deployment.ts';
 import { fromTruck as awayFromTruck } from './marks.ts';
 import { kindLabel, verifiedText, type WaterPoint } from './water.ts';
 import { Ask } from './Ask.tsx';
@@ -20,6 +20,7 @@ import { NOT_SAVED, UNREADABLE } from './deploymentStore.ts';
 import { countOf, hasAny, isEmpty } from './pastDeployment.ts';
 import type { Finished } from './pastStore.ts';
 import { fixProblem, markWords, namesToOffer } from './marks.ts';
+import { FillScreen, LastSpotScreen } from './FillScreen.tsx';
 import { MarkScreen } from './MarkScreen.tsx';
 import { MarksList } from './MarksList.tsx';
 import { MenuButton } from './Pages.tsx';
@@ -45,6 +46,9 @@ import { RowIcon } from './RowIcons.tsx';
 import { useLook, Warning } from './ui.tsx';
 import { useHere } from './useHere.ts';
 import { useForecast } from './weatherStore.ts';
+import { useDeploymentWindNotice } from './useNotify.ts';
+import { buildConditionsWidget, buildDeploymentWidget, buildNearbyWidget } from './widgets.ts';
+import { setWidgetConditions, setWidgetDeployment, setWidgetNearby } from './widgetStore.ts';
 
 /** Somewhere in Victoria, for a map with no truck, no Staging mark and no area. */
 const VICTORIA: Point = { lat: -37.0, lon: 144.5 };
@@ -110,10 +114,16 @@ export function DeploymentScreen({ deployment: d, note, now, area, marker, arrow
   const staging = d?.marks.find((m) => m.kind === 'staging')?.point ?? null;
   // The forecast for the Staging mark's area, else the truck's, rounded to about 10 km (D30).
   const wind = useForecast(staging ?? here.fix?.point ?? null);
+  useDeploymentWindNotice(!!d, wind.forecast, now);
   const incidents = useIncidents(!!d);
   const hot = useHotspots(!!d).feed;
   const warnings = useWarnings(!!d);
   const windNow = useMemo(() => ({ f: wind.forecast, now }), [wind.forecast, now]);
+  useEffect(() => {
+    setWidgetDeployment(buildDeploymentWidget(d, wind.forecast, now));
+    setWidgetNearby(buildNearbyWidget(warnings.feed, incidents.feed, staging ?? here.fix?.point ?? area ?? null, now));
+    if (wind.forecast) setWidgetConditions(buildConditionsWidget(wind.forecast, d?.brief?.team ?? d?.brief?.sector ?? null, now));
+  }, [d, wind.forecast, warnings.feed, incidents.feed, staging, here.fix?.point, area, now]);
 
   const truck = here.you?.point ?? null;
   const danger = useDangerChip(warnings.feed, truck ?? staging, now);
@@ -148,19 +158,20 @@ export function DeploymentScreen({ deployment: d, note, now, area, marker, arrow
   const markThere = (p: Point, why: string) => { setDropped(null); startMark(); setPlaceAt({ point: p, why, exact: true }); setMarking(true); };
   const waterSrc = useWaterFrom(water && water.kind !== 'hydrant' ? water : null);
 
+  const [tool, setTool] = useState<'fill' | 'last' | null>(null);
   const asking = !!d && leftOpen(d, now, answered);
   const typing = naming || !!writing, notesOpen = page === 'job';
-  const over = menu || ending || asking || marking || typing || notesOpen;
+  const over = menu || ending || asking || marking || typing || notesOpen || !!tool;
   // Sideways, the menu and the choice of mark are over the panel only: the map stays in use.
-  const mapOver = ending || asking || typing || (notesOpen && !side) || (menu && !side) || (marking && !tab);
+  const mapOver = ending || asking || typing || !!tool || (notesOpen && !side) || (menu && !side) || (marking && !tab);
   useEffect(() => {
-    if (!menu && !ending && !marking && !placing && !chosen && !water && !dropped && !typing && !notesOpen) return;
+    if (!menu && !ending && !marking && !placing && !chosen && !water && !dropped && !typing && !notesOpen && !tool) return;
     const h = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (ending) setEnding(false); else if (writing) setWriting(null); else if (naming) setNaming(false); else if (menu) setMenu(false); else if (placing) setPlacing(null); else if (marking) { setMarking(false); setPlaceAt(null); } else if (notesOpen) setPage('drive'); else if (water) setWater(null); else if (dropped) setDropped(null); else setChosen(null);
+      if (ending) setEnding(false); else if (tool) setTool(null); else if (writing) setWriting(null); else if (naming) setNaming(false); else if (menu) setMenu(false); else if (placing) setPlacing(null); else if (marking) { setMarking(false); setPlaceAt(null); } else if (notesOpen) setPage('drive'); else if (water) setWater(null); else if (dropped) setDropped(null); else setChosen(null);
       return true;
     });
     return () => h.remove();
-  }, [menu, ending, marking, placing, chosen, water, dropped, naming, writing, typing, notesOpen]);
+  }, [menu, ending, marking, placing, chosen, water, dropped, naming, writing, typing, notesOpen, tool]);
 
   /** Saved first, shown after: a mark that isn't on the phone is never shown as saved. */
   const apply = async (c: Change | null, said: string, mark?: string): Promise<boolean> => {
@@ -291,7 +302,10 @@ export function DeploymentScreen({ deployment: d, note, now, area, marker, arrow
   );
   const notesName = d.notes.length ? `Notes (${d.notes.length})` : 'Notes';
   const notes = (
-    <NotesPage notes={d.notes} now={now} onAdd={() => write({ on: 'notes', id: null })} onOpen={(n) => write({ on: 'notes', id: n.id })} onBack={tab ? () => setPage('drive') : undefined}>
+    <NotesPage notes={d.notes} marks={d.marks} brief={d.brief} now={now} onAdd={() => write({ on: 'notes', id: null })} onOpen={(n) => write({ on: 'notes', id: n.id })}
+      onBrief={(k, text) => apply({ before: d, after: setBrief(d, k, text), said: `${BRIEF_LABEL[k]} saved` }, `${BRIEF_LABEL[k]} saved`)}
+      onMark={(m) => { setDone(null); setWater(null); setChosen(m.id); setTogether([m.id]); setGoTo({ point: m.point }); setPage('drive'); }}
+      onBack={tab ? () => setPage('drive') : undefined}>
       {failed && <Warning stop>{NOT_SAVED}</Warning>}
       {savedStrip}
     </NotesPage>
@@ -449,6 +463,8 @@ export function DeploymentScreen({ deployment: d, note, now, area, marker, arrow
             </Pressable>
             </View>
             {([
+              ['Fill', 'Your fill points, then hydrants, then unverified water', () => setTool('fill'), 'water'],
+              ['Last spot', 'Directions back to your Working mark', () => setTool('last'), 'pin'],
               ...(onMaps ? [['Offline maps', `Districts on this ${thing()}`, onMaps, 'down'] as const] : []),
               ['Settings', 'Your area, station, truck, wind arrows, look', onSettings, 'gear'],
               ['Sources and about', 'How it works, sources, privacy', onSources, 'info'],
@@ -463,6 +479,12 @@ export function DeploymentScreen({ deployment: d, note, now, area, marker, arrow
             ))}
           </ScrollView>
           {tab && <RoundButton icon="close" label="Close" onPress={() => setMenu(false)} style={s.closeMenu} testID="deployment-menu-close" />}
+        </View>
+      )}
+      {tool && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: palettes[mode].page }]}>
+          {tool === 'fill' && <FillScreen marks={d.marks} from={truck ?? staging} now={now} onDirections={(p, name) => { setTool(null); onDirections(p, name); }} onBack={() => setTool(null)} />}
+          {tool === 'last' && <LastSpotScreen marks={d.marks} from={truck ?? staging} now={now} onDirections={(p, name) => { setTool(null); onDirections(p, name); }} onBack={() => setTool(null)} />}
         </View>
       )}
       {ending && (
@@ -513,7 +535,7 @@ const sheet = themed((c) => StyleSheet.create({
   markUp: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopColor: c.rule, paddingTop: 8 },
   panelBody: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 10 },
   foot: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: c.rule, paddingHorizontal: 16, paddingVertical: 12 },
-  closeMenu: { position: 'absolute', right: 12, top: 12 },
+  closeMenu: { position: 'absolute', left: 12, bottom: 12 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   big: { minHeight: 72 },
   bigText: { fontSize: 24, fontFamily: font.bold },

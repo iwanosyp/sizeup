@@ -18,6 +18,8 @@ config.resolver.resolveRequest = (context, name, platform) => {
     if (name === './App' && context.originModulePath === path.join(__dirname, 'index.ts')) return { type: 'sourceFile', filePath: path.join(WEB, 'App.tsx') };
     if (/^react-native-web\/dist\/(?:.*\/)?exports\/BackHandler/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'back.ts') };
     if (/modules\/sizeup-intent$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'intent.ts') };
+    if (/modules\/sizeup-notify$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'notify.ts') };
+    if (/modules\/sizeup-widgets$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'widgets.ts') };
     if (/modules\/sizeup-routing$/.test(name)) return { type: 'sourceFile', filePath: path.join(WEB, 'routing.ts') };
   }
   return context.resolveRequest(context, name, platform);

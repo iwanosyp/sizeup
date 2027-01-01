@@ -2,10 +2,15 @@
 // so a route can cross district lines, else from the routing file in the pack that holds the job.
 import Routing from '../../modules/sizeup-routing';
 import type { Point } from '../location.ts';
-import { vicRouting } from '../packStore.ts';
+import { onBeforePacksChange, onPacksChanged, vicRouting } from '../packStore.ts';
 import { filesFor } from '../waterStore.ts';
 import { metresBetween, parseRoute, type Route } from './route.ts';
 import { startFrom } from './start.ts';
+
+// Close open Valhalla tiles before or after a pack update/removal so the new routing.tar is loaded (B26).
+const closeRouting = () => { return Routing.close().catch(() => {}); };
+onBeforePacksChange?.(closeRouting);
+onPacksChanged(() => { void closeRouting(); });
 
 /** A start further than this from any road in the pack is outside the area. */
 const START_MAX_M = 1000;

@@ -103,7 +103,7 @@ export function PlacePoint({ point, start, original, what = 'the job', onDone, o
         )}
         <View style={s.row}>
           <Pressable style={[ui.btn, s.grow]} onPress={onCancel} accessibilityRole="button"><Text style={ui.btnText}>Cancel</Text></Pressable>
-          <Pressable style={[ui.btn, s.grow, ui.main]} onPress={done} accessibilityRole="button"><Text style={[ui.btnText, ui.mainText]}>Done</Text></Pressable>
+          <Pressable style={[ui.btn, s.grow, ui.main]} onPress={done} accessibilityRole="button"><Text style={[ui.btnText, ui.mainText]}>Save pin</Text></Pressable>
         </View>
       </View>
     </View>

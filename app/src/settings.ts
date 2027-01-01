@@ -35,6 +35,8 @@ export type Settings = {
   satelliteTold: boolean;
   /** Send a crash report when Sizeup closes by itself (B17). On unless switched off (D107). */
   crashReports: boolean;
+  /** Opt-in push alerts for new CFA incidents in the response area (B40, D125). Off by default. */
+  incidentAlerts: boolean;
   /** The truck, for limits it can't use (D18), or null: then every limit is only flagged. */
   truck: Truck | null;
 };
@@ -51,7 +53,7 @@ export const SETUP = 1;
 // 9: location also shows where you are on Map, and Map asks for the forecast there (N29, W1).
 // 10: how a pager message gets in, the check of what was last copied, how long it is kept, and what goes to Google. And crash reports (B17), before 10 went out.
 export const NOTICE = 10;
-export const DEFAULTS: Settings = { area: null, station: null, notice: 0, setup: 0, look: 'night', marker: 'arrow', view: 'ahead', sound: true, arrows: true, contours: false, satellite: false, satelliteTold: false, crashReports: true, truck: null };
+export const DEFAULTS: Settings = { area: null, station: null, notice: 0, setup: 0, look: 'night', marker: 'arrow', view: 'ahead', sound: true, arrows: true, contours: false, satellite: false, satelliteTold: false, crashReports: true, incidentAlerts: false, truck: null };
 const checkStation = (s: Settings['station']) => (s && typeof s.name === 'string' && Number.isFinite(s.point?.lat) && Number.isFinite(s.point?.lon) && inVictoria(s.point) ? { name: s.name, point: { lat: s.point.lat, lon: s.point.lon } } : null);
 const file = () => new File(Paths.document, 'settings.json');
 
@@ -62,7 +64,7 @@ export async function loadSettings(): Promise<Settings> {
       // Older builds kept Go and Topo, since taken out (D21): they are dropped here.
       const { go: _go, topo: _topo, ...st } = { ...DEFAULTS, ...JSON.parse(await f.text()) } as Settings & { go?: unknown; topo?: unknown };
       // Early test builds could keep a fire truck, since taken out (D17).
-      return { ...st, station: checkStation(st.station), marker: st.marker === 'dot' ? 'dot' : 'arrow', view: st.view === 'overhead' ? 'overhead' : 'ahead', arrows: st.arrows !== false, contours: st.contours === true, satellite: st.satellite === true, satelliteTold: st.satelliteTold === true, crashReports: st.crashReports !== false, truck: checkTruck(st.truck) };
+      return { ...st, station: checkStation(st.station), marker: st.marker === 'dot' ? 'dot' : 'arrow', view: st.view === 'overhead' ? 'overhead' : 'ahead', arrows: st.arrows !== false, contours: st.contours === true, satellite: st.satellite === true, satelliteTold: st.satelliteTold === true, crashReports: st.crashReports !== false, incidentAlerts: st.incidentAlerts === true, truck: checkTruck(st.truck) };
     }
   } catch { /* a broken file: start again */ }
   return { ...DEFAULTS };

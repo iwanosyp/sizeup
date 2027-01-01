@@ -2,7 +2,7 @@
 // (docs/directions-first.md, Job map). Where labels go is worked out in mapView.ts.
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker, type PressEventWithFeatures, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { NoMap } from './GetDistrict.tsx';
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, type NativeSyntheticEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { Point } from './location.ts';
 import { hydrantDistance, hydrantHow, type Picked } from './mapNotes.ts';
@@ -11,6 +11,7 @@ import { arrowAt, type Box, boundsOf, dropFor, fitView, LABEL_H, labelWidth, pla
 import type { You } from './nav/useDrive.ts';
 import type { Marker as MarkerKind } from './settings.ts';
 import { font, themed } from './theme.ts';
+import { thing } from './tablet.ts';
 import { SatelliteLayer } from './Satellite.tsx';
 import { TopoLayer } from './TopoLayer.tsx';
 import { useLook, Warning } from './ui.tsx';
@@ -88,6 +89,8 @@ type Props = {
   marks?: RoadMark[]; mark?: string | null; onMark?: (id: string | null) => void;
   /** A route from the station or a chosen start (D54), what to call its start, and a count that goes up when it is asked for in full. */
   way?: Point[]; wayFrom?: string; showWay?: number;
+  /** Told when a map strip with its own Directions button is open, so the job bar can hide (B30). */
+  onStrip?: (open: boolean) => void;
   /** On scene (F18, D58): open on the job and its two nearest hydrants. */
   scene?: boolean;
   /** The truck, once the phone knows where it is. */
@@ -119,7 +122,7 @@ type Props = {
   shown?: boolean;
 };
 
-export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapped, arrows = true, topo = false, children, said, marks = NO_MARKS, mark = null, onMark = () => {}, way, wayFrom = 'Start', showWay = 0, you, marker = 'dot', wind, hotspots = null, incidents = null, warnings, warned = true, onWay, single = null, picked, onPicked, onTouched, still = false, close = false, scene = false, stack, shown = true }: Props) {
+export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapped, arrows = true, topo = false, children, said, marks = NO_MARKS, mark = null, onMark = () => {}, way, wayFrom = 'Start', showWay = 0, onStrip, you, marker = 'dot', wind, hotspots = null, incidents = null, warnings, warned = true, onWay, single = null, picked, onPicked, onTouched, still = false, close = false, scene = false, stack, shown = true }: Props) {
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
   const job = point ?? start!;
@@ -236,11 +239,18 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
   const tap = (e: At) => { if (Date.now() - pickedAt.current < SAME_TAP) return; const open = other || !!dropped || justClosed(); away(); setDropped(null); if (!open) setSpotAt(e); };
   const held = (e: At) => { away(); pickedAt.current = Date.now(); setSpotAt(e); };
   useEffect(() => { if (other || still) setDropped(null); }, [other, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stripOpen = !!(dropped || depMark || plc || inc);
+  useEffect(() => { onStrip?.(stripOpen); }, [stripOpen, onStrip]);
+  useEffect(() => () => onStrip?.(false), [onStrip]);
+  const anyStrip = !!(dropped || plc || vic || spot || inc || depMark);
   useEffect(() => {
-    if (!dropped || !shown) return;
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { setDropped(null); return true; });
+    if (!anyStrip || !shown) return;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDropped(null); setPlc(null); setPicks(null); setSpot(null); setInc(null); setDepMark(null);
+      return true;
+    });
     return () => h.remove();
-  }, [dropped, shown]);
+  }, [anyStrip, shown]);
   const removeDep = async (m: DepMark) => {
     const e = deploymentEdit(), d = e?.now();
     if (!e || !d) return;
@@ -294,6 +304,13 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
     </Pressable>
   );
 
+  const pickPlace = useCallback((p: Parameters<typeof setPlc>[0]) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setInc(null); setDepMark(null); setPlc(p); }, [onTouched, onPicked, onMark]);
+  const pickWarning = useCallback((ids: string[]) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setSpot(null); setInc(null); setDepMark(null); setPicks({ ids, i: 0 }); }, [onTouched, onPicked, onMark]);
+  const pickSpot = useCallback((h: Parameters<typeof setSpot>[0]) => { onTouched?.(); onPicked(null); onMark(null); setPicks(null); setInc(null); setSpot(h); }, [onTouched, onPicked, onMark]);
+  const pickInc = useCallback((i: Parameters<typeof setInc>[0]) => { onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setDepMark(null); setInc(i); }, [onTouched, onPicked, onMark]);
+  const pickRoadMark = useCallback((id: string | null) => { pickedAt.current = Date.now(); onTouched?.(); setPicks(null); setSpot(null); setInc(null); onMark(id); }, [onTouched, onMark]);
+  const pickDepMark = useCallback((m: Parameters<typeof setDepMark>[0]) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setInc(null); setDepMark(m); }, [onTouched, onPicked, onMark]);
+
   return (
     <View style={s.wrap} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (w && h && (w !== size.w || h !== size.h)) setSize({ w, h }); }}>
       {error ? <Text style={s.msg}>{error}</Text>
@@ -305,13 +322,13 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
             <TopoLayer on={topo} style={style} />
             <SatelliteLayer style={style} />
             <PowerLayer under="address_label" />
-            <PlaceLayer under="address_label" onPick={(p) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setInc(null); setDepMark(null); setPlc(p); }} />
+            <PlaceLayer under="address_label" box={boundsOf(rest, size)} onPick={pickPlace} />
             {wind && <WindLayer on={arrows} f={wind.f} now={wind.now} anchor={job} centre={rest} zoom={view.zoom} reach={Math.hypot(size.w, size.h) / 2 + 120} under="address_label" />}
             {/* Lighter than on the wider maps, so the hydrants read through it. */}
             {warnings !== undefined && <WarningLayer feed={warnings} off={!warned} picked={vic?.id ?? null} light areasPick={!spots} under="address_label"
-              onPick={(ids) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setSpot(null); setInc(null); setDepMark(null); setPicks({ ids, i: 0 }); }} />}
-            {wind && <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={(h) => { onTouched?.(); onPicked(null); onMark(null); setPicks(null); setInc(null); setSpot(h); }} />}
-            {point && <IncidentLayer feed={incidents} under="address_label" onPick={(i) => { onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setDepMark(null); setInc(i); }} />}
+              onPick={pickWarning} />}
+            {wind && <HotspotLayer feed={hotspots} now={wind.now} under="address_label" onPick={pickSpot} />}
+            {point && <IncidentLayer feed={incidents} under="address_label" onPick={pickInc} />}
             {plannedShape && (
               <GeoJSONSource id="planned" data={plannedShape as never}>
                 <Layer type="line" id="planned-edge" beforeId="address_label" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.white, 'line-width': 11 }} />
@@ -348,7 +365,7 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
                 <Layer type="circle" id="picked-dot" paint={{ 'circle-radius': 10, 'circle-color': c.turquoise, 'circle-stroke-color': c.black, 'circle-stroke-width': 3 }} />
               </GeoJSONSource>
             )}
-            {point && !close && <RoadMarksLayer marks={drawn} picked={mark} under="address_label" onPick={(id) => { pickedAt.current = Date.now(); onTouched?.(); setPicks(null); setSpot(null); setInc(null); onMark(id); }} />}
+            {point && !close && <RoadMarksLayer marks={drawn} picked={mark} under="address_label" onPick={pickRoadMark} />}
             {origShape && (
               <GeoJSONSource id="orig" data={origShape as never}>
                 <Layer type="circle" id="orig-ring" paint={{ 'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': c.quiet, 'circle-stroke-width': 2 }} />
@@ -358,7 +375,7 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
             {/* First, so the pin and the hydrant labels are drawn over the truck, above all on arriving. */}
             {you && <Marker id="you" lngLat={[you.point.lon, you.point.lat]}><YouMark marker={marker} turn={you.heading} small /></Marker>}
             <MarkedWaterLayer notes={marked} />
-            <DeploymentMarks marks={depMarks} now={wind?.now ?? Date.now()} view={view} size={size} chosen={depMark?.id ?? null} onPress={(m) => { pickedAt.current = Date.now(); onTouched?.(); onPicked(null); onMark(null); setPicks(null); setSpot(null); setInc(null); setDepMark(m); }} />
+            <DeploymentMarks marks={depMarks} now={wind?.now ?? Date.now()} view={view} size={size} chosen={depMark?.id ?? null} onPress={pickDepMark} />
             {mapped.filter((w) => !waterNote(marked, w)).map((w) => (
               <Marker key={`m${w.id}`} id={`m${w.id}`} lngLat={[w.lon, w.lat]} anchor="top" offset={[0, -15]} onPress={() => pick(w)}>
                 <Pressable style={s.unverified} onPress={() => pick(w)} accessibilityRole="button" accessibilityLabel={`Unverified ${w.kind}`} accessibilityState={{ selected: on(w) }}>
@@ -463,8 +480,8 @@ export function JobMap({ onGoTo, getAlso, point, start, original, hydrants, mapp
           <View style={s.strip} accessibilityLiveRegion="polite" testID="dep-removed-strip">
             <View style={s.stripHead}>
               <View style={{ flex: 1 }}>
-                <Text style={ui.name}>{notSaved ? 'Not saved. Is the phone full?' : removed!.said}</Text>
-                {!notSaved && <Text style={ui.small}>Saved on this phone.</Text>}
+                <Text style={ui.name}>{notSaved ? `Not saved. Is the ${thing()} full?` : removed!.said}</Text>
+                {!notSaved && <Text style={ui.small}>Saved on this {thing()}.</Text>}
               </View>
               {removed && <Pressable style={ui.btn} onPress={undoDep} accessibilityRole="button" accessibilityLabel={`Undo: ${removed.said}`}><Text style={ui.btnText}>Undo</Text></Pressable>}
               {notSaved && <Pressable style={s.close} onPress={() => setNotSaved(false)} accessibilityRole="button" accessibilityLabel="Close"><Text style={ui.btnText}>Close</Text></Pressable>}

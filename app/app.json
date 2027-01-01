@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sizeup",
     "slug": "sizeup",
-    "version": "0.13.2",
+    "version": "0.14.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,8 +17,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "au.sizeup.app",
-      "versionCode": 19,
+      "versionCode": 20,
       "allowBackup": false,
       "intentFilters": [
         {
@@ -30,6 +31,18 @@
           "data": [
             {
               "scheme": "geo"
+            }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "sizeup"
             }
           ]
         },

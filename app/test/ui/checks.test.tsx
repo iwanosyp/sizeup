@@ -190,7 +190,7 @@ test('3. moving the point: it says so, Go uses it, and it can be put back', asyn
   await movePin();
   const [lon, lat] = offset([144.47178, -38.19406], 120, 0);
   mockState.centre = [lon, lat];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText('Pin moved 120 m by you. Check it.')).toBeTruthy();
   await go();
   expect(metres(goTarget(), { lat, lon })).toBeLessThan(1);
@@ -269,7 +269,7 @@ test('8. Back closes the moving map, a menu page, the menu, the Job page, then a
   await render(<App />);
   await screen.findByText('-38.19406, 144.47178');
   await movePin();
-  expect(await screen.findByText('Done')).toBeTruthy();
+  expect(await screen.findByText('Save pin')).toBeTruthy();
   await pressBack();
   await more(); await fireEvent.press(screen.getByLabelText(/^Settings\./));
   await pressBack(); // the menu page, then the menu
@@ -289,6 +289,7 @@ test('8. Back closes the moving map, a menu page, the menu, the Job page, then a
   expect(screen.getByText('-38.19406, 144.47178')).toBeTruthy();
   await pressBack();
   await fireEvent.press(screen.getAllByText('Finish job').at(-1)!);
+  await fireEvent.press(await screen.findByText('Not now'));
   expect(await screen.findByText("Where's the job?")).toBeTruthy();
 });
 
@@ -369,7 +370,7 @@ test('D54: Your station is set from an address, its pin looked at first, and kep
   await fireEvent.press(screen.getByText('Cancel'));
   await fireEvent.press(await screen.findByText('Pick on the map'));
   mockState.centre = [144.6, -38.21];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(mockState.settings.station).toEqual({ name: '-38.21000, 144.60000', point: { lat: -38.21, lon: 144.6 } });
   await fireEvent.press(screen.getByLabelText('Your station: -38.21000, 144.60000. Change'));
   await fireEvent.press(await screen.findByText('Clear your station'));
@@ -403,11 +404,11 @@ test('F26: a point moved a long way from the place it was found as is no longer 
   await find('drysdale fire', 'Drysdale Fire Station');
   await fireEvent.press(await screen.findByText('Move the pin'));
   mockState.centre = [144.5712, -38.1736]; // a few metres, to the gate
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findAllByText('Drysdale Fire Station')).toBeTruthy();
   await fireEvent.press(await screen.findByText('Move the pin'));
   mockState.centre = [144.36, -38.15]; // about 19 km
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText('Moved by you')).toBeTruthy();
   expect(screen.getByText('19 km from Drysdale Fire Station')).toBeTruthy();
   expect(screen.queryAllByText('Drysdale Fire Station')).toHaveLength(0);
@@ -422,13 +423,13 @@ test('F7, V7: Your station is picked from the fire stations by name, and one pic
   expect(await screen.findByText('Fire stations')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Drysdale Fire Station'));
   mockState.centre = [144.5709, -38.17342];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(mockState.settings.station).toEqual({ name: 'Drysdale Fire Station', point: { lat: -38.17342, lon: 144.5709 } });
   // On the map, a few metres off the station: still called the station, not its coordinates.
   await fireEvent.press(screen.getByLabelText('Your station: Drysdale Fire Station. Change'));
   await fireEvent.press(await screen.findByText('Pick on the map'));
   mockState.centre = [144.5711, -38.1735];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect((mockState.settings.station as { name: string }).name).toBe('Drysdale Fire Station');
 });
 
@@ -585,7 +586,7 @@ test('F4, F22: after the notice, setup asks for the truck, then the station, whi
   await fireEvent.changeText(screen.getByLabelText(/^Your station\. Station name/), 'drysdale');
   await fireEvent.press(await screen.findByLabelText('Drysdale Fire Station'));
   mockState.centre = [144.5709, -38.17342];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText('Setup, step 3 of 3')).toBeTruthy();
   expect((mockState.settings.station as { name: string }).name).toBe('Drysdale Fire Station');
   expect(mockState.settings.area).toBe('DRYSDALE');
@@ -718,7 +719,7 @@ test('N10.4 Pick on the map: Done opens the job at the pin, and Cancel goes back
   await fireEvent.press(await screen.findByText('Cancel'));
   await fireEvent.press(await screen.findByText('Pick on the map'));
   mockState.centre = [144.6, -38.21];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText('-38.21000, 144.60000')).toBeTruthy();
   expect(screen.getByText('Picked on the map')).toBeTruthy();
   expect(screen.getByText('You placed this pin. Check it.')).toBeTruthy();
@@ -732,7 +733,7 @@ test('N10.5 a suburb alone has no Go until the job is placed', async () => {
   expect(screen.queryByText(/^(Go|Directions)$/)).toBeNull();
   await fireEvent.press(screen.getByText('Place the pin'));
   mockState.centre = [144.47, -38.19];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText(/^(Go|Directions)$/)).toBeTruthy();
 });
 
@@ -908,6 +909,7 @@ test('N22.2 each switch takes only its own marks off, lasts for the job, and is 
   expect(JSON.stringify(mockState.settings)).not.toMatch(/hazards|limits/); // never kept
   await press(/^Finish job/);
   await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
+  await fireEvent.press(await screen.findByText('Not now'));
   await screen.findByText("Where's the job?");
   mockState.clip = '-38.19406, 144.47178';
   await act(async () => { for (const f of appState) f('active'); });
@@ -954,7 +956,7 @@ test('N10.11 outside Victoria is a solid warning, with Move the pin beside Go', 
   await render(<App />);
   expect(await screen.findByText('Outside Victoria. Check it.')).toBeTruthy();
   await fireEvent.press(screen.getByText('Move the pin'));
-  expect(await screen.findByText('Done')).toBeTruthy();
+  expect(await screen.findByText('Save pin')).toBeTruthy();
 });
 
 test('a link to Albury, just over the Murray, says outside Victoria and waits for the crew', async () => {
@@ -1008,7 +1010,7 @@ test('N10.15 nothing else starts by itself: a point outside Victoria, or a moved
   expect(await screen.findByText('Finding the way')).toBeTruthy();
   await movePin();
   mockState.centre = [144.4730, -38.1950];
-  await fireEvent.press(await screen.findByText('Done'));
+  await fireEvent.press(await screen.findByText('Save pin'));
   expect(await screen.findByText(/^Pin moved .* by you\. Check it\.$/)).toBeTruthy();
   expect(started()).toBe(false);
 });
@@ -1073,14 +1075,13 @@ test('D21: the menu has Move the pin, Settings and Sources and about, each with 
   expect(screen.getByText('Conditions')).toBeTruthy(); // the page it came from
 });
 
-test('N10.17 Finish job clears the job, then offers How did that job go?', async () => {
+test('N10.17, B21 Finish job clears the job and opens How did it go? straight away', async () => {
   mockState.launch = GEO;
   await render(<App />);
   await screen.findByText('-38.19406, 144.47178');
   await press(/^Finish job/);
   await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
-  expect(await screen.findByText("Where's the job?")).toBeTruthy();
-  await fireEvent.press(screen.getByText('How did that job go? (test group)'));
+  expect(await screen.findByRole('header', { name: 'How did it go?' })).toBeTruthy();
   await fireEvent.press(screen.getByText('Not now'));
   expect(await screen.findByText("Where's the job?")).toBeTruthy();
   expect(screen.queryByText('How did that job go? (test group)')).toBeNull();
@@ -1097,6 +1098,7 @@ test('D24: Finish job in the menu asks first; Keep the job keeps it, Finish job 
   expect(screen.getByText('-38.19406, 144.47178')).toBeTruthy();
   await press(/^Finish job/);
   await fireEvent.press((await screen.findAllByText('Finish job')).at(-1)!);
+  await fireEvent.press(await screen.findByText('Not now'));
   expect(await screen.findByText("Where's the job?")).toBeTruthy();
 });
 

@@ -124,18 +124,25 @@ function nearest(route: Route, p: Point): { d: number; at: number; on: Point } {
 export function firesOn(route: Route, feed: IncidentFeed | null, now: number): Block[] {
   if (!feed || now - feed.fetched > FEED_STALE_MS || route.points.length < 2) return [];
   const end = route.points[route.points.length - 1];
+  let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity;
+  for (const pt of route.points) {
+    if (pt.lat < s) s = pt.lat; if (pt.lat > n) n = pt.lat;
+    if (pt.lon < w) w = pt.lon; if (pt.lon > e) e = pt.lon;
+  }
+  const padLat = FIRE_M / 110540, padLon = FIRE_M / (111320 * Math.cos(((s + n) * 0.5 * Math.PI) / 180));
   const out: Block[] = [];
   for (const f of feed.items) {
     if (f.kind === 'other') continue; // a medical call or a rescue is no reason to slow down
+    if (f.lat < s - padLat || f.lat > n + padLat || f.lon < w - padLon || f.lon > e + padLon) continue;
     const p = { lat: f.lat, lon: f.lon };
     if (metresBetween(p, end) < JOB_M) continue;
-    const n = nearest(route, p);
-    if (n.d > (f.kind === 'washaway' ? WASHAWAY_M : FIRE_M)) continue;
-    const name = fireName(f.type), on = n.d < 50;
+    const hit = nearest(route, p);
+    if (hit.d > (f.kind === 'washaway' ? WASHAWAY_M : FIRE_M)) continue;
+    const name = fireName(f.type), on = hit.d < 50;
     out.push({
-      id: `i${f.id}`, at: n.at, road: null, off: [n.on],
+      id: `i${f.id}`, at: hit.at, road: null, off: [hit.on],
       text: on ? `${name} on the road` : name, say: on ? `${name} on the road` : name,
-      ...(!on && { beside: { text: `${showDistance(n.d)} off the road`, say: `${sayDistance(n.d)} off the road` } }),
+      ...(!on && { beside: { text: `${showDistance(hit.d)} off the road`, say: `${sayDistance(hit.d)} off the road` } }),
       sig: [`i${f.id}`, f.type, f.status, f.size, on].join('|'),
       detail: `${[f.status, f.updated ? `updated ${when(f.updated)}` : ''].filter(Boolean).join(', ')} (CFA)`.trim(),
     });

@@ -2,7 +2,7 @@
 // Made-up places only; nothing from a page (G5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMark, ageOf, clearWater, leaveOutMarked, leftOpen, leftOutLine, markWater, moveMark, readDeployment, removeMark, start, waterNote, writeDeployment, type Deployment, addNote, deleteNote, editNote, fadeOf, noteMark, lastActivity } from '../src/deployment.ts';
+import { addMark, ageOf, clearWater, leaveOutMarked, leftOpen, leftOutLine, markWater, moveMark, readDeployment, removeMark, setBrief, start, waterNote, writeDeployment, type Deployment, addNote, deleteNote, editNote, fadeOf, noteMark, lastActivity } from '../src/deployment.ts';
 import { deploymentStore, FELL_BACK, FILE, PREV, TMP, type Disk } from '../src/deploymentStore.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 2, 0); // 1 pm, 10 Jan 2027, Melbourne
@@ -375,4 +375,12 @@ test('N30: a mark fades a third of the way to old, fire marks sooner', () => {
 test('taking a mark off counts as something done, so it does not ask if the deployment is still going (X23)', () => {
   const d = addMark(start(T0), 'fill', A, T0 + MIN, 'truck').after;
   assert.equal(lastActivity(removeMark(d, d.marks[0].id, T0 + 23 * 60 * MIN)!.after), T0 + 23 * 60 * MIN);
+});
+
+test('B20: deployment brief fields round-trip and clear cleanly', () => {
+  let d = setBrief(setBrief(start(T0), 'radio', '  Fireground 14 '), 'sector', 'Sector B');
+  assert.deepEqual(readDeployment(writeDeployment(d))?.brief, { radio: 'Fireground 14', sector: 'Sector B' });
+  d = setBrief(setBrief(d, 'radio', ''), 'sector', '   ');
+  assert.equal(d.brief, undefined);
+  assert.equal(readDeployment(writeDeployment(d))?.brief, undefined);
 });

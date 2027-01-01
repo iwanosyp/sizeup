@@ -56,7 +56,7 @@ test('wind now, gusts, temperature and humidity, marked as a forecast', async ()
   expect(screen.getByText('36°C · humidity 9%')).toBeTruthy();
   // Worked out on the phone, nothing sent (plan item 1).
   expect(screen.getByText(/^Sunset \d\d:\d\d · last light about \d\d:\d\d$/)).toBeTruthy();
-  expect(screen.getByText(/^Forecast · /)).toBeTruthy();
+  expect(screen.getByText(/^Forecast, /)).toBeTruthy();
   expect(screen.getByText(/Wind on the fireground can be very different/)).toBeTruthy();
   expect(calls).toEqual([expect.stringMatching(/latitude=-38\.2&longitude=144\.5&/)]);
 });

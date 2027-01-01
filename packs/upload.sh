@@ -11,10 +11,10 @@ put sizeup-maps/d$d-manifest.json --file $U/d$d-manifest.json --remote --content
 T=$(mktemp -d); python3 -I - "$d" "$T" <<'P'
 import json,hashlib,subprocess,sys,os
 d,t=sys.argv[1],sys.argv[2]; f0=os.path.join(t,'f')
-subprocess.run(['curl','-sf','-A','okhttp/4.12.0','-o',f0,f'https://maps.sizeup.au/d{d}-manifest.json'],check=True)
+subprocess.run(['curl','-sf','-A','okhttp/4.12.0','-H','X-Sizeup-App: 1','-o',f0,f'https://maps.sizeup.au/d{d}-manifest.json'],check=True)
 m=json.load(open(f0)); bad=0
 for k,f in m['files'].items():
-    subprocess.run(['curl','-sf','-A','okhttp/4.12.0','-o',f0,'https://maps.sizeup.au/'+f['path']],check=True)
+    subprocess.run(['curl','-sf','-A','okhttp/4.12.0','-H','X-Sizeup-App: 1','-o',f0,'https://maps.sizeup.au/'+f['path']],check=True)
     b=open(f0,'rb').read(); bad+= not (len(b)==f['size'] and hashlib.sha256(b).hexdigest()==f['sha256'])
 print(f"d{d} {m['version']}: {len(m['files'])} files, {sum(f['size'] for f in m['files'].values())/1e6:.1f} MB,", 'all match' if not bad else f'{bad} BAD')
 P

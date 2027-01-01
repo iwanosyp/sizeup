@@ -1,0 +1,75 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <receiver
+      android:name="au.sizeup.widgets.QuickLaunchWidgetProvider"
+      android:label="Sizeup: Quick launch"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_quick_launch_info" />
+    </receiver>
+
+    <receiver
+      android:name="au.sizeup.widgets.ActiveJobWidgetProvider"
+      android:label="Sizeup: Active job"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_active_job_info" />
+    </receiver>
+
+    <receiver
+      android:name="au.sizeup.widgets.NearbyWidgetProvider"
+      android:label="Sizeup: Nearby incidents"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_nearby_info" />
+    </receiver>
+
+    <receiver
+      android:name="au.sizeup.widgets.ConditionsWidgetProvider"
+      android:label="Sizeup: Local conditions"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_conditions_info" />
+    </receiver>
+
+    <receiver
+      android:name="au.sizeup.widgets.DeploymentWidgetProvider"
+      android:label="Sizeup: Deployment"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_deployment_info" />
+    </receiver>
+
+    <receiver
+      android:name="au.sizeup.widgets.NearestWaterWidgetProvider"
+      android:label="Sizeup: Nearest water"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_nearest_water_info" />
+    </receiver>
+  </application>
+</manifest>

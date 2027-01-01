@@ -65,15 +65,18 @@ export const SAME_PASS_MS = 10 * 60_000;
 
 /** One per sensor, pass and place, so the map doesn't show more heat than was seen. The sharper pixel is kept. */
 export function oneEach(items: Hotspot[]): Hotspot[] {
-  const keep: Hotspot[] = [];
-  const sharp = [...items].sort((a, b) => (pixelM(a) ?? 1e9) - (pixelM(b) ?? 1e9));
-  for (const h of sharp) {
-    const w = pixelM(h);
-    const dup = w !== null && keep.some((k) => k.satellite === h.satellite && (k.sensor ?? '') === (h.sensor ?? '') && Math.abs(k.seen - h.seen) <= SAME_PASS_MS
-      && metresBetween(k, h) < Math.max(w, pixelM(k) ?? 0) / 2);
-    if (!dup) keep.push(h);
+  const byKey = new Map<string, { h: Hotspot; w: number }[]>();
+  const kept = new Set<Hotspot>();
+  const sharp = items.map((h) => ({ h, w: pixelM(h) })).sort((a, b) => (a.w ?? 1e9) - (b.w ?? 1e9));
+  for (const { h, w } of sharp) {
+    if (w === null) { kept.add(h); continue; }
+    const k = `${h.satellite}|${h.sensor ?? ''}`;
+    let bucket = byKey.get(k);
+    if (!bucket) { bucket = []; byKey.set(k, bucket); }
+    const dup = bucket.some((x) => Math.abs(x.h.seen - h.seen) <= SAME_PASS_MS && metresBetween(x.h, h) < Math.max(w, x.w) / 2);
+    if (!dup) { bucket.push({ h, w }); kept.add(h); }
   }
-  return items.filter((h) => keep.includes(h)); // in the feed's own order
+  return items.filter((h) => kept.has(h)); // in the feed's own order
 }
 
 /** Both requests; null when the list can't be read. */
@@ -83,6 +86,7 @@ export async function fetchHotspots(fetchFn: typeof fetch = fetch, timeoutMs = 1
   const json = async (u: string) => { const r = await fetchFn(u, { signal: ctl.signal }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
   try {
     const [list, newest] = await Promise.all([json(LIST_URL), json(NEWEST_URL).catch(() => null)]);
+    if (!Array.isArray((list as { features?: unknown } | null)?.features)) return null;
     const t = Date.parse(String(newest?.features?.[0]?.properties?.load_dt));
     return { items: readHotspots(list, now()), fetched: now(), newest: Number.isFinite(t) ? t : null };
   } catch {
@@ -161,7 +165,15 @@ export const END_M = 300;
 export function hotspotsOn(route: Route, f: HotspotFeed | null, now: number): Block[] {
   if (feedState(f, now) !== 'ok' || route.points.length < 2) return [];
   const end = route.points[route.points.length - 1];
-  const near = f!.items.filter((h) => metresBetween(h, end) >= END_M).map((h) => ({ h, ...nearest(route, h) })).filter((x) => x.d <= ROUTE_M).sort((a, b) => a.at - b.at);
+  let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity;
+  for (const pt of route.points) {
+    if (pt.lat < s) s = pt.lat; if (pt.lat > n) n = pt.lat;
+    if (pt.lon < w) w = pt.lon; if (pt.lon > e) e = pt.lon;
+  }
+  const padLat = ROUTE_M / 110540, padLon = ROUTE_M / (111320 * Math.cos(((s + n) * 0.5 * Math.PI) / 180));
+  const near = f!.items
+    .filter((h) => h.lat >= s - padLat && h.lat <= n + padLat && h.lon >= w - padLon && h.lon <= e + padLon && metresBetween(h, end) >= END_M)
+    .map((h) => ({ h, ...nearest(route, h) })).filter((x) => x.d <= ROUTE_M).sort((a, b) => a.at - b.at);
   const groups: (typeof near)[] = [];
   for (const x of near) { const g = groups.at(-1); if (g && x.at - g.at(-1)!.at <= GROUP_M) g.push(x); else groups.push([x]); }
   return groups.map((g) => {

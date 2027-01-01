@@ -1,7 +1,7 @@
 // The Job page (D21, D24, docs/job-card.md): a close map with the three nearest hydrants
 // labelled, then one glance row each for water, roads, conditions and fires nearby, each
 // opening in place to the whole of it. The map stays at the top; the rows scroll.
-import { type ReactNode, useState } from 'react';
+import { memo, type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Arrow, Conditions } from './Conditions.tsx';
@@ -87,7 +87,7 @@ type RowsProps = Omit<Props, 'title' | 'original' | 'you' | 'marker' | 'picked'>
 };
 
 /** Everything about the job, one row each. The Job page scrolls them; a tablet's panel has them beside the map. */
-export function JobRows({ job, point, now, water, roads, hotspots, incidents = null, warnings, border = null, warningsBorder = null, onWay, gap = null, keptOff, failed, showMapped, onShowMapped, onDirections, onPicked, tab = null, listed: count = 3 }: RowsProps) {
+export const JobRows = memo(function JobRows({ job, point, now, water, roads, hotspots, incidents = null, warnings, border = null, warningsBorder = null, onWay, gap = null, keptOff, failed, showMapped, onShowMapped, onDirections, onPicked, tab = null, listed: count = 3 }: RowsProps) {
   const { mode, ui } = useLook();
   const s = sheet(mode);
   const wind = useForecast(point);
@@ -97,17 +97,16 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
   const oneIn = way && roads.summary?.wayIn?.one ? roads.summary.wayIn.text : null;
   // D24: one row each, by what the crew reads next. All start closed, each with an icon and its answer, so water and the wind are higher up (D95, U1 and U6).
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const row = (key: string, label: string, icon: ReactNode, line: Line, children: ReactNode, alert = false, chips?: ReactNode) => (
-    <Glance key={key} id={key} label={label} icon={icon} chips={chips} line={line} alert={alert} open={!!open[key]} onToggle={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>{children}</Glance>
+  const row = (key: string, label: string, icon: ReactNode, line: Line, children: () => ReactNode, alert = false, chips?: ReactNode) => (
+    <Glance key={key} id={key} label={label} icon={icon} chips={chips} line={line} alert={alert} open={!!open[key]} onToggle={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>{open[key] ? children() : null}</Glance>
   );
   const pic = (name: RowIconName) => <RowIcon name={name} />;
-  const fires = firesNear(incidents, point);
   const [full, setFull] = useState<VicWarning | null>(null);
   const wl = warnings && overBorder(warningsLine(warnings.feed, !warnings.failed, point, now), 'Warnings', !!warningsBorder && !!warnings.feed);
   const near = warnings ? listed(warnings.feed, point, false).filter(isWarning).slice(0, 5) : [];
   // First when the job is inside one, otherwise after Conditions.
   const borderLine = (words: string | null) => words && <Text style={ui.small} selectable>{words}</Text>;
-  const warningRow = wl && row('warnings', 'Warnings', near[0] ? <WarningIcon level={near[0].level} size={32} /> : pic('warning'), wl, (
+  const warningRow = wl && row('warnings', 'Warnings', near[0] ? <WarningIcon level={near[0].level} size={32} /> : pic('warning'), wl, () => (
     <>
       {borderLine(warningsBorder)}
       {near.map((w) => (
@@ -124,12 +123,12 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
     </>
   ), wl.inside);
   const dl = warnings ? dangerLine(warnings.feed, point, now) : null;
-  const dangerRow = dl && row('danger', 'Fire danger', pic('gauge'), { big: dl.big, small: dl.small, stop: null }, (
+  const dangerRow = dl && row('danger', 'Fire danger', pic('gauge'), { big: dl.big, small: dl.small, stop: null }, () => (
     <>
       {dangerDays(warnings!.feed, point, now).map((d) => (
         <View key={d.day} style={s.warning}>
           <View style={{ backgroundColor: ratingColour(d.rating).fill, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, minWidth: 96 }}>
-            <Text style={[ui.small, { color: ratingColour(d.rating).text, fontWeight: '700' }]}>{d.rating ?? 'NOT GIVEN'}</Text>
+            <Text style={[ui.small, { color: ratingColour(d.rating).text, fontFamily: font.bold }]}>{d.rating ?? 'Not given'}</Text>
           </View>
           <Text style={[ui.body, { flex: 1 }]} selectable>{d.label}{d.tfb ? ', Total Fire Ban' : ''}</Text>
         </View>
@@ -139,14 +138,14 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
   ), dl.tfb || (dl.rating === 'EXTREME' || dl.rating === 'CATASTROPHIC'), (
     <>
       <View style={s.chips}>
-        <View style={[s.chip, { backgroundColor: ratingColour(dl.rating).fill }]}><Text style={[ui.name, { color: ratingColour(dl.rating).text }]}>{dl.rating ?? 'NOT GIVEN'}</Text></View>
+        <View style={[s.chip, { backgroundColor: ratingColour(dl.rating).fill }]}><Text style={[ui.name, { color: ratingColour(dl.rating).text }]}>{dl.rating ?? 'Not given'}</Text></View>
         {dl.tfb && <View style={[s.chip, s.ban]}><Text style={[ui.name, s.banText]}>TOTAL FIRE BAN</Text></View>}
       </View>
       <Text style={s.small}>{dl.under}</Text>
     </>
   ));
   const wayTop = withGap(wayLine(onWay, keptOff, !!oneIn), gap && gapNote(gap)), lines = powerCount(onWay);
-  const wayRow = wayTop && row('way', 'On the way', pic(wayIcon(wayTop.big)), wayTop, (
+  const wayRow = wayTop && row('way', 'On the way', pic(wayIcon(wayTop.big)), wayTop, () => (
       <>
         {gap && <Text style={ui.body} selectable>{gapWords(gap)}</Text>}
         {oneIn && <Text style={ui.body} selectable>{oneIn}</Text>}
@@ -162,7 +161,7 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
         <Text style={ui.small} selectable>These are in the order you reach them, on the route Sizeup is giving. They come from Vicmap Transport, the Department of Transport and Planning (DTP) and CFA. Boom gates, private gates and anything not reported won't show. Sizeup warns you of fires. It only goes around one if you tap Go around it.</Text>
       </>
     ), onWay.some((w) => !w.quiet));
-  const waterBody = (
+  const waterBody = () => (
     <>
         <Water state={water} showMapped={showMapped} onDirections={onDirections} head={false} />
       <Pressable style={[ui.btn, s.row, showMapped && ui.on]} onPress={() => onShowMapped(!showMapped)} accessibilityRole="switch" accessibilityState={{ checked: showMapped }} accessibilityLabel="Unverified water: mapped tanks and dams">
@@ -176,13 +175,15 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
   const waterRow = tab && near3.length ? (
     <PanelWater key="water" list={near3} tab={tab} open={!!open.water} onToggle={() => setOpen((o) => ({ ...o, water: !o.water }))}
       onPick={(w, n) => onPicked({ point: w, n, line: metresBetween(point, w), bearing: bearing(point, w) })}
-      notes={[r!.why, r!.left?.hydrants ? leftOutLine(r!.left.hydrants) : null].filter((t): t is string => !!t)}>{waterBody}</PanelWater>
+      notes={[r!.why, r!.left?.hydrants ? leftOutLine(r!.left.hydrants) : null].filter((t): t is string => !!t)}>{open.water ? waterBody() : null}</PanelWater>
   ) : row('water', 'Water', pic('water'), waterLine(r, water.busy, water.problem, showMapped), waterBody);
-  const roadsRow = row('roads', 'Roads', pic('road'), overBorder(roadsLine(roads.summary, roads.closures, roads.fetched, roads.closureNote, now, roads.problem), 'Closures', !!border && !!roads.closures), <Roads state={roads} now={now} head={false} />);
+  const roadsRow = row('roads', 'Roads', pic('road'), overBorder(roadsLine(roads.summary, roads.closures, roads.fetched, roads.closureNote, now, roads.problem), 'Closures', !!border && !!roads.closures), () => <Roads state={roads} now={now} head={false} />);
   // The arrow points the way the wind blows, north up as the map above is. With no forecast, or next to no wind, there is none.
   const windIcon = wind.forecast && wind.forecast.now.speed >= 5 ? <Arrow from={wind.forecast.now.dir} size={30} /> : <View style={{ width: 30 }} />;
-  const windRow = row('wind', 'Conditions', windIcon, windLine(wind.forecast, wind.busy, wind.problem, now), <Conditions point={point} now={now} head={false} state={wind} />);
-  const fireRow = row('fires', 'Fires nearby now', pic('flame'), overBorder(firesLine(incidents, hotspots, point, now, failed), 'Incidents', !!border && !!incidents), (
+  const windRow = row('wind', 'Conditions', windIcon, windLine(wind.forecast, wind.busy, wind.problem, now), () => <Conditions point={point} now={now} head={false} state={wind} />);
+  const fireRow = row('fires', 'Fires nearby now', pic('flame'), overBorder(firesLine(incidents, hotspots, point, now, failed), 'Incidents', !!border && !!incidents), () => {
+    const fires = firesNear(incidents, point);
+    return (
       <>
         {borderLine(border)}
         {fires.slice(0, 5).map((i) => {
@@ -198,7 +199,8 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
         {incidents && <Text style={ui.small} selectable>{feedRead(incidents, now).text}</Text>}
         <Hotspots feed={hotspots} failed={!!failed?.hotspots} job={point} now={now} />
       </>
-    ));
+    );
+  });
   // Where the pin is and how it was found (from the old This job page, D95, U10): for reading out over the radio, or checking.
   const moved = movedBy(job), how = moved >= 1 ? `Moved ${Math.round(moved)} m by you.` : job.match && job.match.level !== 'none' ? job.match.how : job.note;
   const found = (
@@ -218,7 +220,7 @@ export function JobRows({ job, point, now, water, roads, hotspots, incidents = n
     </View>
   );
   return <>{wayRow}{inside}{waterRow}{windRow}{dangerRow}{roadsRow}{outside}{fireRow}{found}{page}</>;
-}
+});
 
 /** Water in a tablet's panel: the nearest hydrants themselves, each a tap from being ringed on the map, and the rest behind the arrow. Never unverified water (D8). */
 function PanelWater({ list, notes, tab, open, onToggle, onPick, children }: { list: Ranked[]; notes: string[]; tab: Tablet; open: boolean; onToggle: () => void; onPick: (w: Ranked, n: number) => void; children: ReactNode }) {

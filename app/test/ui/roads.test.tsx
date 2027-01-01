@@ -73,6 +73,13 @@ test('the job road and what is near it, from the pack; far things left out', asy
   expect(opened).toEqual([VICTRAFFIC_URL]);
 });
 
+test('offline closure failure still offers Check again (B30)', async () => {
+  const refresh = jest.fn();
+  await render(<Roads state={{ ...base, closureNote: "Couldn't load road closures. There may be no signal.", refresh }} />);
+  await fireEvent.press(screen.getByText('Check again'));
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
 test('no road within 150 m: says access may be private', async () => {
   const summary = await findRoads(job, table([{ name: 'Back Rd', north: 400 } as Partial<Road>]), new Date());
   await render(<Roads state={{ ...base, summary }} />);

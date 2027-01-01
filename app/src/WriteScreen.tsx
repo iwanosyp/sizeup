@@ -37,7 +37,7 @@ export function WriteScreen({ title, under, start = '', max, lines, label, place
   const [text, setText] = useState(start);
   const ok = empty || !!text.trim();
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={[ui.page, { gap: 12 }]} keyboardShouldPersistTaps="handled" testID="write">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[ui.page, { gap: 12 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="write">
       <View style={{ gap: 2 }}>
         <Text style={ui.h2} accessibilityRole="header">{title}</Text>
         <Text style={ui.small}>{under}</Text>

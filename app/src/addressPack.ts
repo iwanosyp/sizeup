@@ -55,6 +55,7 @@ export class AddressPack {
   /** Roads by the first two letters of each word in their name, so a search looks at few of them. */
   private starts = new Map<string, Set<Entry>>();
   private entries: Entry[] = [];
+  private locEntries: { loc: string; c: Pt; words: string[] }[] = [];
 
   private all: Query;
   constructor(all: Query) { this.all = all; }
@@ -64,7 +65,11 @@ export class AddressPack {
     const locName = new Map<number, string>();
     for (const l of locs) {
       locName.set(l.id, l.name);
-      if (l.lon != null && l.lat != null) this.idx.addLocality(l.name, { lon: l.lon / 1e6, lat: l.lat / 1e6 }, [0, 0, 0, 0]);
+      if (l.lon != null && l.lat != null) {
+        const c = { lon: l.lon / 1e6, lat: l.lat / 1e6 };
+        this.idx.addLocality(l.name, c, [0, 0, 0, 0]);
+        this.locEntries.push({ loc: l.name, c, words: placeWords(l.name) });
+      }
     }
     const roads = await this.all<{ id: number; name: string; type: string; sfx: string; locality: number }>('SELECT id, name, type, sfx, locality FROM road', []);
     for (const r of roads) {
@@ -186,8 +191,8 @@ export class AddressPack {
         return { level: p ? 'road' : 'none', point: p, label: label(r), how: q.n1 === null ? 'No number: middle of the road in the suburb.' : `Number ${num} not found on this road: middle of the road.`, others: [] };
       }));
     }
-    if (q.n1 === null) for (const [loc, { c }] of this.idx.locs) {
-      const cost = fitPlace(q.sides[0], placeWords(loc));
+    if (q.n1 === null) for (const { loc, c, words: lw } of this.locEntries) {
+      const cost = fitPlace(q.sides[0], lw);
       if (cost !== null) rows.push({ key: `place|${loc}`, kind: 'place', street: loc, suburb: '', note: null, cost, far: near ? dist(c, near) : 0,
         match: async () => ({ level: 'locality', point: c, label: loc, how: 'Centre of the suburb.', others: [] }) });
     }

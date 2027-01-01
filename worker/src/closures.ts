@@ -11,7 +11,11 @@ export const SOURCE = "Department of Transport and Planning, Unplanned Disruptio
 export const MAX_PAGES = 10;
 export const PAGE_SIZE = 500;
 
-type Geometry = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] };
+type Geometry =
+	| { type: "Point"; coordinates: number[] }
+	| { type: "MultiPoint" | "LineString"; coordinates: number[][] }
+	| { type: "MultiLineString" | "Polygon"; coordinates: number[][][] }
+	| { type: "MultiPolygon"; coordinates: number[][][][] };
 type Props = {
 	id?: string; eventId?: string; impactId?: string; eventLocationStatus?: string; status?: string;
 	closedRoadName?: string; declaredRoadName?: string; eventType?: string; eventSubType?: string;
@@ -31,9 +35,16 @@ const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 /** A length of road keeps at most this many points: enough to say how near it passes. */
 const MAX_POINTS = 40;
 
+function flatten(c: unknown, out: number[][]): void {
+	if (!Array.isArray(c) || !c.length) return;
+	if (typeof c[0] === "number") { out.push(c as number[]); return; }
+	for (const x of c) flatten(x, out);
+}
+
 function points(g: Geometry | null): [number, number][] {
 	if (!g) return [];
-	const cs = g.type === "Point" ? [g.coordinates] : g.coordinates;
+	const cs: number[][] = [];
+	flatten(g.coordinates, cs);
 	const step = Math.max(1, Math.ceil(cs.length / MAX_POINTS));
 	const out = cs.filter((_, i) => i % step === 0 || i === cs.length - 1).filter((c) => Number.isFinite(c[0]) && Number.isFinite(c[1]));
 	return out.map((c) => [r5(c[0]), r5(c[1])]);

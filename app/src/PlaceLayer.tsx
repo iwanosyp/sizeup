@@ -3,7 +3,7 @@
 // beside it close in. Under the hydrants, incidents and marks. Tapping one names it in a strip
 // (PlaceStrip), with Directions where the map has them.
 import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from '@maplibre/maplibre-react-native';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { type NativeSyntheticEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FROM_ZOOM, GROUP, KIND, type Place, placeSource, RANK } from './places.ts';
 import { places } from './placeRows.ts';
@@ -16,24 +16,56 @@ export const PLACE_IMAGES = {
   'place-camp': require('../assets/place/camp.png'),
 };
 
-/** Every place as map features, made once: the list is carried in the app and never changes. */
-let shapes: { type: 'FeatureCollection'; features: object[] } | null = null;
-export function placeShapes() {
-  return (shapes ??= {
-    type: 'FeatureCollection',
-    features: places().list.map((p, i) => {
-      const g = GROUP[p.kind];
-      return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.point.lon, p.point.lat] }, properties: { i, image: `place-${g}`, z: FROM_ZOOM[g], rank: RANK[g], name: p.name } };
-    }),
-  });
+type PlaceFeature = { type: 'Feature'; geometry: { type: 'Point'; coordinates: [number, number] }; properties: { i: number; image: string; z: number; rank: number; name: string } };
+const CELL = 0.25;
+let grid: Map<string, PlaceFeature[]> | null = null;
+let shapes: { type: 'FeatureCollection'; features: PlaceFeature[] } | null = null;
+
+function buildGrid() {
+  if (grid) return grid;
+  grid = new Map();
+  const list = places().list;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i], g = GROUP[p.kind];
+    const f: PlaceFeature = { type: 'Feature', geometry: { type: 'Point', coordinates: [p.point.lon, p.point.lat] }, properties: { i, image: `place-${g}`, z: FROM_ZOOM[g], rank: RANK[g], name: p.name } };
+    const k = `${Math.floor(p.point.lon / CELL)},${Math.floor(p.point.lat / CELL)}`;
+    const bucket = grid.get(k);
+    if (bucket) bucket.push(f); else grid.set(k, [f]);
+  }
+  return grid;
 }
 
-export const PlaceLayer = memo(function PlaceLayer({ under, onPick }: { under?: string; onPick?: (p: Place) => void }) {
+/** Every place as map features, or only those in the padded viewport box when given (B34). */
+export function placeShapes(box?: number[] | null) {
+  if (!box) {
+    return (shapes ??= {
+      type: 'FeatureCollection',
+      features: [...buildGrid().values()].flat(),
+    });
+  }
+  const [w, s, e, n] = box;
+  const g = buildGrid();
+  const features: PlaceFeature[] = [];
+  const x0 = Math.floor((w - 0.08) / CELL), x1 = Math.floor((e + 0.08) / CELL);
+  const y0 = Math.floor((s - 0.08) / CELL), y1 = Math.floor((n + 0.08) / CELL);
+  // Wide view: skip individual cell culling if it covers most of Victoria.
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) return placeShapes();
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const bucket = g.get(`${x},${y}`);
+    if (bucket) for (let i = 0; i < bucket.length; i++) features.push(bucket[i]);
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export const PlaceLayer = memo(function PlaceLayer({ under, onPick, box }: { under?: string; onPick?: (p: Place) => void; box?: number[] | null }) {
   const { c } = useLook();
+  const cellKey = box ? `${Math.floor((box[0] - 0.08) / CELL)},${Math.floor((box[1] - 0.08) / CELL)},${Math.floor((box[2] + 0.08) / CELL)},${Math.floor((box[3] + 0.08) / CELL)}` : 'all';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const data = useMemo(() => placeShapes(box), [cellKey]);
   return (
     <>
       <Images images={PLACE_IMAGES} />
-      <GeoJSONSource id="places" data={placeShapes() as never} {...(onPick ? { onPress: (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+      <GeoJSONSource id="places" data={data as never} {...(onPick ? { onPress: (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
         e.stopPropagation?.(); // not also a tap away on the map (D33)
         const p = places().list[Number(e.nativeEvent.features[0]?.properties?.i)];
         if (p) onPick(p);
@@ -55,10 +87,10 @@ export function PlaceStrip({ place, onClose, onDirections, go = 'Directions' }: 
     <View style={[s.strip, { backgroundColor: c.page, borderTopColor: c.rule }]} accessibilityLiveRegion="polite" testID="place-strip">
       <View style={s.head}>
         <View style={s.grow}>
-          <Text style={ui.body} selectable>{place.name}</Text>
+          <Text style={ui.name} selectable>{place.name}</Text>
           <Text style={ui.detail} selectable>{KIND[place.kind]}. {placeSource(place)}</Text>
         </View>
-        <Pressable style={ui.btn} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close"><Text style={ui.btnText}>Close</Text></Pressable>
+        <Pressable style={s.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close"><Text style={ui.btnText}>Close</Text></Pressable>
       </View>
       {onDirections && (
         <Pressable style={[ui.btn, ui.main]} onPress={() => onDirections(place)} accessibilityRole="button" accessibilityLabel={go.startsWith('Directions') ? `Directions to ${place.name}` : `${go} ${place.name}`} testID="place-directions">
@@ -73,4 +105,5 @@ const s = StyleSheet.create({
   strip: { alignSelf: 'stretch', borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   head: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   grow: { flex: 1, gap: 2 },
+  close: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
 });

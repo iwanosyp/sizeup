@@ -32,7 +32,7 @@ function all(): District[] {
 export function districtAt(p: Point): { name: string; also: string[] } | null {
   const ds = all();
   const home = ds.find((d) => inside(p, d));
-  const near = ds.filter((d) => d !== home && edgeMetres(p, d) <= EDGE_M).map((d) => d.name);
+  const near = ds.filter((d) => d !== home && edgeMetres(p, d, EDGE_M) <= EDGE_M).map((d) => d.name);
   if (!home) return near.length ? { name: near[0], also: near.slice(1) } : null;
   return { name: home.name, also: near };
 }

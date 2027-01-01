@@ -4,10 +4,12 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { districts } from './basemap.ts';
 import { builtAt, bytes, label, labels, type Manifest, mb, neighbours, OLD_MS } from './packs.ts';
 import { askLine, askWords, DataAsk, type Unsure } from './DataAsk.tsx';
+import { Ask } from './Ask.tsx';
 import { DistrictKey, DistrictMap } from './DistrictMap.tsx';
 import { nameOf, startDownloads, stopDownloads, useDownloads } from './downloads.ts';
 import { fetchManifest, fetchRouting, hostOf, type Installed, installed, loadState, network, NO_ANSWER, remove, type RoutingManifest, saveState, vicRouting } from './packStore.ts';
 import { themed } from './theme.ts';
+import { thing } from './tablet.ts';
 import { Back, PageTop, Tick, useLook, Warning } from './ui.tsx';
 
 type Props = { suggest: string | null; now: number; onBack: () => void; /** In setup (F4, F22): the step it is, and the way back to the one before. onBack then carries on. */ step?: { name: string; onBack: () => void } };
@@ -30,6 +32,7 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
   const [note, setMessage] = useState<string | null>(null);
   const message = note ?? (!busy ? dl.said : null);
   const [confirmData, setConfirmData] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [net, setNet] = useState<Unsure>('other');
   /** On Wi-Fi, or else it asks first: `what` is the district, '*' for the chosen ones, 'vic' for the directions. */
   const mayStart = async (what: string) => { const n = await network(); if (n === 'wifi') return true; setNet(n); setConfirmData(what); return false; };
@@ -103,6 +106,15 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
   /** In setup: start them, and carry on to the address screen while they come down (F35). */
   const startAndGo = async (mobileOk = false) => { if (await getMany(mobileOk)) onBack(); };
 
+  /** Update every outdated district on this device (and directions for all of Victoria if installed and outdated) in one background queue (B19). */
+  async function updateAll(mobileOk = false) {
+    const todo = [...outdated, ...(routeUpdate ? [routeUpdate] : [])];
+    if (!todo.length) return;
+    if (!mobileOk && !(await mayStart('updates'))) return;
+    setConfirmData(null); setMessage(null);
+    void startDownloads(host, todo);
+  }
+
   const have = (d: string) => packs?.find((p) => p.district === d) ?? null;
   const row = (district: string, why?: string) => {
     const p = have(district);
@@ -114,10 +126,10 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
     return (
       <View key={district} style={ui.section}>
         <View style={ui.head}>
-          <Text style={ui.h2}>{label(district)}</Text>
+          <Text style={ui.h2} accessibilityRole="header">{label(district)}</Text>
           {why && <Text style={ui.small} selectable>{why}</Text>}
         </View>
-        {p && <Text style={ui.body} selectable>On the phone: map, addresses, water and roads from {p.built}.</Text>}
+        {p && <Text style={ui.body} selectable>On this {thing()}: map, addresses, water and roads from {p.built}.</Text>}
         {old && <Warning>Over a month old: update it when you can.</Warning>}
         {busy === district && !queue ? (
           <View style={s.gap}>
@@ -125,23 +137,23 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
             <Text style={ui.small} selectable>{progress ? `${mb(progress.done)} of ${mb(progress.total)}` : 'Starting...'}</Text>
             <Pressable style={ui.btn} onPress={stopDownloads} accessibilityRole="button"><Text style={ui.btnText}>Stop</Text></Pressable>
           </View>
-        ) : o && !m && !o.problem ? <ActivityIndicator color={c.ink} style={{ alignSelf: 'flex-start' }} />
-          : o?.problem ? <Text style={ui.body} selectable>{o.problem}</Text>
+        ) : (!o || (!m && !o.problem)) ? <ActivityIndicator color={c.ink} style={{ alignSelf: 'flex-start' }} />
+          : o.problem ? <Text style={ui.body} selectable>{o.problem}</Text>
           : null}
         {busy !== district && (
           <View style={ui.buttons}>
             {m && (!p || update) ? (
               <Pressable style={[ui.btn, confirmData !== district && ui.main]} onPress={() => get(district)} disabled={!!busy} accessibilityRole="button">
-                <Text style={[ui.btnText, confirmData !== district && ui.mainText]}>{p ? `Update (${mb(size)})` : `Download (${mb(size)})`}</Text>
+                <Text style={[ui.btnText, confirmData !== district && ui.mainText]}>{p ? `Update, ${mb(size)}` : `Download, ${mb(size)}`}</Text>
               </Pressable>
-            ) : (!o || o.problem || m) ? (
+            ) : o?.problem ? (
               <Pressable style={ui.btn} onPress={() => look(district)} disabled={!!busy} accessibilityRole="button">
-                <Text style={ui.btnText}>{p ? 'Check for an update' : 'See the download size'}</Text>
+                <Text style={ui.btnText}>Try again</Text>
               </Pressable>
             ) : null}
             {m && p && !update && <Text style={ui.small} selectable>Up to date.</Text>}
             {p && (
-              <Pressable style={ui.btn} onPress={async () => { await remove(district); setMessage(`${label(district)} removed.`); reload(); }} disabled={!!busy} accessibilityRole="button">
+              <Pressable style={ui.btn} onPress={() => setConfirmRemove(district)} disabled={!!busy} accessibilityRole="button">
                 <Text style={ui.btnText}>Remove</Text>
               </Pressable>
             )}
@@ -152,10 +164,11 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
     );
   };
 
-  // The size of what is chosen is asked for as soon as it is chosen, so the button can say it (F33).
-  const pickKey = [...(chosen ?? [])].sort().join(',');
-  useEffect(() => { for (const d of chosen ?? []) if (!offers[d]) look(d); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pickKey, look]);
+  // Ask for the newest manifest for every chosen AND installed district straight away, so each button
+  // already has its size and Update all is ready without an extra tap (F33, B19).
   const mine = (packs ?? []).map((p) => p.district).sort();
+  const checkKey = [...new Set([...(chosen ?? []), ...mine])].sort().join(',');
+  useEffect(() => { for (const d of checkKey ? checkKey.split(',') : []) if (!offers[d]) look(d); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [checkKey, look]);
   const pick = chosen ?? new Set<string>();
   const toggle = (d: string) => { const n = new Set(pick); if (n.has(d)) n.delete(d); else n.add(d); setChosen(n); setConfirmData(null); };
   const choose = (ids: string[]) => { setChosen(new Set(ids)); setConfirmData(null); };
@@ -165,6 +178,10 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
   // The directions across districts come with them (D78), so they count in the size.
   const size = want.reduce((n, m) => n + bytes(have(m.district), m), 0) + (want.length ? routeTodo()?.files['routing.tar'].size ?? 0 : 0);
   const waiting = known.some((o) => !o.manifest && !o.problem);
+  const outdated = mine.map((d) => offers[d]?.manifest).filter((m): m is Manifest => !!m && have(m.district)?.version !== m.version);
+  const routeUpdate = route.have ? routeTodo() : null;
+  const updateCount = outdated.length + (routeUpdate ? 1 : 0);
+  const updateSize = outdated.reduce((n, m) => n + bytes(have(m.district), m), 0) + (routeUpdate ? routeUpdate.files['routing.tar'].size : 0);
 
   const list = districts.map((d) => (
     <Pressable key={d.id} style={[ui.btn, s.choice, pick.has(d.id) && ui.on]} onPress={() => toggle(d.id)} disabled={!!busy}
@@ -243,9 +260,10 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
   }
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
       <PageTop title="Offline maps" onBack={onBack} />
-      <Text style={ui.body} selectable>The map, addresses, water and roads for each CFA district. They stay on this phone, so Sizeup works with no signal. Each district is about 27 to 151 MB. All 21 are about 1.8 GB. The first one also brings directions for all of Victoria, about 210 MB. Tap the districts you want.</Text>
+      <Text style={ui.body} selectable>The map, addresses, water and roads for each CFA district. They stay on this {thing()}, so Sizeup works with no signal. Each district is about 27 to 151 MB. All 21 are about 1.8 GB. The first one also brings directions for all of Victoria, about 210 MB. Tap the districts you want.</Text>
       {packs === null && <ActivityIndicator color={c.ink} />}
       {inTab() && <Warning>In a browser tab, the maps can be cleared after about a week unused. To keep them, add Sizeup to your Home Screen and open it from there. In Safari, tap Share, then Add to Home Screen.</Warning>}
       {message && <Text style={ui.name} accessibilityLiveRegion="polite" selectable>{message}</Text>}
@@ -253,7 +271,7 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
       <View style={ui.section}>
         <DistrictMap districts={districts} have={new Set(mine)} chosen={pick} busy={busy} onTap={busy ? () => {} : toggle} />
         <DistrictKey busy={!!busy} />
-        <Text style={ui.small} selectable>{mine.length} of {districts.length} on this phone.{suggest ? ` Your area is ${label(suggest)}.` : ''} Tap a district to choose it.</Text>
+        <Text style={ui.small} selectable>{mine.length} of {districts.length} on this {thing()}.{suggest ? ` Your area is ${label(suggest)}.` : ''} Tap a district to choose it.</Text>
         <View style={ui.buttons}>
           {suggest && <Pressable style={ui.btn} disabled={!!busy} onPress={() => choose([suggest, ...neighbours(districts, suggest)])} accessibilityRole="button"><Text style={ui.btnText}>Around my area</Text></Pressable>}
           <Pressable style={ui.btn} disabled={!!busy} onPress={() => choose(districts.map((d) => d.id))} accessibilityRole="button"><Text style={ui.btnText}>All 21</Text></Pressable>
@@ -291,21 +309,38 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
 
       {busy && <Text style={ui.body} selectable>Districts download one after another while you use Sizeup. The menu shows how far along they are. Keep Sizeup open until they finish.</Text>}
       {/* In district order, so nothing moves when a download finishes (V6, F23). */}
-      {mine.length > 0 && <Text style={ui.h2}>On this phone</Text>}
+      {mine.length > 0 && (
+        <View style={ui.head}>
+          <Text style={ui.h2} accessibilityRole="header">On this {thing()}</Text>
+          {!busy && (
+            <Pressable style={ui.link} onPress={() => { mine.forEach((d) => { void look(d); }); void reload(); }} accessibilityRole="button">
+              <Text style={ui.linkText}>Check again</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {updateCount > 0 && !busy && (
+        <View style={s.gap} testID="update-all">
+          <Pressable style={[ui.btn, confirmData !== 'updates' && ui.main, { alignSelf: 'flex-start' }]} onPress={() => updateAll()} accessibilityRole="button">
+            <Text style={[ui.btnText, confirmData !== 'updates' && ui.mainText]}>Update all, {mb(updateSize)}</Text>
+          </Pressable>
+          {confirmData === 'updates' && <DataAsk net={net} size={mb(updateSize)} onYes={() => updateAll(true)} onNo={() => setConfirmData(null)} />}
+        </View>
+      )}
       {mine.map((d) => row(d, d === suggest ? 'Your area' : undefined))}
 
       {/* The first district brings these (D111). On their own only when they are missing, or there are newer ones. */}
       {!route.have && typeof route.offer === 'string' && !busy && (
         <View style={ui.section} testID="vic-routing-problem">
-          <Text style={ui.body} selectable>Directions from one district to another aren't on this phone yet.</Text>
+          <Text style={ui.body} selectable>Directions for all of Victoria aren't on this {thing()} yet.</Text>
           <Text style={ui.small} selectable>{route.offer}</Text>
         </View>
       )}
       {routeTodo() && !busy && (
         <View style={ui.section} testID="vic-routing">
-          <Text style={ui.body} selectable>{route.have ? 'Newer directions for all of Victoria are ready.' : mine.length ? "Directions from one district to another aren't on this phone yet." : 'Directions from one district to another come with the first district you download. You can also get them on their own.'}</Text>
+          <Text style={ui.body} selectable>{route.have ? 'Newer directions for all of Victoria are ready.' : mine.length ? `Directions for all of Victoria aren't on this ${thing()} yet.` : 'Directions for all of Victoria come with the first district you download. You can also download them on their own.'}</Text>
           <Pressable style={[ui.btn, { alignSelf: 'flex-start' }]} onPress={async () => { if (await mayStart('vic')) void startDownloads(host, [routeTodo()!]); }} accessibilityRole="button" testID="vic-routing-get">
-            <Text style={ui.btnText}>{route.have ? 'Update' : 'Get'} directions, {mb(routeTodo()!.files['routing.tar'].size)}</Text>
+            <Text style={ui.btnText}>{route.have ? 'Update' : 'Download'} directions, {mb(routeTodo()!.files['routing.tar'].size)}</Text>
           </Pressable>
           {confirmData === 'vic' && <DataAsk net={net} size={mb(routeTodo()!.files['routing.tar'].size)} onNo={() => setConfirmData(null)}
             onYes={() => { setConfirmData(null); void startDownloads(host, [routeTodo()!]); }} />}
@@ -314,6 +349,14 @@ export function OfflineMaps({ suggest, now, onBack, step }: Props) {
 
       <Text style={ui.small} selectable>Maps: Protomaps, © OpenStreetMap contributors. Addresses and districts: Vicmap, © State of Victoria (CC BY 4.0).</Text>
     </ScrollView>
+    {confirmRemove && (
+      <Ask title={`Remove ${label(confirmRemove)}?`}
+        body={`Its offline map, addresses, water and road data will be removed from this ${thing()}.`}
+        no="Keep it" yes="Remove map"
+        onNo={() => setConfirmRemove(null)}
+        onYes={async () => { const d = confirmRemove; setConfirmRemove(null); await remove(d); setMessage(`${label(d)} removed.`); reload(); }} />
+    )}
+    </View>
   );
 }
 

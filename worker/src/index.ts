@@ -16,6 +16,7 @@
 import { contentOf, FEED, MAX_PAGES, PAGE_SIZE, type Page, snapshot, SOURCE } from "./closures.ts";
 import { logFires } from "./fireLog.ts";
 import { closedNow, type Planned, PLANNED_FEED, PLANNED_MAX_PAGES, type PlannedPage, plannedOf } from "./planned.ts";
+import { sendPushAlerts } from "./push.ts";
 
 export interface Env {
 	LIVE: R2Bucket;
@@ -26,6 +27,9 @@ export interface Env {
 	HEARTBEAT_URL?: string;
 	/** Better Stack heartbeat for the CFA relay, a secret: `wrangler secret put RELAY_HEARTBEAT_URL`. Missing in tests. */
 	RELAY_HEARTBEAT_URL?: string;
+	/** Optional FCM credentials for response-area incident push alerts (B40). */
+	FCM_PROJECT_ID?: string;
+	FCM_ACCESS_TOKEN?: string;
 }
 
 /** Tell the heartbeat this run worked. A failed call doesn't fail the run. */
@@ -121,6 +125,7 @@ export async function relayIncidents(env: Env, now = Date.now(), fetchFn: typeof
 	await env.LIVE.put("incidents.json", JSON.stringify({ ...json, sizeupFetched: now }), {
 		httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=60" },
 	});
+	await sendPushAlerts(env, json.results, now, fetchFn).catch((e) => console.log(String(e)));
 	return { incidents: json.results.length };
 }
 

@@ -7,7 +7,7 @@ import { nearLine } from './warnings.ts';
 import { useWarnings } from './warningsStore.ts';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { isWide, useTablet } from './tablet.ts';
+import { isWide, thing, useTablet } from './tablet.ts';
 import { suggest } from './addresses.ts';
 import type { Match } from './address.ts';
 import type { Row } from './addressPack.ts';
@@ -178,7 +178,7 @@ export function AddressScreen(p: Props) {
             {p.noMaps && !isDirect && !gr && (
               <View testID="no-maps"><Warning detail={dl.district ? undefined : (
                 <Pressable style={[ui.btn, { marginTop: 8 }]} onPress={p.onMaps} accessibilityRole="button" accessibilityLabel="Download offline maps"><Text style={ui.btnText}>Download offline maps</Text></Pressable>
-              )}>{dl.district ? 'Addresses can be found once the first district is downloaded.' : 'No offline maps on this phone yet, so addresses can\'t be found.'}</Warning></View>
+              )}>{dl.district ? 'Addresses can be found once the first district is downloaded.' : `No offline maps on this ${thing()} yet, so addresses can't be found.`}</Warning></View>
             )}
             {isDirect && (
               <Pressable style={s.row} onPress={() => p.onText(text)} accessibilityRole="button">
@@ -226,7 +226,7 @@ export function AddressScreen(p: Props) {
             {rows.length > SHOWN && <Text style={[ui.detail, s.more]}>More places fit. Type more, or add the suburb.</Text>}
             {found?.problem && <Warning>{found.problem}</Warning>}
             {coarse && <Warning>These coordinates could be {coarse} out. Use at least 3 decimal places, or pick the place on the map.</Warning>}
-            {none && !p.noMaps && <Text style={[ui.name, s.more]}>Not in the maps on this phone.</Text>}
+            {none && !p.noMaps && <Text style={[ui.name, s.more]}>Not in the maps on this {thing()}.</Text>}
             {none && (
               <Pressable style={s.row} onPress={() => p.onGoogle(text)} accessibilityRole="button">
                 <Text style={s.street}>Try Google Maps</Text>
@@ -286,8 +286,8 @@ export function AddressScreen(p: Props) {
             )}
             </View>
             {([
-              ['Offline maps', downloadLine(dl) ?? p.packs ?? 'None on this phone yet', p.onMaps, 'down'],
-              ...(p.past ? [['Past deployments', p.past.count ? `${p.past.count} kept on this phone` : 'None yet', p.past.go, 'past'] as const] : []),
+              ['Offline maps', downloadLine(dl) ?? p.packs ?? `None on this ${thing()} yet`, p.onMaps, 'down'],
+              ...(p.past ? [['Past deployments', p.past.count ? `${p.past.count} kept on this ${thing()}` : 'None yet', p.past.go, 'past'] as const] : []),
               ['Settings', 'Your area, station, truck, wind arrows, look', p.onSettings, 'gear'],
               ...(p.onSources ? [['Sources and about', 'How it works, sources, privacy', p.onSources, 'info'] as const] : []),
             ] as const).map(([name, under, go, icon]) => (

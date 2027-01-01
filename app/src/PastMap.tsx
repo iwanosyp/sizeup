@@ -15,7 +15,7 @@ import { crowd } from './marks.ts';
 import { MarkGlyph, MarkTag } from './MarkTag.tsx';
 import { label } from './packs.ts';
 import type { Line } from './pastDeployment.ts';
-import { font, themed } from './theme.ts';
+import { font, palettes, themed } from './theme.ts';
 import { dated } from './time.ts';
 import { SatelliteLayer } from './Satellite.tsx';
 import { TopoLayer } from './TopoLayer.tsx';
@@ -99,7 +99,7 @@ export function PastMap({ d, lines: every, picked: any, now, onPick, onAway }: P
             {ghost && (
               <Marker id="past-was" lngLat={[ghost.point.lon, ghost.point.lat]}>
                 <View style={s.ghost} testID="past-was" accessible accessibilityLabel={`${ghost.words}, ${dated(ghost.at, now)}. Not on the final map`}>
-                  {ghost.kind === 'water' ? <CrossedWater note={ghost.water!} time={null} /> : <MarkGlyph kind={ghost.kind} color="#EFEFEF" />}
+                  {ghost.kind === 'water' ? <CrossedWater note={ghost.water!} time={null} /> : <MarkGlyph kind={ghost.kind} color={palettes.night.ink} />}
                 </View>
               </Marker>
             )}
@@ -115,6 +115,6 @@ const sheet = themed((c) => StyleSheet.create({
   wrap: { flex: 1, overflow: 'hidden', backgroundColor: c.page },
   msg: { color: c.ink, fontFamily: font.regular, fontSize: 17, padding: 16 },
   back: { opacity: 0.45 },
-  ghost: { minWidth: 44, minHeight: 44, borderRadius: 22, borderWidth: 3, borderStyle: 'dashed', borderColor: '#EFEFEF', backgroundColor: '#070707', alignItems: 'center', justifyContent: 'center' },
+  ghost: { minWidth: 44, minHeight: 44, borderRadius: 22, borderWidth: 3, borderStyle: 'dashed', borderColor: palettes.night.ink, backgroundColor: palettes.night.page, alignItems: 'center', justifyContent: 'center' },
   foot: { position: 'absolute', left: 12, right: 12, bottom: 8, backgroundColor: c.page, borderRadius: 4 },
 }));

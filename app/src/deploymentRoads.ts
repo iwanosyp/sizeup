@@ -45,7 +45,8 @@ type Ask = {
 
 export function useDeploymentRoads({ from, view, size, hazards, limits, truck, now }: Ask): { marks: RoadMark[]; notes: string[]; zoomIn: boolean } {
   const looking = useHeld(view, 4000)!, near = useHeld(from, 2000) ?? looking, at = useHeld(from, 100) ?? looking;
-  const roads = useRoads(near), there = useLimits(looking);
+  const same = looking === near;
+  const roads = useRoads(near, true), there = useLimits(same ? null : looking);
   const { refresh } = roads;
   useEffect(() => { const t = setInterval(refresh, CLOSURES_MS); return () => clearInterval(t); }, [refresh]);
 
@@ -59,7 +60,8 @@ export function useDeploymentRoads({ from, view, size, hazards, limits, truck, n
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [at, limits, roads.limits, roads.source, there.limits, there.source, truck, day]);
   const marks = useMemo(() => [...mapped, ...reported], [mapped, reported]);
+  const missing = (same && !roads.limits && !!roads.problem) || there.missing;
   // No marks because there is nothing to go by is not the same as nothing there: the map says which.
-  const notes = [hazards && old && (roads.fetched || roads.closureNote) ? 'Road closures not loaded' : null, limits && there.missing ? noLimits(view, boundsOf(view, size)) : null].filter((t) => t !== null);
-  return { marks, notes, zoomIn: limits && !there.missing && pastLimits(looking, view, size) };
+  const notes = [hazards && old && (roads.fetched || roads.closureNote) ? 'Road closures not loaded' : null, limits && missing ? noLimits(view, boundsOf(view, size)) : null].filter((t) => t !== null);
+  return { marks, notes, zoomIn: limits && !missing && pastLimits(looking, view, size) };
 }

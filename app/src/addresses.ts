@@ -6,16 +6,25 @@ import type { Match } from './address.ts';
 import { AddressPack } from './addressPack.ts';
 import type { Row } from './addressPack.ts';
 import { allLocalities, type Opened, searchPacks } from './addressSearch.ts';
-import { fileOf, installed, onPacksChanged } from './packStore.ts';
+import { fileOf, installed, onBeforePacksChange, onPacksChanged } from './packStore.ts';
 import { label } from './packs.ts';
 import { suggestAll } from './placeRows.ts';
 import { NoMaps } from './trouble.ts';
 
 export type { Opened };
 
+const handles = new Set<SQLite.SQLiteDatabase>();
+async function closeDbs() {
+  opening = null;
+  const list = [...handles];
+  handles.clear();
+  await Promise.all(list.map((db) => db.closeAsync?.().catch(() => {})));
+}
+
 async function openAt(file: File): Promise<AddressPack> {
   const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
   const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
+  handles.add(db);
   return new AddressPack((sql, params) => db.getAllAsync(sql, params)).init();
 }
 
@@ -25,7 +34,8 @@ async function open(): Promise<Opened[]> {
 }
 
 let opening: Promise<Opened[]> | null = null;
-onPacksChanged(() => { opening = null; });
+onBeforePacksChange?.(closeDbs);
+onPacksChanged(() => { void closeDbs(); });
 
 /** The address packs, opened once (again after a pack changes). */
 export function addressPacks(): Promise<Opened[]> {

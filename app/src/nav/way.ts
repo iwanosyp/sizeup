@@ -41,13 +41,43 @@ function toPiece(p: Point, a: Point, b: Point) {
   return { d: Math.hypot(ax + t * dx, ay + t * dy), dir: Math.atan2(dy, dx), t };
 }
 
+type Chunk = { s: number; n: number; w: number; e: number; from: number; to: number };
+const CHUNK = 32;
+const chunkCache = new WeakMap<Route, { s: number; n: number; w: number; e: number; chunks: Chunk[] }>();
+function routeChunks(route: Route) {
+  let c = chunkCache.get(route);
+  if (c) return c;
+  const chunks: Chunk[] = [];
+  let rs = Infinity, rn = -Infinity, rw = Infinity, re = -Infinity;
+  for (let i = 1; i < route.points.length; i += CHUNK) {
+    const to = Math.min(route.points.length, i + CHUNK);
+    let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity;
+    for (let j = i - 1; j < to; j++) {
+      const p = route.points[j];
+      if (p.lat < s) s = p.lat; if (p.lat > n) n = p.lat;
+      if (p.lon < w) w = p.lon; if (p.lon > e) e = p.lon;
+    }
+    chunks.push({ s, n, w, e, from: i, to });
+    if (s < rs) rs = s; if (n > rn) rn = n; if (w < rw) rw = w; if (e > re) re = e;
+  }
+  c = { s: rs, n: rn, w: rw, e: re, chunks };
+  chunkCache.set(route, c);
+  return c;
+}
+
 /** Where on the route p is, or null. dir: the way the route must run there. */
 function place(route: Route, p: Point, within: number, dir: number | null, degrees: number): number | null {
+  const rc = routeChunks(route);
+  const padLat = within / 110540, padLon = within / (111320 * Math.cos((p.lat * Math.PI) / 180));
+  if (p.lat < rc.s - padLat || p.lat > rc.n + padLat || p.lon < rc.w - padLon || p.lon > rc.e + padLon) return null;
   let best = within, at: number | null = null;
   const same = Math.cos((degrees * Math.PI) / 180);
-  for (let i = 1; i < route.points.length; i++) {
-    const { d, t, dir: way } = toPiece(p, route.points[i - 1], route.points[i]);
-    if (d <= best && (dir === null || Math.abs(Math.cos(way - dir)) >= same)) { best = d; at = route.along[i - 1] + t * (route.along[i] - route.along[i - 1]); }
+  for (const ch of rc.chunks) {
+    if (p.lat < ch.s - padLat || p.lat > ch.n + padLat || p.lon < ch.w - padLon || p.lon > ch.e + padLon) continue;
+    for (let i = ch.from; i < ch.to; i++) {
+      const { d, t, dir: way } = toPiece(p, route.points[i - 1], route.points[i]);
+      if (d <= best && (dir === null || Math.abs(Math.cos(way - dir)) >= same)) { best = d; at = route.along[i - 1] + t * (route.along[i] - route.along[i - 1]); }
+    }
   }
   return at;
 }
@@ -90,8 +120,8 @@ export function keepOff(line: Line, most = 40): Point[] {
 }
 
 function closuresOn(route: Route, items: Closure[], now: number): Block[] {
-  const lats = route.points.map((p) => p.lat), lons = route.points.map((p) => p.lon), m = 0.001;
-  const [s, n, w, e] = [Math.min(...lats) - m, Math.max(...lats) + m, Math.min(...lons) - m, Math.max(...lons) + m];
+  const rc = routeChunks(route), m = 0.001;
+  const [s, n, w, e] = [rc.s - m, rc.n + m, rc.w - m, rc.e + m];
   const out: Block[] = [];
   for (const c of items) {
     if (!current(c, now) || !c.at.length) continue;
@@ -118,10 +148,16 @@ export function blocksOn(route: Route, roads: Road[], spots: Spot[], snap: Closu
     if (load) out.push({ id: `${id}l`, at, text: `Load limit ${load} t`, say: `Load limit ${load} tonnes`, road, off: [p], ...(heavy && { keep: heavy }), ...from });
   };
 
+  const rc = routeChunks(route), pad = 0.0002;
   const lines = roads.map((r) => ({ r, line: lineOf(decodeLine(r.line)) }));
   for (const { r, line } of lines) {
     const closed = seasonallyClosed(r.close_md, r.open_md, now) === true, ford = r.feature === 'ford';
     if (!closed && !ford && !r.load && !(r.height && (r.height < LOW_M || tooMuch(truck, null, r.height)))) continue;
+    let inBox = false;
+    for (const pt of line.points) {
+      if (pt.lat >= rc.s - pad && pt.lat <= rc.n + pad && pt.lon >= rc.w - pad && pt.lon <= rc.e + pad) { inBox = true; break; }
+    }
+    if (!inBox) continue;
     const at = goesAlong(route, line, ROAD_M, 25, 20);
     if (at === null) continue;
     const mid = walk(line, line.along[line.along.length - 1] || 1)[0]?.p ?? line.points[0];
@@ -143,8 +179,8 @@ export function blocksOn(route: Route, roads: Road[], spots: Spot[], snap: Closu
       continue;
     }
     // A limit belongs to one road. Going over that road on another one does not count.
-    const own = lines.filter((x) => s.name && x.r.name === s.name && walk(x.line, 5).some((w) => metresBetween(w.p, p) < 12));
-    if (own.length && !own.some((x) => walk(x.line, 5).some((w) => metresBetween(w.p, p) < 12 && place(route, w.p, ROAD_M, w.dir, 25) !== null))) continue;
+    const own = s.name ? lines.filter((x) => x.r.name === s.name).map((x) => walk(x.line, 5).filter((w) => metresBetween(w.p, p) < 12)).filter((ws) => ws.length > 0) : [];
+    if (own.length && !own.some((ws) => ws.some((w) => place(route, w.p, ROAD_M, w.dir, 25) !== null))) continue;
     limit(`p${s.id}`, at, s.height, s.load, s.name, p, of(s));
   }
   // The same thing is often drawn as several points close together: say it once, but keep off all of them.

@@ -17,8 +17,8 @@ export function DataAsk({ net, size, onYes, onNo }: { net: Unsure; size: string;
     <View style={{ gap: 12 }}>
       <Warning>{askLine(net, size)}</Warning>
       <View style={ui.buttons}>
-        <Pressable style={[ui.btn, ui.main]} onPress={onYes} accessibilityRole="button"><Text style={[ui.btnText, ui.mainText]}>{yes}</Text></Pressable>
         <Pressable style={ui.btn} onPress={onNo} accessibilityRole="button"><Text style={ui.btnText}>{no}</Text></Pressable>
+        <Pressable style={[ui.btn, ui.main]} onPress={onYes} accessibilityRole="button"><Text style={[ui.btnText, ui.mainText]}>{yes}</Text></Pressable>
       </View>
     </View>
   );

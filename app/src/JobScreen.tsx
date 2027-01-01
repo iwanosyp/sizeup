@@ -18,6 +18,7 @@ import { aboutWater, accessNote, NO_ROAD, type Picked, strip, waterNote } from '
 import { useWaterFrom } from './waterFrom.ts';
 import { type StackItem, WARNINGS_OFF, warningsItem } from './MapStack.tsx';
 import { Feedback } from './Feedback.tsx';
+import type { JobSummary } from './feedback.ts';
 import { JobPage, JobRows, Top } from './JobPage.tsx';
 import { WarningsList } from './WarningsList.tsx';
 import { useWarnings } from './warningsStore.ts';
@@ -50,10 +51,13 @@ import { dist } from './water.ts';
 import { useHotspots } from './hotspotsStore.ts';
 import { hotspotsOn } from './hotspots.ts';
 import { font, themed } from './theme.ts';
-import { PANEL_UP, useTablet } from './tablet.ts';
+import { PANEL_UP, thing, useTablet } from './tablet.ts';
 import { useLook, Warning } from './ui.tsx';
 import { useWater } from './waterStore.ts';
 import { useForecast } from './weatherStore.ts';
+import { useDirectionsNotice } from './useNotify.ts';
+import { buildActiveJobWidget, buildConditionsWidget, buildNearbyWidget, buildNearestWaterWidget } from './widgets.ts';
+import { setWidgetActiveJob, setWidgetConditions, setWidgetNearby, setWidgetNearestWater } from './widgetStore.ts';
 import { type FolderItem, WindDot } from './WindDot.tsx';
 import { BlockIcon } from './BlockIcon.tsx';
 import { about as aboutBlock, areaSig, blockSig, KIND_WORDS, kindOf, placeOf, warningSig, without } from './messages.ts';
@@ -113,6 +117,8 @@ type Props = {
   /** Where the way is shown from when the phone gives no position (D54): a start chosen for this job, which can be the station. */
   from?: Start | null;
   onStart?: () => void;
+  /** Coarse job summary kept only in memory for optional B21 feedback when the job finishes. */
+  onSummary?: (s: JobSummary) => void;
 };
 
 
@@ -140,7 +146,7 @@ export function heading(job: Job): { top: string; under: string | null } {
 /** How long the job map waits for directions that are on their way, before it is built anyway: for a first position, and in all. */
 const FIX_WAIT_MS = 300, ROUTE_WAIT_MS = 1000;
 
-export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFinishAsk = onFinish, page: asked = 'drive', onPage = () => {}, menu = null, onMenu = () => {}, settings, view = 'ahead', onView = () => {}, driving, starting = false, onDriving, onShowing, marker, sound, onSound, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, hazards = true, onHazards = () => {}, limits = true, onLimits = () => {}, warned = true, onWarned = () => {}, truck = null, from = null, onStart = () => {} }: Props) {
+export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFinishAsk = onFinish, page: asked = 'drive', onPage = () => {}, menu = null, onMenu = () => {}, settings, view = 'ahead', onView = () => {}, driving, starting = false, onDriving, onShowing, marker, sound, onSound, arrows = true, onArrows = () => {}, topo = false, onTopo = () => {}, hazards = true, onHazards = () => {}, limits = true, onLimits = () => {}, warned = true, onWarned = () => {}, truck = null, from = null, onStart = () => {}, onSummary }: Props) {
   const { mode, c, ui } = useLook();
   const s = sheet(mode);
   // On a tablet (N27) the map and the job are both on the screen: sideways the panel is beside the map, upright it is under it.
@@ -160,6 +166,7 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
   const [picked, setPicked] = useState<Picked | null>(null);
   // The closure, hazard, limit or ford tapped, on either map (N22). One of these and a hydrant is open at a time.
   const [marked, setMarked] = useState<string | null>(null);
+  const [mapStrip, setMapStrip] = useState(false);
   const pickWater = useCallback((p: Picked | null) => { setPicked(p); if (p) { setMarked(null); if (side) onMenu(null); } }, [side, onMenu]);
   const pickMark = useCallback((id: string | null) => { setMarked(id); if (id) { setPicked(null); if (side) onMenu(null); } }, [side, onMenu]);
   const [guide, setGuide] = useState(driving); // directions have been started, on whichever screen
@@ -178,6 +185,19 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
   const lostNow = !drive.route && !other && (drive.trouble === 'gps' || drive.trouble === 'location' || tooRough);
   const planned = usePlan(lostNow ? from : null, point), plan = planned.plan, planRoute = plan?.route ?? null;
   const route = drive.route ?? planRoute;
+  useEffect(() => {
+    if (!onSummary) return;
+    const lbl = job.match && job.match.level !== 'none' ? nice(job.match.label) : '';
+    const area = lbl ? (lbl.includes(', ') ? lbl.slice(lbl.lastIndexOf(', ') + 2) : lbl) : undefined;
+    const fromArea = from?.name ? nice(from.name) : undefined;
+    onSummary({
+      way: job.source,
+      ...(area && { area }),
+      ...(fromArea && { fromArea }),
+      ...(route && { routeMetres: route.length, routeSeconds: route.time }),
+      ...(water.result && { hydrants: water.result.hydrants.length }),
+    });
+  }, [onSummary, job.source, job.match, from?.name, route, water.result]);
   const [wide, setWide] = useState(0); // Show the route, tapped
   const { blocks: onRoads, gap } = useOnWay(route, roads.snapshot, now, truck), noLimits = isGap(gap) ? gap : null;
   // Fires near the route are flagged with everything else, never kept off by themselves (D19).
@@ -322,7 +342,8 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
   const wayFrom = drive.you?.point ?? from?.point ?? null;
   const wayKey = wayFrom && point ? `${wayFrom.lat.toFixed(2)},${wayFrom.lon.toFixed(2)}>${point.lat.toFixed(3)},${point.lon.toFixed(3)}` : '';
   const getAlso = useMemo(() => (wayFrom && point ? districtsOnWay(wayFrom, point, route?.points ?? []) : []), [wayKey, route]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onShowing?.(showing); return () => onShowing?.(false); }); // the Back handler reads it when pressed
+  const onShowingRef = useRef(onShowing); onShowingRef.current = onShowing;
+  useEffect(() => { onShowingRef.current?.(showing); return () => onShowingRef.current?.(false); }, [showing]); // the Back handler reads it when pressed
   const jobPage = page === 'job' && !!point;
   const slide = useSlide(jobPage ? 'job' : 'drive');
   const covered = jobPage || (!!menu && !side); // sideways the menu is over the panel only
@@ -410,11 +431,18 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
   // Beside its Allow button.
   const needs = point && trouble === 'location' ? `Sizeup needs your ${drive.access === 'settings' ? "exact location for directions. Allow it in the phone's settings." : 'location for directions'}` : null;
   const goNow = () => { onPage('drive'); go(null); if (planRoute) setWide((n) => n + 1); };
-  const goText = check && !guide ? 'Go' : planRoute ? 'Show the route' : check ? 'Go' : 'Directions';
+  const goText = planRoute ? 'Show the route' : 'Directions';
   const quick = (text: string, onPress: () => void, says = text) => (
     <Pressable style={[ui.btn, ui.main, s.sceneBtn]} onPress={onPress} accessibilityRole="button" accessibilityLabel={says}><Text style={[ui.btnText, ui.mainText]}>{text}</Text></Pressable>
   );
   const where = other ? `${other.name}, for ${head.top}` : [head.top, head.under].filter(Boolean).join(', ');
+  useDirectionsNotice(showing && !scene, where, drive, now);
+  useEffect(() => {
+    setWidgetActiveJob(buildActiveJobWidget(where, drive, water.result ?? null, stops[0]?.text ?? null, now));
+    setWidgetNearestWater(buildNearestWaterWidget(true, water.result ?? null));
+    setWidgetNearby(buildNearbyWidget(warnings.feed, feed, point ?? null, now));
+    if (wind.forecast) setWidgetConditions(buildConditionsWidget(wind.forecast, head.under ?? null, now));
+  }, [where, drive, water.result, stops, warnings.feed, feed, point, wind.forecast, head.under, now]);
 
   const satellite = useSatelliteItem();
   // Only what is drawn on the map and how it is shown (D46). The menu is on the strip.
@@ -470,13 +498,14 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
               <Pressable key={t} style={s.note} onPress={() => { if (!tab) onPage('job'); }} accessibilityRole="button"><Text style={ui.warningText} numberOfLines={3}>{t}</Text></Pressable>
             ))}
             onTouched={driving ? toMap : undefined} still={driving && drive.trouble !== 'route'}
+            onStrip={setMapStrip}
             stack={stack} shown={!covered}>
             {/* The same wind dot as the deployment map (D75), with the notices about missing data behind it. */}
             {point ? <WindDot f={wind.forecast} busy={wind.busy} now={now} notes={missing} items={items} undo={dismissed.undo} /> : <Toasts texts={missing} />}
           </JobMap>
         ) : looking ? <ActivityIndicator color={c.ink} style={{ flex: 1 }} /> : (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
-            {address ? <Text style={ui.body}>Not found in the address data on this phone. Place the pin yourself to see it here.</Text> : (
+            {address ? <Text style={ui.body}>Not found in the address data on this {thing()}. Place the pin yourself to see it here.</Text> : (
               <>
                 <Text style={ui.h2}>Find the job</Text>
                 {!!job.text && <Text style={ui.clip} numberOfLines={6}>{job.text}</Text>}
@@ -510,7 +539,7 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
       )}
       <View importantForAccessibility={menu ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!menu}>
       {showing ? !picked && <DirectionsBar drive={drive} now={now} title={where} onStop={stopFor(() => setScene(true))} tab={tab} menu={menuButton} /> : (
-        <View style={[s.bar, point && !tab && s.footH, (picked || mark) && s.unseen]} pointerEvents={picked || mark ? 'none' : 'auto'} importantForAccessibility={picked || mark ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!picked || !!mark} testID={low ? 'job-bar' : undefined}>
+        <View style={[s.bar, point && !tab && s.footH, (picked || mark || mapStrip) && s.unseen]} pointerEvents={picked || mark || mapStrip ? 'none' : 'auto'} importantForAccessibility={picked || mark || mapStrip ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!picked || !!mark || mapStrip} testID={low ? 'job-bar' : undefined}>
           {check && <Warning stop={check.stop}>{check.text}</Warning>}
           {low && (
             <View style={s.sceneRow}>
@@ -538,7 +567,7 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
             <View testID="planned">
               <Text style={ui.name}>{planRoute
                 ? plan.from.station ? 'From your station, not where you are' : 'From the start you chose, not where you are'
-                : plan.from.station ? 'No way from your station on the maps on this phone' : 'No way from that start on the maps on this phone'}</Text>
+                : plan.from.station ? `No way from your station on the maps on this ${thing()}` : `No way from that start on the maps on this ${thing()}`}</Text>
               {page === 'drive' && <Text style={ui.small}>{plan.from.name}. {trouble === 'location' ? '' : !planRoute ? '' : tooRough ? `The phone only knows where it is to about ${dist(drive.rough!)}. ` : 'No GPS yet. '}{planRoute && trouble !== 'location' ? 'Directions take over when there is a position.' : ''}</Text>}
             </View>
           )}
@@ -642,7 +671,7 @@ const sheet = themed((c) => StyleSheet.create({
   lowTop: { color: c.ink, fontFamily: font.bold, fontSize: 20, lineHeight: 26 },
   sceneRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sceneBtn: { minHeight: 56, paddingHorizontal: 20 },
-  wait: { flex: 2, minHeight: 72, overflow: 'hidden', backgroundColor: c.rule, borderRadius: 4 },
+  wait: { flex: 2, minHeight: 72, overflow: 'hidden', backgroundColor: c.rule, borderRadius: 8 },
   waitLine: { position: 'absolute', left: 0, bottom: 0, height: 5, width: '35%', backgroundColor: c.azure },
   bigText: { fontSize: 24 },
   wide: { flex: 2 },

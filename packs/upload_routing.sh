@@ -16,6 +16,6 @@ export CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false WRANGLER_
 put() { for i in 1 2 3 4 5 6; do npx wrangler r2 object put "$@" >/dev/null 2>&1 && return 0; sleep $((i*20)); done; echo "upload failed: $1"; return 1; }
 put "sizeup-maps/$NAME" --file "$V/upload/$NAME" --remote --cache-control "public, max-age=31536000, immutable"
 put sizeup-maps/vic-routing-manifest.json --file "$V/upload/vic-routing-manifest.json" --remote --content-type application/json --cache-control "public, max-age=300"
-F=$(mktemp); curl -sf -A okhttp/4.12.0 -o "$F" "https://maps.sizeup.au/$NAME"
+F=$(mktemp); curl -sf -A okhttp/4.12.0 -H 'X-Sizeup-App: 1' -o "$F" "https://maps.sizeup.au/$NAME"
 [ "$(sha256sum "$F" | cut -c1-64)" = "$SHA" ] && echo "vic routing: $NAME, $((SIZE / 1000000)) MB, matches" || { echo "vic routing: download does not match"; exit 1; }
 rm -f "$F"

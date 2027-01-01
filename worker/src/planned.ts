@@ -64,12 +64,21 @@ function melb(ms: number) {
 	const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
 	return { weekday: p.weekday, minutes: +p.hour * 60 + +p.minute, offset: Math.round((wall - Math.floor(ms / 60_000) * 60_000) / 60_000) };
 }
+const melbOffsets = new Map<string, number>();
+function melbOffset(key: string, asUtc: number): number {
+	const have = melbOffsets.get(key);
+	if (have !== undefined) return have;
+	const off = melb(asUtc).offset;
+	if (melbOffsets.size >= 512) melbOffsets.clear();
+	melbOffsets.set(key, off);
+	return off;
+}
 /** A DTP time to ms: with Z or an offset as given, without one as Melbourne time. */
 export function timeOf(s: string | null): number {
 	if (!s) return NaN;
 	if (/(Z|[+-]\d\d:?\d\d)$/.test(s)) return Date.parse(s);
 	const asUtc = Date.parse(`${s}Z`);
-	return Number.isFinite(asUtc) ? asUtc - melb(asUtc).offset * 60_000 : NaN;
+	return Number.isFinite(asUtc) ? asUtc - melbOffset(s.slice(0, 13), asUtc) * 60_000 : NaN;
 }
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -108,13 +117,13 @@ export function hoursOf(rs: Recurrence[]): string | null {
 }
 
 /** When the stint on now ends (ms), or null when the works are not on now. */
-export function onUntil(c: Planned, now: number): number | null {
+export function onUntil(c: Planned, now: number, atNow?: number): number | null {
 	if (c.status && /inactive|cancel|complete|reopened/i.test(c.status)) return null;
 	const from = timeOf(c.from), to = timeOf(c.to);
 	if ((Number.isFinite(from) && from > now) || (Number.isFinite(to) && to < now)) return null;
 	const end = Number.isFinite(to) ? to : null;
 	if (!c.rec.length) return end;
-	const t = melb(now), at = DAYS.indexOf(t.weekday) * DAY + t.minutes;
+	const at = atNow ?? (() => { const t = melb(now); return DAYS.indexOf(t.weekday) * DAY + t.minutes; })();
 	let best: number | null = null;
 	for (const s of stints(c.rec)) for (const shift of [-WEEK, 0]) {
 		const a = s.start + shift;
@@ -163,9 +172,10 @@ export function plannedOf(pages: PlannedPage[]): Planned[] {
  * cut to the kind of works, to keep the file small. */
 export function closedNow(items: Planned[], now: number): PlannedNow[] {
 	const out: PlannedNow[] = [], seen = new Map<string, PlannedNow>();
+	const t = melb(now), atNow = DAYS.indexOf(t.weekday) * DAY + t.minutes;
 	for (const c of items) {
 		if (!/^closures?$/i.test(c.category ?? "") || /^lanes?\b/i.test(c.impact ?? "")) continue;
-		const until = onUntil(c, now);
+		const until = onUntil(c, now, atNow);
 		if (until === null && (c.rec.length || Number.isFinite(timeOf(c.to)))) continue;
 		const key = JSON.stringify([c.road, c.impact, c.at]), had = seen.get(key);
 		if (had) { if ((until ?? Infinity) > (had.until ?? Infinity)) had.until = until; continue; }

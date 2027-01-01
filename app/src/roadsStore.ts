@@ -13,7 +13,7 @@ import { nearBorder, oneInOver } from './border.ts';
 import { RADIUS_M, wayIn } from './wayIn.ts';
 import type { Truck } from './truck.ts';
 import { holderFor, label, labelFor } from './packs.ts';
-import { fileOf, type Installed, installed, liveOf, loadState, onPacksChanged } from './packStore.ts';
+import { fileOf, type Installed, installed, liveOf, loadState, onBeforePacksChange, onPacksChanged } from './packStore.ts';
 import { checkSnapshot, CLOSURE_M, type ClosureSnapshot, closuresNear, CLOSURES_STALE_MS, ended, NEAR_M, type NearClosure, type Road, type RoadSummary, type Spot, summarise } from './roads.ts';
 import { boxAround } from './water.ts';
 import { type Gap, wayNeeds } from './wayDistricts.ts';
@@ -22,14 +22,28 @@ import { NO_LIMITS_OPEN, NO_ROADS_OPEN } from './trouble.ts';
 export type RoadQuery = <T>(sql: string, params: number[]) => Promise<T[]>;
 
 const dbs: Record<string, Promise<RoadQuery>> = {};
-onPacksChanged(() => { for (const k of Object.keys(dbs)) delete dbs[k]; });
+const handles = new Set<SQLite.SQLiteDatabase>();
+async function closeDbs() {
+  for (const k of Object.keys(dbs)) delete dbs[k];
+  const open = [...handles];
+  handles.clear();
+  await Promise.all(open.map((db) => db.closeAsync?.().catch(() => {})));
+}
+onBeforePacksChange?.(closeDbs);
+onPacksChanged(() => { void closeDbs(); });
 
 function openDb(file: File): Promise<RoadQuery> {
-  return (dbs[file.uri] ??= (async () => {
-    const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
-    const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
-    return <T,>(sql: string, params: number[]) => db.getAllAsync<T>(sql, params);
-  })());
+  if (!dbs[file.uri]) {
+    const p = (async () => {
+      const dir = file.parentDirectory.uri.replace(/^file:\/\//, '');
+      const db = await SQLite.openDatabaseAsync(file.name, { useNewConnection: true }, dir);
+      handles.add(db);
+      return <T,>(sql: string, params: number[]) => db.getAllAsync<T>(sql, params);
+    })();
+    p.catch(() => { if (dbs[file.uri] === p) delete dbs[file.uri]; });
+    dbs[file.uri] = p;
+  }
+  return dbs[file.uri];
 }
 
 type RoadsFile = { file: File; source: string };
@@ -42,18 +56,29 @@ async function fileIn(pack: Installed | null): Promise<RoadsFile | null> {
 const SQL = 'SELECT id, name, class, seal, feature, close_md, open_md, load, height, line FROM road WHERE y0 <= ? AND y1 >= ? AND x0 <= ? AND x1 >= ?';
 const SPOTS = 'SELECT id, kind, name, height, load, lon / 1e6 AS lon, lat / 1e6 AS lat, updated FROM spot WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?';
 
+// Packs built before 25 Dec 2026 have no spot table; check once per opened database (B32).
+const hasSpotCache = new WeakMap<RoadQuery, Promise<boolean>>();
+function hasSpot(q: RoadQuery): Promise<boolean> {
+  let p = hasSpotCache.get(q);
+  if (!p) {
+    p = q<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'spot'", []).then((r) => r.length > 0);
+    p.catch(() => hasSpotCache.delete(q));
+    hasSpotCache.set(q, p);
+  }
+  return p;
+}
+
 export async function findRoads(job: Point, q: RoadQuery, now: Date): Promise<RoadSummary> {
-  const [x0, y0, x1, y1] = boxAround(job, NEAR_M);
-  const roads = await q<Road>(SQL, [y1, y0, x1, x0]);
-  // Packs built before 25 Dec 2026 have no spot table.
-  const has = (await q<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'spot'", [])).length > 0;
-  const spots = has ? await q<Spot>(SPOTS, [y0, y1, x0, x1]) : null;
-  const sum = summarise(job, roads, now, spots);
+  // Query RADIUS_M (4 km) once: summarise filters to NEAR_M (2 km), and wayIn uses the full 4 km (B32).
+  const [a0, b0, a1, b1] = boxAround(job, RADIUS_M);
+  const has = await hasSpot(q);
+  const [wide, wideSpots] = await Promise.all([
+    q<Road>(SQL, [b1, b0, a1, a0]),
+    has ? q<Spot>(SPOTS, [b0, b1, a0, a1]) : Promise.resolve(null),
+  ]);
+  const sum = summarise(job, wide, now, wideSpots);
   // One way in (D74): the roads further round, from the same file.
   try {
-    const [a0, b0, a1, b1] = boxAround(job, RADIUS_M);
-    const wide = await q<Road>(SQL, [b1, b0, a1, a0]);
-    const wideSpots = has ? await q<Spot>(SPOTS, [b0, b1, a0, a1]) : null;
     const way = wayIn(job, wide, now, wideSpots);
     // Only Victoria's roads are in the data, so near the border another way out may not be (X20).
     const over = way?.one ? nearBorder(districts, job, RADIUS_M + 1000) : null;
@@ -66,8 +91,20 @@ export async function findRoads(job: Point, q: RoadQuery, now: Date): Promise<Ro
 export async function findLimits(job: Point, q: RoadQuery): Promise<Limits> {
   const [x0, y0, x1, y1] = boxAround(job, CLOSURE_M);
   const roads = await q<Road>(`${SQL} AND (feature = 'ford' OR height IS NOT NULL OR load IS NOT NULL OR close_md IS NOT NULL)`, [y1, y0, x1, x0]);
-  const has = (await q<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'spot'", [])).length > 0;
+  const has = await hasSpot(q);
   return { roads, spots: has ? await q<Spot>(`${SPOTS} AND (height IS NOT NULL OR load IS NOT NULL)`, [y0, y1, x0, x1]) : [] };
+}
+
+/** Fast check: is p within ~50 m of any segment of route? Avoids N+1 SQLite queries for far spots (B32). */
+function nearRoute(route: Route, p: Point): boolean {
+  const pad = 0.0006; // ~65 m
+  for (let i = 1; i < route.points.length; i++) {
+    const a = route.points[i - 1], b = route.points[i];
+    if (p.lat < Math.min(a.lat, b.lat) - pad || p.lat > Math.max(a.lat, b.lat) + pad) continue;
+    if (p.lon < Math.min(a.lon, b.lon) - pad || p.lon > Math.max(a.lon, b.lon) + pad) continue;
+    return true;
+  }
+  return false;
 }
 
 /** What the pack says is on the way: limits, fords, gates, and tracks closed for the season. */
@@ -76,12 +113,16 @@ export async function findOnWay(route: Route, q: RoadQuery): Promise<{ roads: Ro
   const x0 = e6(Math.min(...lons) - m), x1 = e6(Math.max(...lons) + m), y0 = e6(Math.min(...lats) - m), y1 = e6(Math.max(...lats) + m);
   const box = [y1, y0, x1, x0];
   const roads = await q<Road>(`${SQL} AND (feature = 'ford' OR height IS NOT NULL OR load IS NOT NULL OR close_md IS NOT NULL)`, box);
-  const has = (await q<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'spot'", [])).length > 0;
+  const has = await hasSpot(q);
   const spots = has ? await q<Spot>(SPOTS, [y0, y1, x0, x1]) : [];
-  // The roads a limit is on, to tell the road under a bridge from the road over it.
-  for (const s of spots.filter((x) => x.name && (x.height || x.load))) {
+  // The roads a limit is on, to tell the road under a bridge from the road over it (only for spots near the route).
+  const seen = new Set(roads.map((r) => r.id));
+  for (const s of spots) {
+    if (!s.name || (!s.height && !s.load) || !nearRoute(route, s)) continue;
     const X = e6(s.lon), Y = e6(s.lat);
-    for (const r of await q<Road>(SQL, [Y + 100, Y - 100, X + 100, X - 100])) if (r.name === s.name && !roads.some((o) => o.id === r.id)) roads.push(r);
+    for (const r of await q<Road>(SQL, [Y + 100, Y - 100, X + 100, X - 100])) {
+      if (r.name === s.name && !seen.has(r.id)) { seen.add(r.id); roads.push(r); }
+    }
   }
   return { roads, spots };
 }
@@ -186,7 +227,7 @@ export function useLimits(p: Point | null): { limits: Limits | null; source: str
   useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
   const at = p ? `${p.lat.toFixed(5)},${p.lon.toFixed(5)}` : '';
   useEffect(() => {
-    if (!p) return;
+    if (!p) { setSt({ limits: null, source: null, missing: false }); return; }
     let live = true;
     (async () => { const f = await roadsFile(p); return f && { limits: await findLimits(p, await openDb(f.file)), source: f.source, missing: false }; })().catch(() => null)
       .then((r) => { if (live) setSt(r ?? { limits: null, source: null, missing: true }); });
@@ -196,7 +237,7 @@ export function useLimits(p: Point | null): { limits: Limits | null; source: str
   return st;
 }
 
-export function useRoads(p: Point | null): RoadsState {
+export function useRoads(p: Point | null, skipSummary = false): RoadsState {
   const [st, setSt] = useState<Omit<RoadsState, 'refresh'>>({ summary: null, source: null, problem: null, closures: null, fetched: null, closureNote: null, busy: false, snapshot: null, limits: null });
   const [gen, setGen] = useState(0);
   useEffect(() => onPacksChanged(() => setGen((g) => g + 1)), []);
@@ -204,6 +245,7 @@ export function useRoads(p: Point | null): RoadsState {
   const run = useRef(0);
 
   useEffect(() => {
+    setSt((s) => ({ ...s, summary: null, limits: null, source: null, problem: null }));
     if (!p) return;
     let live = true;
     (async () => {
@@ -211,8 +253,8 @@ export function useRoads(p: Point | null): RoadsState {
       if (!f) return { limits: null, summary: null, source: null, problem: `No road data on the phone for this place. ${whereToGet(p)}` };
       const db = await openDb(f.file);
       // The road list shows as soon as it is worked out, and the limits after it (speed plan step 8, P17).
-      const summary = await findRoads(p, db, new Date());
-      if (live) setSt((s) => ({ ...s, summary, source: f.source, problem: null }));
+      const summary = skipSummary ? null : await findRoads(p, db, new Date());
+      if (live && summary) setSt((s) => ({ ...s, summary, source: f.source, problem: null }));
       // A fault in the limits never takes the road list away (X14): the limits are said to be missing.
       const limits = await findLimits(p, db).catch(() => null);
       return { summary, limits, source: f.source, problem: limits ? null : NO_LIMITS_OPEN };
@@ -222,7 +264,7 @@ export function useRoads(p: Point | null): RoadsState {
     );
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, gen]);
+  }, [at, gen, skipSummary]);
 
   const closures = useCallback(async (force: boolean) => {
     if (!p) return;

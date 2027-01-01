@@ -83,7 +83,7 @@ test('your district is offered, downloaded on Wi-Fi, checked, and ready offline'
   expect(screen.getByText('Chosen: District 7.')).toBeTruthy(); // your area, chosen to start with
   await fireEvent.press(await screen.findByText(/^Download District 7, 0\.0 MB$/));
   expect(await screen.findByText('District 7 is on the phone and ready offline.')).toBeTruthy();
-  expect(screen.getByText('On the phone: map, addresses, water and roads from 2026-12-24.')).toBeTruthy();
+  expect(screen.getByText('On this phone: map, addresses, water and roads from 2026-12-24.')).toBeTruthy();
   const p = await installed();
   expect(p.map((x) => [x.district, x.version])).toEqual([['07', 'v1']]);
   expect(fs.disk.get('file:///doc/packs/d07/basemap.pmtiles')!.toString()).toBe('MAP-ONE');
@@ -121,7 +121,7 @@ test('a phone that had its district first is offered the directions on their own
   await install(HOST, publish('02', 'v1', 'MAP-02', 'ADDR-02'));
   publishVic();
   await render(<OfflineMaps suggest={null} now={NOW} onBack={() => {}} />);
-  expect(await screen.findByText("Directions from one district to another aren't on this phone yet.")).toBeTruthy();
+  expect(await screen.findByText("Directions for all of Victoria aren't on this phone yet.")).toBeTruthy();
   await fireEvent.press(screen.getByTestId('vic-routing-get'));
   expect(await screen.findByText('Directions for all of Victoria are on the phone and ready offline.')).toBeTruthy();
   expect(await vicRouting()).not.toBeNull();
@@ -171,8 +171,8 @@ test('a file that fails its checksum is thrown away and the old pack stays', asy
   const m2 = publish('07', 'v2', 'MAP-TWO', 'ADDR-ONE');
   fs.server.set(`${HOST}/${m2.files['basemap.pmtiles'].path}`, Buffer.from('MAP-TWX')); // same size, wrong bytes
   fs.fetched.length = 0;
-  await fireEvent.press(screen.getByText('Check for an update'));
-  await fireEvent.press(await screen.findByText(/^Update/));
+  await fireEvent.press(screen.getByText('Check again'));
+  await fireEvent.press(await screen.findByText(/^Update, /));
   expect(await screen.findByText('The download was damaged. Try again.')).toBeTruthy();
   expect(dl()).toEqual([m2.files['basemap.pmtiles'].path]); // only the changed file
   const p = await installed();
@@ -189,17 +189,33 @@ test('an update swaps in only the changed file; remove takes the district away',
   await screen.findByText('District 7 is on the phone and ready offline.');
   publish('07', 'v2', 'MAP-ONE', 'ADDR-TWO');
   fs.fetched.length = 0;
-  await fireEvent.press(screen.getByText('Check for an update'));
-  await fireEvent.press(await screen.findByText(/^Update/));
+  await fireEvent.press(screen.getByText('Check again'));
+  await fireEvent.press(await screen.findByText(/^Update, /));
   await screen.findByText('District 7 is on the phone and ready offline.');
   expect(dl()).toEqual([manifests['07'].files['addresses.sqlite'].path]);
   expect((await installed())[0].version).toBe('v2');
   expect(await screen.findByText('Up to date.', {}, { timeout: 15000 })).toBeTruthy(); // the check after an update can be slow when every test runs at once, or a pack build shares the machine
 
   await fireEvent.press(screen.getByText('Remove'));
+  expect(screen.getByText('Remove District 7?')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Remove map'));
   expect(await screen.findByText('District 7 removed.')).toBeTruthy();
   expect(await installed()).toEqual([]);
 }, 30_000);
+
+test('B19: installed maps show Update with size straight away and Update all updates them together', async () => {
+  await saveState({ lastCheck: 0, host: HOST });
+  await install(HOST, publish('02', 'v1', 'MAP-02', 'ADDR-02'));
+  await install(HOST, publish('07', 'v1', 'MAP-07', 'ADDR-07'));
+  publish('02', 'v2', 'MAP-02-NEW', 'ADDR-02');
+  publish('07', 'v2', 'MAP-07-NEW', 'ADDR-07');
+  await render(<OfflineMaps suggest={null} now={NOW} onBack={() => {}} />);
+  expect(await screen.findByText(/^Update all, /)).toBeTruthy();
+  expect(screen.queryByText('Check for an update')).toBeNull();
+  expect(screen.getAllByText(/^Update, /)).toHaveLength(2);
+  await fireEvent.press(screen.getByText(/^Update all, /));
+  await waitFor(async () => expect((await installed()).map((x) => [x.district, x.version])).toEqual([['02', 'v2'], ['07', 'v2']]));
+});
 
 test('a district with no pack on the host says so', async () => {
   await saveState({ lastCheck: 0, host: HOST });

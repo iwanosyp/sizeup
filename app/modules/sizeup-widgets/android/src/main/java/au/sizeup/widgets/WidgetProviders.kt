@@ -53,6 +53,7 @@ class ActiveJobWidgetProvider : AppWidgetProvider() {
     val snap = WidgetHelper.read(context)
     val day = WidgetHelper.isDay(snap)
     val job = snap?.optJSONObject("activeJob")
+    val now = System.currentTimeMillis()
 
     for (id in ids) {
       val views = RemoteViews(context.packageName, R.layout.widget_card)
@@ -61,11 +62,11 @@ class ActiveJobWidgetProvider : AppWidgetProvider() {
       WidgetHelper.setLine(views, R.id.widget_label, "Active job")
       if (job != null) {
         WidgetHelper.setLine(views, R.id.widget_title, job.optString("destination"))
+        val at = job.optLong("at")
         val body = listOfNotNull(
-            job.optString("nextTurn").takeIf { it.isNotBlank() },
-            job.optString("eta").takeIf { it.isNotBlank() },
+            job.optString("eta").takeIf { it.isNotBlank() && !WidgetAge.old(at, now, WidgetAge.SHORT) },
             job.optString("nearestHydrant").takeIf { it.isNotBlank() },
-        ).joinToString(" · ")
+        ).joinToString(", ")
         WidgetHelper.setLine(views, R.id.widget_body, body.ifBlank { "Open Sizeup for directions" })
         val hazard = job.optString("hazard").takeIf { it.isNotBlank() }
         WidgetHelper.setLine(views, R.id.widget_band, hazard)
@@ -73,7 +74,7 @@ class ActiveJobWidgetProvider : AppWidgetProvider() {
           views.setInt(R.id.widget_band, "setBackgroundColor", WidgetHelper.MAGENTA)
           views.setTextColor(R.id.widget_band, WidgetHelper.WHITE)
         }
-        WidgetHelper.setLine(views, R.id.widget_footer, "Tap to open directions")
+        WidgetHelper.setLine(views, R.id.widget_footer, "As at ${WidgetAge.at(at, now)}. Tap to open the job")
       } else {
         WidgetHelper.setLine(views, R.id.widget_title, "No active job")
         WidgetHelper.setLine(views, R.id.widget_body, "Tap to paste a job or find a place.")
@@ -101,15 +102,13 @@ class NearbyWidgetProvider : AppWidgetProvider() {
       WidgetHelper.setLine(views, R.id.widget_band, null)
 
       val fetchedAt = near?.optLong("fetchedAt", 0L) ?: 0L
-      val ageMs = if (fetchedAt > 0L) (now - fetchedAt).coerceAtLeast(0L) else Long.MAX_VALUE
-      val stale = near == null || near.optBoolean("stale", false) || ageMs > 15 * 60_000L
+      val stale = WidgetAge.old(fetchedAt, now, WidgetAge.SHORT)
 
       if (near == null) {
         WidgetHelper.setLine(views, R.id.widget_title, "Tap to check")
         WidgetHelper.setLine(views, R.id.widget_body, "Open Sizeup to load nearby incidents and warnings.")
       } else if (stale) {
-        val mins = (ageMs / 60_000L).coerceAtLeast(15L)
-        WidgetHelper.setLine(views, R.id.widget_title, "Not updated for $mins min")
+        WidgetHelper.setLine(views, R.id.widget_title, "Not updated since ${WidgetAge.at(fetchedAt, now)}")
         WidgetHelper.setLine(views, R.id.widget_body, "Tap to check.")
       } else {
         val w = near.optInt("warnings", 0)
@@ -117,7 +116,8 @@ class NearbyWidgetProvider : AppWidgetProvider() {
         WidgetHelper.setLine(views, R.id.widget_title, "$w warnings, $inc incidents")
         WidgetHelper.setLine(views, R.id.widget_body, near.optString("topTitle").ifBlank { "None within 30 km." })
       }
-      WidgetHelper.setLine(views, R.id.widget_footer, "For warnings, check VicEmergency.")
+      val asAt = if (stale) "" else "As at ${WidgetAge.at(fetchedAt, now)}. "
+      WidgetHelper.setLine(views, R.id.widget_footer, "${asAt}For warnings, check VicEmergency.")
       mgr.updateAppWidget(id, views)
     }
   }
@@ -128,7 +128,8 @@ class ConditionsWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
     val snap = WidgetHelper.read(context)
     val day = WidgetHelper.isDay(snap)
-    val cond = snap?.optJSONObject("conditions")
+    val now = System.currentTimeMillis()
+    val cond = snap?.optJSONObject("conditions")?.takeIf { !WidgetAge.old(it.optLong("fetchedAt"), now, WidgetAge.FORECAST_GONE) }
 
     for (id in ids) {
       val views = RemoteViews(context.packageName, R.layout.widget_card)
@@ -139,21 +140,21 @@ class ConditionsWidgetProvider : AppWidgetProvider() {
       if (cond != null) {
         WidgetHelper.setLine(views, R.id.widget_title, cond.optString("wind"))
         WidgetHelper.setLine(views, R.id.widget_body, cond.optString("air"))
-        val change = cond.optString("change").takeIf { it.isNotBlank() }
-        val stale = cond.optBoolean("stale", false)
+        val change = cond.optString("change").takeIf { it.isNotBlank() && cond.optLong("changeEnds") > now }
+        val stale = WidgetAge.old(cond.optLong("fetchedAt"), now, WidgetAge.FORECAST)
         WidgetHelper.setLine(views, R.id.widget_band, change)
         if (change != null) {
           views.setInt(R.id.widget_band, "setBackgroundColor", if (stale) (if (day) WidgetHelper.DAY_BG else WidgetHelper.NIGHT_BG) else WidgetHelper.MAGENTA)
           views.setTextColor(R.id.widget_band, if (stale) WidgetHelper.MAGENTA else WidgetHelper.WHITE)
         }
         val foot = listOfNotNull(
-            cond.optString("loadedAt").takeIf { it.isNotBlank() },
+            "Loaded ${WidgetAge.at(cond.optLong("fetchedAt"), now)}",
             if (stale) "Over 3 hours old" else null,
             cond.optString("source").takeIf { it.isNotBlank() },
         ).joinToString(", ")
         WidgetHelper.setLine(views, R.id.widget_footer, foot)
       } else {
-        WidgetHelper.setLine(views, R.id.widget_title, "No forecast yet")
+        WidgetHelper.setLine(views, R.id.widget_title, "No recent forecast")
         WidgetHelper.setLine(views, R.id.widget_body, "Open Sizeup to load local conditions.")
         WidgetHelper.setLine(views, R.id.widget_band, null)
         WidgetHelper.setLine(views, R.id.widget_footer, "Open-Meteo")
@@ -169,6 +170,7 @@ class DeploymentWidgetProvider : AppWidgetProvider() {
     val snap = WidgetHelper.read(context)
     val day = WidgetHelper.isDay(snap)
     val dep = snap?.optJSONObject("deployment")
+    val now = System.currentTimeMillis()
 
     for (id in ids) {
       val views = RemoteViews(context.packageName, R.layout.widget_card)
@@ -178,19 +180,21 @@ class DeploymentWidgetProvider : AppWidgetProvider() {
       if (dep != null) {
         WidgetHelper.setLine(views, R.id.widget_title, dep.optString("name"))
         val marks = dep.optInt("marks", 0)
+        val windAt = dep.optLong("windAt")
+        val wind = dep.optString("wind").takeIf { it.isNotBlank() && !WidgetAge.old(windAt, now, WidgetAge.FORECAST) }
         val body = listOfNotNull(
-            dep.optString("elapsed").takeIf { it.isNotBlank() },
+            "Open ${WidgetAge.lasted(now - dep.optLong("startedAt"))}",
             "$marks ${if (marks == 1) "mark" else "marks"}",
-            dep.optString("wind").takeIf { it.isNotBlank() },
+            wind,
         ).joinToString(", ")
         WidgetHelper.setLine(views, R.id.widget_body, body)
-        val change = dep.optString("change").takeIf { it.isNotBlank() }
+        val change = dep.optString("change").takeIf { it.isNotBlank() && wind != null && dep.optLong("changeEnds") > now }
         WidgetHelper.setLine(views, R.id.widget_band, change)
         if (change != null) {
           views.setInt(R.id.widget_band, "setBackgroundColor", WidgetHelper.MAGENTA)
           views.setTextColor(R.id.widget_band, WidgetHelper.WHITE)
         }
-        WidgetHelper.setLine(views, R.id.widget_footer, "Tap to open deployment map")
+        WidgetHelper.setLine(views, R.id.widget_footer, if (wind != null) "Wind from Open-Meteo, loaded ${WidgetAge.at(windAt, now)}" else "Tap to open deployment map")
       } else {
         WidgetHelper.setLine(views, R.id.widget_title, "No open deployment")
         WidgetHelper.setLine(views, R.id.widget_body, "Start a deployment from the menu in Sizeup.")
@@ -214,7 +218,7 @@ class NearestWaterWidgetProvider : AppWidgetProvider() {
       val views = RemoteViews(context.packageName, R.layout.widget_card)
       WidgetHelper.applyTheme(views, day)
       views.setOnClickPendingIntent(R.id.widget_root, WidgetHelper.actionIntent(context, if (active) "job" else "map", 4250))
-      WidgetHelper.setLine(views, R.id.widget_label, if (active) "Nearest water" else "Map")
+      WidgetHelper.setLine(views, R.id.widget_label, if (active) "Nearest water to the job" else "Map")
       WidgetHelper.setLine(views, R.id.widget_band, null)
       if (active && water != null) {
         val hydrants = water.optJSONArray("hydrants")

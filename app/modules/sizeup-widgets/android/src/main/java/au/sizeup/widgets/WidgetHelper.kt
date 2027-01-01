@@ -1,5 +1,6 @@
 package au.sizeup.widgets
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -9,12 +10,18 @@ import android.graphics.Color
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
+import java.util.UUID
 import org.json.JSONObject
 
 /** Shared snapshot reader, Night/Day colours (docs/style-guide.html), and deep-link builder for Sizeup widgets. */
 object WidgetHelper {
   private const val PREFS = "sizeup-widgets"
   private const val KEY = "snapshot"
+  private const val RUN = "run"
+  private const val TICK_REQ = 4290
+
+  /** This run of Sizeup. An open job is only in its memory, so a job saved by another run has gone. */
+  private val run = UUID.randomUUID().toString()
 
   val AZURE = Color.parseColor("#3454D1")
   val TURQUOISE = Color.parseColor("#34D1BF")
@@ -30,13 +37,27 @@ object WidgetHelper {
   fun save(context: Context, json: String?) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     if (json == null) prefs.edit().remove(KEY).apply()
-    else prefs.edit().putString(KEY, json).apply()
+    else prefs.edit().putString(KEY, json).putString(RUN, run).apply()
+    refreshAll(context)
+  }
+
+  /** Sizeup's screen has closed, and its job with it. */
+  fun endJob(context: Context) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(RUN).apply()
     refreshAll(context)
   }
 
   fun read(context: Context): JSONObject? {
-    val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return null
-    return try { JSONObject(raw) } catch (_: Exception) { null }
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val raw = prefs.getString(KEY, null) ?: return null
+    return try {
+      JSONObject(raw).apply {
+        if (prefs.getString(RUN, null) != run) {
+          remove("activeJob")
+          remove("nearestWater")
+        }
+      }
+    } catch (_: Exception) { null }
   }
 
   fun isDay(snap: JSONObject?): Boolean = snap?.optString("look") == "day"
@@ -81,14 +102,39 @@ object WidgetHelper {
         DeploymentWidgetProvider::class.java,
         NearestWaterWidgetProvider::class.java,
     )
+    var any = false
     for (cls in providers) {
       val ids = mgr.getAppWidgetIds(ComponentName(context, cls))
       if (ids.isEmpty()) continue
+      any = true
       val intent = Intent(context, cls).apply {
         action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
         putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
       }
       context.sendBroadcast(intent)
     }
+    tickNext(context, any)
+  }
+
+  /** Asks Android for the next drawing. It doesn't wake the phone, and can be some minutes late, so every widget also shows its time. */
+  private fun tickNext(context: Context, any: Boolean) {
+    val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+    val tick = PendingIntent.getBroadcast(context, TICK_REQ, Intent(context, WidgetTickReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    am.cancel(tick)
+    val snap = if (any) read(context) else null
+    if (snap == null) return
+    val now = System.currentTimeMillis()
+    val job = snap.optJSONObject("activeJob")
+    val dep = snap.optJSONObject("deployment")
+    val cond = snap.optJSONObject("conditions")
+    val times = mutableListOf<Long>()
+    // Often enough to notice that Android has closed Sizeup, and the job with it.
+    if (job != null) { times.add(job.optLong("at") + WidgetAge.SHORT); times.add(now + WidgetAge.SHORT) }
+    if (dep != null) { times.add(now + WidgetAge.SHORT); times.add(dep.optLong("changeEnds")); times.add(dep.optLong("windAt") + WidgetAge.FORECAST) }
+    if (cond != null) { times.add(cond.optLong("fetchedAt") + WidgetAge.FORECAST); times.add(cond.optLong("fetchedAt") + WidgetAge.FORECAST_GONE); times.add(cond.optLong("changeEnds")) }
+    snap.optJSONObject("nearby")?.let { times.add(it.optLong("fetchedAt") + WidgetAge.SHORT) }
+    val next = WidgetAge.next(now, times) ?: return
+    am.set(AlarmManager.RTC, next + 1000L, tick)
   }
 }

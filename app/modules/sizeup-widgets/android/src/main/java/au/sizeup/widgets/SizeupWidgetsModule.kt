@@ -13,6 +13,10 @@ class SizeupWidgetsModule : Module() {
       WidgetHelper.save(ctx, json)
     }
 
+    OnActivityDestroys {
+      appContext.reactContext?.let { WidgetHelper.endJob(it) }
+    }
+
     Function("clearSnapshot") {
       val ctx = appContext.reactContext ?: return@Function Unit
       WidgetHelper.save(ctx, null)

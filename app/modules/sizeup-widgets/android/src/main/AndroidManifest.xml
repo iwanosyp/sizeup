@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
     <receiver
+      android:name="au.sizeup.widgets.WidgetTickReceiver"
+      android:exported="false" />
+    <receiver
       android:name="au.sizeup.widgets.QuickLaunchWidgetProvider"
       android:label="Sizeup: Quick launch"
       android:exported="false">

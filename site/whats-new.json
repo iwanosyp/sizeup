@@ -2,6 +2,17 @@
   "waiting": [],
   "releases": [
     {
+      "version": "0.14.1",
+      "date": "2027-01-01",
+      "commit": "6ab97ea",
+      "changes": [
+        {
+          "what": "Fixed: old details on the Android widgets",
+          "text": "Widgets that show a job, incidents or the wind now say what time the details are from. Details that are too old come off. Active job and Nearest water clear once the job is gone."
+        }
+      ]
+    },
+    {
       "version": "0.14.0",
       "date": "2027-01-01",
       "commit": "626494c",

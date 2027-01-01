@@ -334,6 +334,7 @@ The labels, dots and buttons have only been drawn in a browser stand-in, so look
 131. **Sources and about (D121):** open it from the menu, with a job open and without. Is it quick to find what you want? Open each row and come back with the phone's Back: does it return to Sources and about each time? With a job open, does Sources and licences say what this job uses? Do Help, Report a problem and What's new open the website?
 132. **One-way arrows and route numbers:** zoom in on a one-way street, by night and by day. Can you see which way it goes? Zoom out: do main roads show their numbers, such as A10?
 133. **A job from another app:** with Sizeup closed, then with it open behind another app, open a job from a shared map link. Does Finding the way turn into directions within seconds each time? Indoors with no GPS, does it say No GPS yet after about 15 seconds?
+134. **Widgets:** put all six on the home screen. Open a job with directions, then go to the home screen: do Active job and Nearest water show it, with the time? Swipe Sizeup out of the recent apps: do both clear, straight away or within about half an hour? Leave the phone for an hour: does Nearby say Not updated since, and does Local conditions still show the time it loaded? Is any text cut off?
 
 ## Emulator check
 

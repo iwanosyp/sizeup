@@ -4,7 +4,7 @@
 import type { Deployment } from './deployment.ts';
 import type { IncidentFeed } from './incidents.ts';
 import type { Point } from './location.ts';
-import { phrase, showDistance } from './nav/route.ts';
+import { showDistance } from './nav/route.ts';
 import type { DriveNoticeInput } from './notify.ts';
 import { clock } from './time.ts';
 import { type WarningFeed } from './warnings.ts';
@@ -38,7 +38,8 @@ export type QuickLaunchWidget = {
 
 export type ActiveJobWidget = {
   destination: string;
-  nextTurn: string | null;
+  /** When these were right. Sizeup gets no position off the screen, so the widget says so, and drops the arrival time after 15 minutes. */
+  at: number;
   eta: string | null;
   nearestHydrant: string | null;
   hazard: string | null;
@@ -57,21 +58,24 @@ export type NearbyWidget = {
 export type ConditionsWidget = {
   areaName: string | null;
   fetchedAt: number;
-  loadedAt: string;
   stale: boolean;
   wind: string;
   air: string;
   change: string | null;
+  /** After this the change has passed, and the widget takes it off. */
+  changeEnds: number | null;
   source: string;
 };
 
 export type DeploymentWidget = {
   name: string;
+  /** The widget works out how long it has been open. */
   startedAt: number;
-  elapsed: string;
   marks: number;
   wind: string | null;
+  windAt: number | null;
   change: string | null;
+  changeEnds: number | null;
 };
 
 export type NearestWaterWidget = {
@@ -94,18 +98,7 @@ export type WidgetSnapshot = {
 /** What the widgets read. Missing details are left out: Android reads a null as the word "null", and would show it. */
 export const snapshotJson = (snap: WidgetSnapshot): string => JSON.stringify(snap, (_key, v) => (v === null ? undefined : v));
 
-const mins = (secs: number) => {
-  const m = Math.max(1, Math.round(secs / 60));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
-};
-
-const elapsedWords = (ms: number) => {
-  const totalMin = Math.max(0, Math.floor(ms / 60_000));
-  const h = Math.floor(totalMin / 60), m = totalMin % 60;
-  return h > 0 ? `${h} h ${m} min` : `${m} min`;
-};
-
-/** #6: Active job mini card (B42). */
+/** #6: Active job mini card (B42). No next turn: the widget is only seen once Sizeup has left the screen, and its turn would already be wrong. */
 export function buildActiveJobWidget(
   destination: string,
   drive: DriveNoticeInput | null,
@@ -116,14 +109,11 @@ export function buildActiveJobWidget(
   const dest = destination.trim();
   if (!dest) return null;
   const p = drive?.progress ?? null;
-  const raw = drive?.step ? phrase(drive.step) : null;
-  const nextTurn = raw ? raw[0].toUpperCase() + raw.slice(1) : null;
   const eta = p && !p.arrived
-    ? (!p.offRoute && !drive?.lost ? `Arrive about ${clock(now + p.secsLeft * 1000)}` : `${mins(p.secsLeft)}, ${showDistance(p.metresLeft)}`)
-    : null;
+    && !p.offRoute && !drive?.lost ? `Arrive about ${clock(now + p.secsLeft * 1000)}` : null;
   const h0 = water?.hydrants[0];
   const nearestHydrant = h0 ? `Hydrant ${showDistance(h0.road?.metres ?? h0.line)}` : null;
-  return { destination: dest, nextTurn, eta, nearestHydrant, hazard: hazard?.trim() || null };
+  return { destination: dest, at: now, eta, nearestHydrant, hazard: hazard?.trim() || null };
 }
 
 /** #7: Nearby incidents and warnings snapshot (B42). Hides counts past 15 minutes. */
@@ -133,8 +123,9 @@ export function buildNearbyWidget(
   area: Point | null,
   now: number,
 ): NearbyWidget | null {
-  const fetchedAt = Math.max(warnings?.fetched ?? 0, incidents?.fetched ?? 0);
-  if (!fetchedAt) return null;
+  // Both lists and a place, or nothing: a list that hasn't loaded would read as none. The older of the two sets the age.
+  if (!warnings?.fetched || !incidents?.fetched || !area) return null;
+  const fetchedAt = Math.min(warnings.fetched, incidents.fetched);
   const ageMs = Math.max(0, now - fetchedAt);
   const stale = ageMs > NEARBY_STALE_MS;
   const footer = 'For warnings, check VicEmergency.';
@@ -150,8 +141,8 @@ export function buildNearbyWidget(
       footer,
     };
   }
-  const nearWarnings = (warnings?.items ?? []).filter((w) => !area || !w.at || metresBetween(area, w.at) <= NEARBY_RADIUS_M);
-  const nearIncidents = (incidents?.items ?? []).filter((i) => !area || metresBetween(area, { lat: i.lat, lon: i.lon }) <= NEARBY_RADIUS_M);
+  const nearWarnings = warnings.items.filter((w) => !w.at || metresBetween(area, w.at) <= NEARBY_RADIUS_M);
+  const nearIncidents = incidents.items.filter((i) => metresBetween(area, { lat: i.lat, lon: i.lon }) <= NEARBY_RADIUS_M);
   const w0 = nearWarnings[0];
   const topTitle = w0 ? `${w0.level}: ${w0.what}` : nearIncidents[0]?.type ?? null;
   return {
@@ -176,22 +167,23 @@ export function buildConditionsWidget(
   const wind = `${compass(forecast.now.dir)} ${forecast.now.speed} km/h${gustWords(forecast.now.gust)}`;
   const air = airWords(forecast.now);
   const c = windChange(forecast);
-  let change: string | null = null;
+  let change: string | null = null, changeEnds: number | null = null;
   if (c) {
     const [start, end] = changeWindow(forecast, c, now);
     if (end > now) {
       const when = start < end ? `${clock(start)} to ${clock(end)}` : `about ${clock(end)}`;
       change = `Wind change to ${compass(c.to)} ${when}`;
+      changeEnds = end;
     }
   }
   return {
     areaName,
     fetchedAt: forecast.fetchedAt,
-    loadedAt: `Loaded ${clock(forecast.fetchedAt)}`,
     stale,
     wind,
     air,
     change,
+    changeEnds,
     source: 'Open-Meteo',
   };
 }
@@ -208,10 +200,11 @@ export function buildDeploymentWidget(
   return {
     name: label,
     startedAt: deployment.started,
-    elapsed: elapsedWords(now - deployment.started),
     marks: deployment.marks.length,
     wind: cond?.wind ?? null,
+    windAt: cond?.fetchedAt ?? null,
     change: cond?.change ?? null,
+    changeEnds: cond?.changeEnds ?? null,
   };
 }
 

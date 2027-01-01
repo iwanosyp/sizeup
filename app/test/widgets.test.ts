@@ -52,6 +52,12 @@ test('B42: buildNearbyWidget hides counts once older than 15 minutes and keeps V
   assert.equal(fresh.topTitle, 'Watch and Act: Bushfire');
   assert.equal(fresh.footer, 'For warnings, check VicEmergency.');
 
+  // A list that hasn't loaded, or no place, never reads as none nearby. The older list sets the age.
+  assert.equal(buildNearbyWidget(null, incidents, area, now), null);
+  assert.equal(buildNearbyWidget(warnings, null, area, now), null);
+  assert.equal(buildNearbyWidget(warnings, incidents, null, now), null);
+  assert.equal(fresh.fetchedAt, now - 5 * 60_000);
+
   const stale = buildNearbyWidget(warnings, incidents, area, now + NEARBY_STALE_MS + 60_000);
   assert.ok(stale);
   assert.equal(stale.stale, true);
@@ -81,6 +87,7 @@ test('B43: buildConditionsWidget formats wind, change and marks stale after 3 ho
   assert.equal(fresh.wind, 'NW 25 km/h, gusts 42');
   assert.equal(fresh.air, '28°C, 22%');
   assert.match(fresh.change ?? '', /Wind change to SW /);
+  assert.ok((fresh.changeEnds ?? 0) > base);
   assert.equal(fresh.source, 'Open-Meteo');
 
   const stale = buildConditionsWidget(forecast, 'Drysdale', base + FORECAST_STALE_MS + 60_000);
@@ -97,7 +104,7 @@ test('B44: buildDeploymentWidget and buildNearestWaterWidget keep hydrants and U
   );
   assert.ok(dep);
   assert.equal(dep.name, 'Bellarine ST');
-  assert.equal(dep.elapsed, '1 h 15 min');
+  assert.equal(dep.startedAt, base - 75 * 60_000);
   assert.equal(dep.marks, 2);
 
   const idleWater = buildNearestWaterWidget(false, null);
@@ -122,7 +129,9 @@ test('B44: buildDeploymentWidget and buildNearestWaterWidget keep hydrants and U
   } as any, 'Road closed ahead', base);
   assert.ok(jobCard);
   assert.equal(jobCard.destination, '12 High St, Drysdale');
-  assert.match(jobCard.nextTurn ?? '', /Turn right into Jetty Rd/);
+  assert.ok(!('nextTurn' in jobCard)); // frozen once Sizeup leaves the screen
+  assert.match(jobCard.eta ?? '', /^Arrive about /);
+  assert.equal(jobCard.at, base);
   assert.match(jobCard.nearestHydrant ?? '', /Hydrant /);
   assert.equal(jobCard.hazard, 'Road closed ahead');
 });

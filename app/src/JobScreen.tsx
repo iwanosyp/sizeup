@@ -6,7 +6,7 @@ import { useSatelliteItem } from './Satellite.tsx';
 import { useKeepAwake } from 'expo-keep-awake';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onPacksChanged, vicRouting } from './packStore.ts';
-import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, BackHandler, Easing, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { checkPoint, movedBy } from './check.ts';
 import { districtsOnWay } from './GetDistrict.tsx';
 import { comingUp, Directions, DirectionsBar, DriveTop, left, minutes, type RoadActs, roughLine } from './Directions.tsx';
@@ -438,6 +438,7 @@ export function JobScreen({ job, now, onMove, onAddress, onPick, onFinish, onFin
   const where = other ? `${other.name}, for ${head.top}` : [head.top, head.under].filter(Boolean).join(', ');
   useDirectionsNotice(showing && !scene, where, drive, now);
   useEffect(() => {
+    if (AppState.currentState === 'background') return; // no position comes in then, so nothing here is newer
     setWidgetActiveJob(buildActiveJobWidget(where, drive, water.result ?? null, stops[0]?.text ?? null, now));
     setWidgetNearestWater(buildNearestWaterWidget(true, water.result ?? null));
     setWidgetNearby(buildNearbyWidget(warnings.feed, feed, point ?? null, now));

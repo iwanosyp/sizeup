@@ -5,7 +5,7 @@
 /** Shown only in test builds, for the test group. */
 export const TEST_BUILD = true;
 /** Set with app.json's by scripts/whats-new.mjs at each release, never by hand. */
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 export const FEEDBACK_EMAIL = 'support@sizeup.au';
 
 export type Question = { key: string; ask: string; options: string[] };

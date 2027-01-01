@@ -9,12 +9,12 @@ class SizeupWidgetsModule : Module() {
     Name("SizeupWidgets")
 
     Function("updateSnapshot") { json: String ->
-      val ctx = appContext.reactContext ?: return@Function
+      val ctx = appContext.reactContext ?: return@Function Unit
       WidgetHelper.save(ctx, json)
     }
 
     Function("clearSnapshot") {
-      val ctx = appContext.reactContext ?: return@Function
+      val ctx = appContext.reactContext ?: return@Function Unit
       WidgetHelper.save(ctx, null)
     }
   }

@@ -63,9 +63,9 @@ class SizeupNotifyModule : Module() {
     }
 
     Function("showDirections") { title: String, body: String ->
-      val ctx = context() ?: return@Function
-      if (!WindChangeReceiver.canPost(ctx)) return@Function
-      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return@Function
+      val ctx = context() ?: return@Function Unit
+      if (!WindChangeReceiver.canPost(ctx)) return@Function Unit
+      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return@Function Unit
       WindChangeReceiver.ensureChannel(nm, WindChangeReceiver.CHANNEL_DIRECTIONS, "Directions", NotificationManager.IMPORTANCE_LOW)
       val builder = Notification.Builder(ctx, WindChangeReceiver.CHANNEL_DIRECTIONS)
           .setSmallIcon(ctx.applicationInfo.icon)
@@ -79,26 +79,26 @@ class SizeupNotifyModule : Module() {
     }
 
     Function("clearDirections") {
-      val ctx = context() ?: return@Function
-      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return@Function
+      val ctx = context() ?: return@Function Unit
+      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return@Function Unit
       nm.cancel(WindChangeReceiver.ID_DIRECTIONS)
     }
 
     Function("showWindChange") { title: String, body: String ->
-      val ctx = context() ?: return@Function
+      val ctx = context() ?: return@Function Unit
       WindChangeReceiver.postWindChange(ctx, title, body)
     }
 
     Function("scheduleWindChange") { delayMs: Double, title: String, body: String ->
-      val ctx = context() ?: return@Function
-      if (!WindChangeReceiver.canPost(ctx)) return@Function
-      val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return@Function
+      val ctx = context() ?: return@Function Unit
+      if (!WindChangeReceiver.canPost(ctx)) return@Function Unit
+      val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return@Function Unit
       val triggerAt = SystemClock.elapsedRealtime() + delayMs.toLong().coerceAtLeast(0L)
       am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, alarmIntent(ctx, title, body))
     }
 
     Function("clearWindChange") {
-      val ctx = context() ?: return@Function
+      val ctx = context() ?: return@Function Unit
       val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
       am?.cancel(alarmIntent(ctx, null, null))
       val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
